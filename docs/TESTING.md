@@ -264,8 +264,10 @@ tests and the windowed suite).
   the second-touch-ignored and OS-cancel paths are tested.
 - **Performance on low-end phones.** Software-rendered Chromium is far slower
   than a real GPU; no frame-time budgets were measured on mobile hardware.
-- **Native Android / iOS exports.** Not built or run (no export presets for
-  them are included).
+- **Native Android / iOS exports.** Not built or run on hardware. An iOS preset
+  exists and was verified to generate an Xcode project headlessly, but no Xcode
+  build, signing, simulator run or device install was performed here. No
+  Android preset is included.
 - **Accessibility.** No screen-reader pass (VoiceOver/TalkBack), no automated
   contrast or reduced-motion audit. Button tooltips act as accessible
   descriptions in the UI, and touch targets are generous (primary buttons ≈

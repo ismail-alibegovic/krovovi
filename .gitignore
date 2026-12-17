@@ -13,4 +13,6 @@ __pycache__/
 # Build intermediates (the final web build in builds/web IS versioned)
 builds/tmp/
 builds/*.tmp
+# Generated Xcode project is machine/signing specific; regenerate from the preset
+builds/ios/
 /tests/screenshots/tmp/

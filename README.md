@@ -139,14 +139,43 @@ The web build **is committed** in `builds/web/` so it can be served or deployed
 without a local Godot install. `builds/.gdignore` keeps Godot from importing the
 exported files back into the project.
 
-### Native Android / iOS
+### Native iOS (free Apple ID)
+
+An **iOS** preset is included in `export_presets.cfg`. It exports an Xcode
+project (`builds/ios/Krovovi.xcodeproj`) rather than a signed `.ipa`, so Xcode
+handles signing. This works with a normal (free) Apple ID — no paid Developer
+Program is needed for installing on your own iPhone, though the install expires
+after 7 days and TestFlight is unavailable.
+
+One-time setup:
+
+1. Install the matching Godot **export templates** (Editor → Manage Export
+   Templates).
+2. In Xcode → Settings → Accounts, add your Apple ID. This creates a Personal
+   Team with a 10-character Team ID.
+3. In `export_presets.cfg`, replace `YOURTEAMID` in the iOS preset with that
+   Team ID. Adjust `application/bundle_identifier` if you want a different app
+   ID (reverse-DNS, unique).
+4. Export from Godot:
+
+   ```bash
+   godot --headless --path . --export-debug "iOS" builds/ios/Krovovi.xcodeproj
+   ```
+
+5. Open `builds/ios/Krovovi.xcodeproj` in Xcode, select your iPhone (USB),
+   choose your Personal Team under *Signing*, and press Run. The project uses
+   the Compatibility renderer, so the iOS Simulator works too.
+
+`builds/ios/` is ignored by Git because the generated Xcode project contains
+machine-specific signing state. See [docs/TESTING.md](docs/TESTING.md) for what
+remains unverified on real hardware.
+
+### Native Android
 
 The project is written for native exports (touch input, safe-area layout,
-haptics on native mobile, `user://` save storage) but **no native export preset
-or device build is included** — the web build was the delivery target. To try
-it, install the matching export templates, add an Android/iOS preset in the
-editor and export; see [docs/TESTING.md](docs/TESTING.md) for what remains
-unverified on real hardware.
+haptics on native mobile, `user://` save storage), but there is **no Android
+preset or device build** yet. Add one in the editor after installing the export
+templates.
 
 ---
 
@@ -286,7 +315,8 @@ export NODE_PATH="$HOME/Documents/tools/webtest/node_modules"
   visibility event in Chromium, not by actually backgrounding a mobile browser.
 - **Vercel deploy:** skipped — the Vercel CLI on this machine is logged out
   (`vercel whoami` → "Logged out") and no `VERCEL_TOKEN` is set.
-- **Native builds:** no Android/iOS export presets or binaries are included.
+- **Native builds:** an iOS preset is included but not exported/tested here; no
+  Android preset or native binaries are included.
 - **Accessibility:** buttons have tooltips (used as accessible names/descriptions
   in the UI) and generous hit targets, but there is no full screen-reader or
   remapping support; the game is intentionally single-input.
@@ -297,7 +327,8 @@ export NODE_PATH="$HOME/Documents/tools/webtest/node_modules"
 
 1. Test the web build on real iOS Safari and Android Chrome devices; measure
    frame rate and touch latency on low-end hardware; verify the audio mix by ear.
-2. Add Android and iOS export presets, signing config and a native haptics pass.
+2. Set your Apple Team ID in the iOS preset and test on a device; add an Android
+   export preset and a native haptics pass.
 3. Add optional reduced-motion and colour-blind checks, and a high-contrast
    landing mark option.
 4. Expand content with additional handcrafted routes and dusk/night/dawn
