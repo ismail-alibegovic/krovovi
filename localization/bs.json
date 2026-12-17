@@ -215,5 +215,11 @@
 	"online.verified": "Rezultat je verifikovan.",
 	"online.shared_text": "KROVOVI · Verifikovano %d bodova · krovovi: %d",
 	"online.copied": "Rezultat kopiran.",
-	"online.rank_hud": "ONLINE RUNDA · PROVJERA"
+	"online.rank_hud": "ONLINE RUNDA · PROVJERA",
+	"ads.test_continue": "Testni video · Jedan nastavak",
+	"ads.practice_hint": "Samo vježba. Bez ranga i dodatnih novčića.",
+	"ads.assisted": "VJEŽBA S POMOĆI",
+	"ads.wait": "Otvaram testni video. Ponovni pokušaj je besplatan.",
+	"ads.unavailable": "Testni video nije dostupan. Možeš pokušati ponovo besplatno.",
+	"ads.not_granted": "Nema nagrade. Nova runda je besplatna."
 }

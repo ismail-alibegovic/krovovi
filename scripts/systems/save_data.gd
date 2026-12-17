@@ -8,7 +8,7 @@ signal best_changed(best_score: int)
 
 const DEFAULT_PATH := "user://krovovi_save.cfg"
 const SECTION := "krovovi"
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 const DEFAULTS := {
 	"save_version": SAVE_VERSION,
@@ -24,6 +24,7 @@ const DEFAULTS := {
 	"endless_best_perfects": 0,
 	"endless_runs_played": 0,
 	"endless_route_completions": 0,
+	"assisted_best_score": 0,
 	"tutorial_done": false,
 	"language": "",
 	"music_on": true,

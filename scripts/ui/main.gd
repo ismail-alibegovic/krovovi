@@ -122,6 +122,7 @@ func _ready() -> void:
 	game.perfect_feedback.connect(_on_perfect_feedback)
 	game.hints_changed.connect(_on_hints_changed)
 	game.run_ended.connect(_on_run_ended)
+	Monetization.rewarded.connect(_on_test_reward)
 
 	resized.connect(_layout)
 	_layout()
@@ -270,6 +271,7 @@ func _start_run(instant: bool = false) -> void:
 	hud.visible = true
 	hud.endless = _route_id in ["endless", "friend", "weekly"]
 	hud.ranked = not _next_ranked.is_empty()
+	hud.assisted = false
 	hud.reset()
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
@@ -349,15 +351,38 @@ func _on_pause_action(action_name: String) -> void:
 
 func _on_result_action(action_name: String) -> void:
 	match action_name:
+		"revive":
+			var context := game.revive_context
+			if game_over.is_open() and game.can_revive(context) and Monetization.can_revive():
+				game_over.offer_status("ads.wait",true)
+				if not Monetization.revive(context):
+					game_over.offer_status("ads.unavailable",false)
 		"play_again":
+			Monetization.cancel()
 			game_over.close_immediately()
 			completion.close_immediately()
 			_start_run(_route_id == "endless")
 		"menu":
+			Monetization.cancel()
 			_show_menu()
 		"share":
 			if not _share_result.is_empty():
 				share_screen.show_card(_share_result)
+
+
+func _on_test_reward(context: String, placement: String, earned: bool, reason: String) -> void:
+	if placement != "revive" or not game_over.is_open() or not game.can_revive(context):
+		return
+	if not earned:
+		game_over.offer_status("ads.unavailable" if reason in ["no_fill","error"] else "ads.not_granted",false)
+		return
+	if game.revive_practice(context):
+		_share_result = {}
+		game_over.close_immediately()
+		hud.assisted = true
+		hud.ranked = false
+		hud.refresh_texts()
+		hud.set_pause_enabled(true)
 
 
 # ---------------------------------------------------------------------------
@@ -397,13 +422,14 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var best := int(summary.get("best", Save.best_score(_route_id)))
 	var score := int(summary.get("score", 0))
 	var record := bool(summary.get("new_record", false))
-	_share_result = summary.duplicate(true) if _route_id in ["endless", "daily"] and summary.has("seed") else {}
+	_share_result = summary.duplicate(true) if _route_id in ["endless", "daily"] and summary.has("seed") and not bool(summary.get("assisted",false)) else {}
 	var shareable := not _share_result.is_empty()
 	var coins := int(summary.get("coins_earned", 0))
 	if kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
 	else:
-		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable)
+		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable, bool(summary.get("assisted",false)))
+		game_over.show_offer(game.can_revive(game.revive_context) and Monetization.can_revive())
 
 
 func _process(_delta: float) -> void:

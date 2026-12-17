@@ -72,6 +72,12 @@ The game is offline by default. [M4 setup and QA](docs/online/M4.md) describes
 private test configuration, server-verified replays, cloud backup and scores.
 No privileged keys belong in game builds.
 
+### Private monetization QA
+
+[The M5 mock build and native checklist](docs/online/M5.md) explain optional
+test-only continuation after a natural loss. Normal builds stay ad-free; an
+assisted continuation does not change the regular record or grant more coins.
+
 ### Controls
 
 | Input | Action |

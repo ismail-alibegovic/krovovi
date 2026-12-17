@@ -33,6 +33,8 @@ var _run_started_at := 0
 var _run_cat := "black"
 var _run_scarf := "dusk"
 var ranked_ticket: Dictionary = {}
+var assisted := false
+var revive_context := ""
 var ranked_inputs: Array = []
 var _rank_started_ms := 0
 var _rank_press := -1
@@ -166,6 +168,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_challenge_id = int(daily.id) if route_id == "daily" else (int(weekly.id) if route_id == "weekly" else -1)
 	_challenge_total = ChallengeRules.DAILY_ROOFS if route_id == "daily" else (int(weekly.target) if route_id == "weekly" and weekly.kind == "route" else 0)
 	ranked_ticket = ticket.duplicate(true)
+	assisted = false
+	revive_context = ""
 	ranked_inputs = []
 	_rank_started_ms = Time.get_ticks_msec()
 	_rank_press = -1
@@ -206,6 +210,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
 		if route_id == "daily" or route_id == "weekly":
 			chosen_seed = int(daily.seed) if route_id == "daily" else int(weekly.seed)
+		if route_id == "endless" and ranked_ticket.is_empty() and seed_override < 0 and Monetization.mode == "mock" and Monetization.mock_course_seed >= 0:
+			chosen_seed = Monetization.mock_course_seed
 		if not ranked_ticket.is_empty():
 			chosen_seed = int(ranked_ticket.seed)
 		course = EndlessCourse.new(chosen_seed)
@@ -712,6 +718,38 @@ func _update_falling(delta: float) -> void:
 		_finish_run("fall", true)
 
 
+func can_revive(context: String) -> bool:
+	return not _active and state == State.FALLING and not assisted and route_id == "endless" and ranked_ticket.is_empty() and index > 0 and not context.is_empty() and context == revive_context
+
+
+func revive_practice(context: String) -> bool:
+	if not can_revive(context):
+		return false
+	revive_context = ""
+	assisted = true
+	_best_at_start = int(Save.get_value("assisted_best_score"))
+	score.streak = 0
+	score.consecutive = 0
+	_failure_reason = ""
+	_fall_t = 0.0
+	_hold = 0.0
+	_charge_ratio = 0.0
+	_tutorial = false
+	_hint = ""
+	fx.clear()
+	process_mode = Node.PROCESS_MODE_INHERIT
+	_active = true
+	_set_cat_ground(current_ground,0.0)
+	shadow.amount = 1.0
+	shadow.foot_scale = 1.0
+	camera.set_target(_camera_roofs(),true)
+	camera.apply(world)
+	input.set_enabled(true)
+	_enter_idle()
+	_emit_score()
+	return true
+
+
 func _finish_run(kind: String, emit_signal: bool) -> void:
 	if not _active:
 		return
@@ -720,7 +758,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
 	var completed := kind == "complete"
-	var is_legacy_mode := route_id in ["main", "bonus", "endless"]
+	var is_legacy_mode := not assisted and route_id in ["main", "bonus", "endless"]
 	var summary := Save.submit_run(score.score, score.perfects, completed, route_id) if is_legacy_mode else {
 		"score": score.score, "previous_best": _best_at_start, "best": maxi(_best_at_start, score.score), "new_record": score.score > _best_at_start,
 	}
@@ -733,13 +771,20 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		summary["seed"] = course.seed_value
 		summary["ruleset"] = EndlessCourse.RULESET
 		summary["period"] = _challenge_id
-	var grants := Collection.finish(_collection_run, {
+	summary["assisted"] = assisted
+	if assisted and score.score > _best_at_start and kind == "fall":
+		Save.set_value("assisted_best_score",score.score)
+	var grants := Collection.finish(_collection_run if not assisted else 0, {
 		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
 		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
 	}, int(Time.get_unix_time_from_system()))
 	summary["coins_earned"] = int(grants.total)
 	summary["grants"] = grants
-	if not ranked_ticket.is_empty() and kind in ["fall","complete"]:
+	if kind == "fall" and not assisted and route_id == "endless" and ranked_ticket.is_empty() and index > 0:
+		revive_context = Online.uid_request_id()
+	else:
+		revive_context = ""
+	if not assisted and not ranked_ticket.is_empty() and kind in ["fall","complete"]:
 		Online.submit_replay(ranked_ticket, ranked_inputs)
 	if emit_signal:
 		_refresh_hints()

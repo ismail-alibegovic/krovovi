@@ -1,0 +1,107 @@
+extends KrovoviAdProvider
+## Optional bridge for pinned Poing 5.1.0. No arbitrary IDs or live fallback.
+const UNIT_ANDROID := "ca-app-pub-3940256099942544/5224354917"
+const UNIT_IOS := "ca-app-pub-3940256099942544/1712485313"
+var _loaded: RewardedAd
+var _presented: RewardedAd
+var _loading := false
+var _token := -1
+var _init_sent := false
+
+
+func _ready() -> void:
+	if not OS.is_debug_build() or not (OS.has_feature("android") or OS.has_feature("ios")):
+		return
+	var params := ConsentRequestParameters.new()
+	params.tag_for_under_age_of_consent = true
+	UserMessagingPlatform.consent_information.update(params,_consent_updated,func(_error: FormError): permits_requests = false)
+
+
+func _consent_updated() -> void:
+	var info := UserMessagingPlatform.consent_information
+	if info.get_consent_status() == ConsentInformation.ConsentStatus.REQUIRED and info.get_is_consent_form_available():
+		UserMessagingPlatform.load_consent_form(
+			func(form: ConsentForm): form.show(func(error: FormError):
+				if error == null:
+					_start_if_allowed()),
+			func(_error: FormError): permits_requests = false)
+	else:
+		_start_if_allowed()
+
+
+func _start_if_allowed() -> void:
+	var status := UserMessagingPlatform.consent_information.get_consent_status()
+	if status not in [ConsentInformation.ConsentStatus.OBTAINED,ConsentInformation.ConsentStatus.NOT_REQUIRED] or _init_sent:
+		return
+	_init_sent = true
+	var config := RequestConfiguration.new()
+	config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_G
+	config.tag_for_child_directed_treatment = RequestConfiguration.TagForChildDirectedTreatment.TRUE
+	config.tag_for_under_age_of_consent = RequestConfiguration.TagForUnderAgeOfConsent.TRUE
+	MobileAds.set_request_configuration(config)
+	MobileAds.set_publisher_first_party_id_enabled(false)
+	var callback := OnInitializationCompleteListener.new()
+	callback.on_initialization_complete = func(_status: InitializationStatus):
+		permits_requests = true
+		_load_sample()
+	MobileAds.initialize(callback)
+
+
+func is_ready(placement: String) -> bool:
+	return OS.is_debug_build() and permits_requests and _loaded != null and _presented == null and placement in ["revive","double","cosmetic"]
+
+
+func _load_sample() -> void:
+	if _loading or not permits_requests or _loaded != null:
+		return
+	_loading = true
+	var opts := RewardedAdLoadCallback.new()
+	opts.on_ad_loaded = func(ad: RewardedAd):
+		_loading = false
+		_loaded = ad
+	opts.on_ad_failed_to_load = func(_err: LoadAdError):
+		_loading = false
+		await get_tree().create_timer(30.0,true).timeout
+		_load_sample()
+	RewardedAdLoader.new().load(UNIT_ANDROID if OS.has_feature("android") else UNIT_IOS,AdRequest.new(),opts)
+
+
+func show_test(placement: String, token: int, custom_data: String = "") -> void:
+	if not is_ready(placement):
+		ad_event.emit(token,"no_fill")
+		return
+	_token = token
+	_presented = _loaded
+	_loaded = null
+	if not custom_data.is_empty():
+		var ssv := ServerSideVerificationOptions.new()
+		ssv.custom_data = custom_data
+		_presented.set_server_side_verification_options(ssv)
+	var events := FullScreenContentCallback.new()
+	events.on_ad_showed_full_screen_content = func(): ad_event.emit(token,"shown")
+	events.on_ad_failed_to_show_full_screen_content = func(_err: AdError):
+		ad_event.emit(token,"error")
+		_release_ad(token)
+	events.on_ad_dismissed_full_screen_content = func():
+		ad_event.emit(token,"closed")
+		await get_tree().create_timer(0.50,true).timeout
+		_release_ad(token)
+	_presented.full_screen_content_callback = events
+	var reward := OnUserEarnedRewardListener.new()
+	reward.on_user_earned_reward = func(_item: RewardedItem): ad_event.emit(token,"earned")
+	_presented.show(reward)
+
+
+func _release_ad(token: int) -> void:
+	if token != _token:
+		return
+	if _presented != null:
+		_presented.destroy()
+		_presented = null
+	_load_sample()
+
+
+func cancel(_request: int) -> void:
+	# The fullscreen native ad cannot be forcibly dismissed. Game reward and audio
+	# state are cancelled independently; the SDK owns its presentation lifecycle.
+	pass

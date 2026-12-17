@@ -22,6 +22,9 @@ var _perfects := 0
 var _coins := 0
 var _coin_line: Label
 var _share_btn: SoftButton
+var _revive_btn: SoftButton
+var _ad_status: Label
+var _assisted := false
 
 
 func _init() -> void:
@@ -70,12 +73,18 @@ func _build_content() -> void:
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
 	_share_btn.hide()
+	_revive_btn = add_button("", SoftButton.Kind.SECONDARY, "revive", 62.0, 24)
+	_revive_btn.hide()
+	_ad_status = add_caption("")
+	_ad_status.hide()
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0, shareable: bool = false) -> void:
+func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0, shareable: bool = false, assisted_run: bool = false) -> void:
 	_coins = coins_earned
+	_assisted = assisted_run
+	show_offer(false)
 	_share_btn.visible = shareable
 	_jumps = jumps
 	_total = total
@@ -92,6 +101,21 @@ func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total:
 	open()
 
 
+func show_offer(available: bool) -> void:
+	_revive_btn.visible = available
+	_revive_btn.disabled = false
+	_ad_status.visible = available or _assisted
+	_ad_status.text = Loc.t("ads.assisted" if _assisted else "ads.practice_hint")
+	_layout_card.call_deferred()
+
+
+func offer_status(key: String, locked: bool) -> void:
+	_ad_status.visible = true
+	_ad_status.text = Loc.t(key)
+	_revive_btn.disabled = locked
+	_layout_card.call_deferred()
+
+
 func refresh_texts() -> void:
 	var known_reason := _failure_reason in ["too_short", "too_far", "missed_edge"]
 	_title.text = Loc.t("failure." + _failure_reason) if known_reason else Loc.t("gameover.title")
@@ -105,6 +129,7 @@ func refresh_texts() -> void:
 	_again_btn.text = Loc.t("gameover.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
 	_share_btn.text = Loc.t("share.menu")
+	_revive_btn.text = Loc.t("ads.test_continue")
 	_menu_btn.text = Loc.t("gameover.menu")
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
 	_layout_card.call_deferred()

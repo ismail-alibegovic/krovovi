@@ -215,5 +215,11 @@
 	"online.verified": "Result verified.",
 	"online.shared_text": "KROVOVI · Verified %d pts · roofs: %d",
 	"online.copied": "Result copied.",
-	"online.rank_hud": "ONLINE RUN · PENDING"
+	"online.rank_hud": "ONLINE RUN · PENDING",
+	"ads.test_continue": "Test video · One continue",
+	"ads.practice_hint": "Practice only. No rank or extra coins.",
+	"ads.assisted": "ASSISTED PRACTICE",
+	"ads.wait": "Opening test video. Restart remains free.",
+	"ads.unavailable": "Test video unavailable. You can retry for free.",
+	"ads.not_granted": "No reward. Start a new run for free."
 }
