@@ -250,3 +250,11 @@ func _draw_sparkle(center: Vector2, r: float, rot: float, col: Color) -> void:
 		var rr := r if i % 2 == 0 else r * 0.24
 		pts.append(center + Vector2(cos(a), sin(a)) * rr)
 	draw_colored_polygon(pts, col)
+
+
+func translate_origin(shift: Vector2) -> void:
+	for particle in _parts:
+		particle.pos -= shift
+	for popup in _popups:
+		popup.pos -= shift
+	queue_redraw()

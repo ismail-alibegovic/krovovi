@@ -6,6 +6,7 @@ extends Control
 
 signal play_pressed
 signal bonus_pressed
+signal endless_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -19,6 +20,7 @@ var _wordmark: Label
 var _subtitle: Label
 var _best_chip: BestChip
 var _play_btn: SoftButton
+var _endless_btn: SoftButton
 var _bonus_btn: SoftButton
 var _bonus_note: Label
 var safe_top := 52.0
@@ -30,7 +32,7 @@ var _t: float = 0.0
 const TOP_TITLE := 92.0
 const BOTTOM_MARGIN := 24.0
 const PANEL_SIZE := Vector2(372.0, 196.0)
-const PLAY_SIZE := Vector2(404.0, 98.0)
+const CLASSIC_SIZE := Vector2(404.0, 72.0)
 
 
 func _ready() -> void:
@@ -83,11 +85,18 @@ func _build_ui() -> void:
 	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_best_chip)
 
+	_endless_btn = SoftButton.new()
+	_endless_btn.name = "Endless"
+	_endless_btn.kind = SoftButton.Kind.PRIMARY
+	_endless_btn.font_size = 30
+	_endless_btn.sound = "ui_confirm"
+	_endless_btn.pressed.connect(func() -> void: endless_pressed.emit())
+	add_child(_endless_btn)
 	_play_btn = SoftButton.new()
-	_play_btn.kind = SoftButton.Kind.PRIMARY
+	_play_btn.kind = SoftButton.Kind.SECONDARY
 	_play_btn.font_size = 35
 	_play_btn.sound = "ui_confirm"
-	_play_btn.custom_minimum_size = PLAY_SIZE
+	_play_btn.custom_minimum_size = CLASSIC_SIZE
 	_play_btn.tooltip_text = Loc.t("a11y.play")
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
 	add_child(_play_btn)
@@ -121,15 +130,17 @@ func release_menu_focus() -> void:
 func refresh() -> void:
 	_overline.text = Loc.t("menu.overline")
 	_subtitle.text = Loc.t("brand.subtitle")
-	_play_btn.text = Loc.t("menu.play")
+	_endless_btn.text = Loc.t("menu.endless")
+	_endless_btn.tooltip_text = Loc.t("menu.endless")
+	_play_btn.text = Loc.t("menu.classic")
 	_play_btn.tooltip_text = Loc.t("a11y.play")
 	var unlocked := Save.bonus_unlocked()
 	_bonus_btn.disabled = not unlocked
 	_bonus_btn.text = Loc.t("menu.bonus" if unlocked else "menu.bonus_locked")
 	_bonus_btn.tooltip_text = Loc.t("menu.bonus" if unlocked else "menu.bonus_requirement")
 	_bonus_note.text = Loc.t("menu.bonus_record", [Save.best_score("bonus")]) if unlocked else Loc.t("menu.bonus_requirement")
-	_best_chip.caption = Loc.t("menu.best").to_upper()
-	_best_chip.value = Save.best_score()
+	_best_chip.caption = Loc.t("menu.endless_best").to_upper()
+	_best_chip.value = Save.best_score("endless")
 	_best_chip.queue_redraw()
 	_layout()
 
@@ -139,7 +150,7 @@ func _on_language_changed(_lang: String) -> void:
 
 
 func _on_best_changed(_best: int) -> void:
-	_best_chip.value = Save.best_score()
+	_best_chip.value = Save.best_score("endless")
 	_best_chip.queue_redraw()
 
 
@@ -174,7 +185,7 @@ func _layout() -> void:
 	_wordmark.size = Vector2(w, wm_h)
 	_subtitle.position = Vector2(0, top + 172.0)
 	_subtitle.size = Vector2(w, 34)
-	var chip_size := Vector2(258, 50)
+	var chip_size := Vector2(318, 50)
 	_best_chip.size = chip_size
 	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
 
@@ -184,17 +195,18 @@ func _layout() -> void:
 	_panel.size = PANEL_SIZE
 	_settings.position = Vector2(18, 12)
 	_settings.size = PANEL_SIZE - Vector2(36, 24)
-	_play_btn.size = PLAY_SIZE
-	_play_btn.position = Vector2(cx - PLAY_SIZE.x * 0.5, panel_pos.y - 18.0 - PLAY_SIZE.y)
-
+	_bonus_note.size = Vector2(w - 32.0, 30.0)
+	_bonus_note.position = Vector2(16.0, panel_pos.y - 37.0)
 	_bonus_btn.size = Vector2(404, 58)
-	_bonus_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 72.0)
-	_bonus_note.size = Vector2(w - 32.0, 32.0)
-	_bonus_note.position = Vector2(16.0, _bonus_btn.position.y - 36.0)
+	_bonus_btn.position = Vector2(cx - 202.0, _bonus_note.position.y - 60.0)
+	_play_btn.size = CLASSIC_SIZE
+	_play_btn.position = Vector2(cx - CLASSIC_SIZE.x * 0.5, _bonus_btn.position.y - 84.0)
+	_endless_btn.size = Vector2(404, 76)
+	_endless_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 88.0)
 
 	# Keep the showcase roof clear of the compact route control.
 	var title_bottom := top + 290.0
-	var stage_y := (title_bottom + _bonus_note.position.y) * 0.5 + 32.0
+	var stage_y := (title_bottom + _endless_btn.position.y) * 0.5 + 32.0
 	_stage.position = Vector2(cx, stage_y)
 	var s := clampf((w - 64.0) / 452.0, 0.86, 1.16)
 	_stage.scale = Vector2(s, s)

@@ -20,6 +20,11 @@ const TUNING_PATH := "res://resources/tuning/jump_tuning.tres"
 const ROUTE_PATH := "res://resources/routes/dusk_route.tres"
 const EARLY_EDGE_RELIEF := 0.14
 var route_id: String = "main"
+const ENDLESS_BEHIND := 2
+const ENDLESS_AHEAD := 2
+const REBASE_INTERVAL := 32
+var course: EndlessCourse
+var _first_roof: int = 0
 var _failure_reason: String = ""
 const ROOF_SCENE := preload("res://scenes/rooftops/rooftop.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
@@ -128,20 +133,20 @@ func set_view_size(view: Vector2) -> void:
 
 func _camera_roofs() -> Array:
 	var out: Array = []
-	if index < rooftops.size():
-		out.append(rooftops[index].geometry)
-		if index + 1 < rooftops.size() and state != State.CELEBRATING:
-			out.append(rooftops[index + 1].geometry)
-	elif not rooftops.is_empty():
-		out.append(rooftops[rooftops.size() - 1].geometry)
+	var current := _roof(index)
+	var next := _roof(index + 1)
+	if current != null:
+		out.append(current.geometry)
+	if next != null and state != State.CELEBRATING:
+		out.append(next.geometry)
 	return out
 
 
 # ---------------------------------------------------------------------------
 # Run lifecycle
 # ---------------------------------------------------------------------------
-func start_run(p_route_id: String = "main") -> void:
-	route_id = "bonus" if p_route_id == "bonus" and Save.bonus_unlocked() else "main"
+func start_run(p_route_id: String = "main", seed_override: int = -1) -> void:
+	route_id = p_route_id if p_route_id == "endless" or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
 	_failure_reason = ""
 	_clear_world()
 	score.reset()
@@ -160,19 +165,22 @@ func start_run(p_route_id: String = "main") -> void:
 	_first_run = _tutorial
 	_hint = ""
 
-	var route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
-	route_manager = RouteManager.new(route)
-	for i in route_manager.roofs.size():
-		var geometry: RooftopGeometry = route_manager.roofs[i]
-		var roof := ROOF_SCENE.instantiate() as Rooftop
-		roof.name = "Roof%d" % i
-		world.add_child(roof)
-		roof.setup(geometry)
-		roof.z_index = 100 + int((geometry.center.x + geometry.center.y) * 18.0)
-		rooftops.append(roof)
-		roof.set_jump_target(i == 1)
-
-	current_ground = route_manager.roofs[0].landing_center
+	_first_roof = 0
+	course = null
+	if route_id == "endless":
+		course = EndlessCourse.new(seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK))
+		route_manager = null
+		_add_roof(course.first())
+		if not _extend_endless() and rooftops.size() < 2:
+			push_error("Endless cannot start with these jump parameters.")
+			return
+	else:
+		var route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
+		route_manager = RouteManager.new(route)
+		for geometry in route_manager.roofs:
+			_add_roof(geometry)
+	rooftops[1].set_jump_target(true)
+	current_ground = rooftops[0].geometry.landing_center
 	cat.rotation = 0.0
 	cat.set_charge(0.0)
 	cat.set_state(Cat.State.IDLE)
@@ -191,6 +199,60 @@ func start_run(p_route_id: String = "main") -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
 	_refresh_hints()
+
+
+func _roof(absolute_index: int) -> Rooftop:
+	var relative := absolute_index - _first_roof
+	return rooftops[relative] if relative >= 0 and relative < rooftops.size() else null
+
+
+func _add_roof(geometry: RooftopGeometry) -> void:
+	var roof := ROOF_SCENE.instantiate() as Rooftop
+	roof.name = "Roof%d" % geometry.step_index
+	world.add_child(roof)
+	roof.setup(geometry)
+	roof.z_index = 100 + (rooftops.size() - 2) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	rooftops.append(roof)
+	roof.set_jump_target(false)
+
+
+func _extend_endless() -> bool:
+	while index + ENDLESS_AHEAD >= _first_roof + rooftops.size():
+		var geometry := course.next(rooftops.back().geometry, tuning)
+		if geometry == null:
+			return false
+		_add_roof(geometry)
+	return true
+
+
+func _advance_endless() -> bool:
+	while _first_roof < index - ENDLESS_BEHIND:
+		var old: Rooftop = rooftops.pop_front()
+		world.remove_child(old)
+		old.queue_free()
+		_first_roof += 1
+	if index % REBASE_INTERVAL == 0:
+		var shift := _roof(index).geometry.center
+		var pixels := Iso.project(shift)
+		for roof in rooftops:
+			roof.geometry.center -= shift
+			roof.geometry.landing_rect.position -= shift
+			roof.geometry.landing_center -= shift
+			roof.position -= pixels
+		current_ground -= shift
+		camera.translate_origin(pixels)
+		fx.translate_origin(pixels)
+	for i in rooftops.size():
+		rooftops[i].z_index = 100 + i * 2
+	return _extend_endless()
+
+
+func _total_jumps() -> int:
+	return 0 if course != null else maxi(0, rooftops.size() - 1)
+
+
+func _at_route_end() -> bool:
+	return course == null and index >= _total_jumps()
 
 
 func stop_run() -> void:
@@ -293,9 +355,8 @@ func _abort_charge() -> void:
 # Jump
 # ---------------------------------------------------------------------------
 func _next_roof() -> RooftopGeometry:
-	if route_manager == null or index + 1 >= route_manager.roofs.size():
-		return null
-	return route_manager.roofs[index + 1]
+	var next := _roof(index + 1)
+	return next.geometry if next != null else null
 
 
 func _next_center_distance() -> float:
@@ -399,9 +460,14 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var ground := result.resolved_ground
 	current_ground = ground
 	index += 1
-	rooftops[index].set_jump_target(false)
-	if index + 1 < rooftops.size():
-		rooftops[index + 1].set_jump_target(true)
+	_roof(index).set_jump_target(false)
+	if course != null and not _advance_endless():
+		_finish_run("course_unavailable", true)
+		return
+	var next := _roof(index + 1)
+	if next != null:
+		next.set_jump_target(true)
+	ground = current_ground
 	state_time = 0.0
 	cat.position = Iso.project(ground, _current_elevation())
 	shadow.position = Iso.project(ground, _current_elevation())
@@ -460,7 +526,7 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		perfect_feedback.emit(streak_count, bonus)
 
 	# Move the camera once the landing pose has settled.
-	if index >= rooftops.size() - 1:
+	if _at_route_end():
 		_cam_pending = 0.34
 	else:
 		_cam_pending = CAMERA_DELAY
@@ -521,13 +587,13 @@ func _process(delta: float) -> void:
 			_update_airborne(delta)
 		State.LANDING:
 			if state_time >= LANDING_HOLD:
-				if index >= rooftops.size() - 1:
+				if _at_route_end():
 					_start_celebration()
 				else:
 					_enter_idle()
 		State.PERFECT:
 			if state_time >= PERFECT_HOLD:
-				if index >= rooftops.size() - 1:
+				if _at_route_end():
 					_start_celebration()
 				else:
 					_enter_idle()
@@ -606,8 +672,11 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	summary["failure_reason"] = _failure_reason if kind == "fall" else ""
 	summary["perfects"] = score.perfects
 	summary["normals"] = score.normals
-	summary["jumps"] = mini(index, maxi(rooftops.size() - 1, 0))
-	summary["total_jumps"] = maxi(rooftops.size() - 1, 0)
+	summary["jumps"] = index
+	summary["total_jumps"] = _total_jumps()
+	if course != null:
+		summary["seed"] = course.seed_value
+		summary["ruleset"] = EndlessCourse.RULESET
 	summary["kind"] = kind
 	if emit_signal:
 		_refresh_hints()
@@ -618,7 +687,8 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 # Helpers
 # ---------------------------------------------------------------------------
 func _current_elevation() -> float:
-	return route_manager.roofs[index].elevation if route_manager != null and index < route_manager.roofs.size() else 0.0
+	var current := _roof(index)
+	return current.geometry.elevation if current != null else 0.0
 
 
 func _set_cat_ground(ground: Vector2, z: float) -> void:
@@ -630,7 +700,7 @@ func _set_cat_ground(ground: Vector2, z: float) -> void:
 func _emit_score() -> void:
 	var best := maxi(_best_at_start, score.score)
 	score_changed.emit(score.score, best)
-	progress_changed.emit(index, maxi(0, rooftops.size() - 1), score.perfects)
+	progress_changed.emit(index, _total_jumps(), score.perfects)
 
 
 func _refresh_hints() -> void:

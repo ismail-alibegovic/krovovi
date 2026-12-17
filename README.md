@@ -38,15 +38,21 @@ run `vercel deploy builds/web --prod`.
 
 ### Routes and records
 
-**Main route:** 12 jumps. Only the next target pulses; the first two jumps have
+**Endless:** a fresh seeded Sarajevo route on each retry, with increasing
+variety, perfect landings and an independent persistent record.
+
+**Classic main route:** 12 jumps. Only the next target pulses; the first two jumps have
 a slightly wider safe landing zone without enlarging the perfect zone.
 **Bonus route:** six new jumps with real elevation changes. The bonus unlocks
 after any successful main-route finish, including a normal final landing.
 Its score and local best are separate from the main route. Existing records
 are preserved, and existing main completions also unlock the bonus.
 
-Both routes report short, long or edge misses from landing geometry, and show
+All modes report short, long or edge misses from landing geometry, and show
 jump count and perfect landings alongside the score at the end of a run.
+
+See the [1.0 design and release gates](docs/KROVOVI-1.0.md) and the
+[Endless playtest evidence](docs/ENDLESS.md).
 
 ### Controls
 

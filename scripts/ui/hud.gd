@@ -6,6 +6,7 @@ extends Control
 
 signal pause_pressed
 
+var endless := false
 var safe_top := 46.0
 var safe_bottom := 24.0
 
@@ -134,7 +135,7 @@ func set_progress(jumps: int, total: int) -> void:
 	_progress_jumps = jumps
 	_progress_total = total
 	if _progress_label != null:
-		_progress_label.text = Loc.t("hud.progress", [jumps, total]) if total > 0 else ""
+		_progress_label.text = Loc.t("hud.endless_progress", [jumps]) if endless else (Loc.t("hud.progress", [jumps, total]) if total > 0 else "")
 
 
 func set_best(value: int) -> void:

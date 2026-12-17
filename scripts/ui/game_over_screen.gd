@@ -88,7 +88,7 @@ func refresh_texts() -> void:
 	var known_reason := _failure_reason in ["too_short", "too_far", "missed_edge"]
 	_title.text = Loc.t("failure." + _failure_reason) if known_reason else Loc.t("gameover.title")
 	_subtitle.text = Loc.t("failure.hint." + _failure_reason) if known_reason else Loc.t("gameover.subtitle")
-	_progress.text = Loc.t("result.progress", [_jumps, _total, _perfects])
+	_progress.text = Loc.t("result.endless_progress", [_jumps, _perfects]) if _total == 0 else Loc.t("result.progress", [_jumps, _total, _perfects])
 	_score_caption.text = Loc.t("gameover.score").to_upper()
 	_best_caption.text = Loc.t("gameover.best").to_upper()
 	_record_chip.set_text(Loc.t("gameover.new_record"))

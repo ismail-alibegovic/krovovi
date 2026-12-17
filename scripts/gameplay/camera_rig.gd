@@ -133,3 +133,10 @@ func reset() -> void:
 	_has_ref = false
 	_pulse = 0.0
 	_shake_t = 0.0
+
+
+## Rebase the world without a visible snap or change in backdrop parallax.
+func translate_origin(shift: Vector2) -> void:
+	focus -= shift
+	_target_focus -= shift
+	_ref_focus -= shift
