@@ -20,6 +20,7 @@ var pause_menu: PauseMenu
 var game_over: GameOverScreen
 var completion: CompletionScreen
 var collection_screen: CollectionScreen
+var settings_screen: SettingsScreen
 var challenge_screen: ChallengeScreen
 var share_screen: ShareScreen
 var online_screen: OnlineScreen
@@ -77,7 +78,14 @@ func _ready() -> void:
 	collection_screen.name = "CollectionScreen"
 	collection_screen.z_index = OVERLAY_Z
 	add_child(collection_screen)
-	menu.collection_pressed.connect(collection_screen.show_collection)
+	menu.collection_pressed.connect(func() -> void: collection_screen.show_collection("city"))
+	menu.cats_pressed.connect(func() -> void: collection_screen.show_collection("cat"))
+	settings_screen = SettingsScreen.new()
+	settings_screen.name = "SettingsScreen"
+	settings_screen.z_index = OVERLAY_Z
+	add_child(settings_screen)
+	menu.settings_pressed.connect(settings_screen.show_settings)
+	Save.setting_changed.connect(_on_setting_changed)
 	challenge_screen = ChallengeScreen.new()
 	challenge_screen.name = "ChallengesScreen"
 	challenge_screen.z_index = OVERLAY_Z
@@ -138,6 +146,31 @@ func _ready() -> void:
 	_fade_to(0.0, 0.55)
 
 
+func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key == Atmosphere.KEY:
+		backdrop.refresh_atmosphere()
+		weather.refresh()
+		menu.refresh()
+
+
+## Opens one of the full-screen pages by name (also used by the screenshot gallery).
+func open_page(page: String) -> void:
+	match page:
+		"settings":
+			settings_screen.show_settings()
+		"worlds":
+			collection_screen.show_collection("city")
+		"cats":
+			collection_screen.show_collection("cat")
+		"wardrobe":
+			collection_screen.show_collection("scarf")
+		"challenges":
+			challenge_screen.show_panel()
+		_:
+			for p: ModalOverlay in [settings_screen, collection_screen, challenge_screen]:
+				p.close_immediately()
+
+
 func _refresh_collection() -> void:
 	if menu.visible:
 		backdrop.set_city(Collection.selected("city"))
@@ -165,6 +198,10 @@ func _layout() -> void:
 	hud.refresh_layout()
 	menu.safe_top = hud.safe_top
 	menu.safe_bottom = hud.safe_bottom
+	for p: ModalOverlay in [settings_screen, collection_screen, challenge_screen]:
+		p.safe_top = hud.safe_top
+		p.safe_bottom = hud.safe_bottom
+		p._queue_layout()
 	game.set_view_size(view)
 	menu.refresh()
 

@@ -127,3 +127,25 @@ func test_atmosphere_is_visual_and_defaults_to_dusk() -> void:
 	check_eq(Save.DEFAULTS.atmosphere, "dusk")
 	for mode in CityStyle.ATMOSPHERES:
 		check(Atmosphere.lit_chance(mode) > 0.3 and Atmosphere.lit_chance(mode) < 0.8, mode + " lights are bounded")
+
+
+func test_cosmetics_are_complete_and_localized() -> void:
+	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/en.json"))
+	var bs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/bs.json"))
+	check(CollectionCatalog.CATS.size() >= 10, "ten cats")
+	check(CollectionCatalog.SCARVES.size() >= 8, "eight wardrobe pieces")
+	for id: String in CollectionCatalog.CATS:
+		check_eq(CollectionCatalog.CATS[id].colors.size(), 4, id + " has a full coat")
+	for id: String in CollectionCatalog.SCARVES:
+		var item: Dictionary = CollectionCatalog.SCARVES[id]
+		check(str(item.get("kind", "")) in ["scarf", "collar", "bandana", "bow", "beret", "flower"], id + " has a drawable kind")
+		check_eq(item.colors.size(), 3, id + " has three fabric colours")
+	for group in ["city", "cat", "scarf"]:
+		for id: String in CollectionCatalog.entries(group):
+			check(en.has("collection.item." + id) and bs.has("collection.item." + id), id + " is named in both languages")
+	for mode in CityStyle.ATMOSPHERES:
+		check(en.has("atmosphere." + mode) and bs.has("atmosphere." + mode), mode + " is named in both languages")
+
+
+func test_menu_mode_is_a_known_save_key() -> void:
+	check_eq(str(Save.DEFAULTS.get("menu_mode", "")), "endless", "home screen defaults to Endless")

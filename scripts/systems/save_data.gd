@@ -30,6 +30,7 @@ const DEFAULTS := {
 	"sfx_on": true,
 	"haptics_on": true,
 	"atmosphere": "dusk",
+	"menu_mode": "endless",
 }
 
 ## Overridable so automated tests never touch the player's real save file.

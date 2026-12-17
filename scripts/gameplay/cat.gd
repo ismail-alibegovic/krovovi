@@ -22,6 +22,8 @@ var scarf := Color("C4765A")
 var scarf_dark := Color("9A5741")
 var scarf_light := Color("F4C77D")
 var _coat := "black"
+## Wardrobe item drawing style: scarf, collar, bandana, bow, beret, flower.
+var _wear := "scarf"
 
 func set_costume(cat_id: String, scarf_id: String) -> void:
 	_coat = cat_id if CollectionCatalog.CATS.has(cat_id) else "black"
@@ -30,7 +32,9 @@ func set_costume(cat_id: String, scarf_id: String) -> void:
 	fur_dark = colors[1]
 	fur_light = colors[2]
 	fur_hi = colors[3]
-	var fabric: Array = CollectionCatalog.SCARVES.get(scarf_id, CollectionCatalog.SCARVES["dusk"])["colors"]
+	var item: Dictionary = CollectionCatalog.SCARVES.get(scarf_id, CollectionCatalog.SCARVES["dusk"])
+	_wear = str(item.get("kind", "scarf"))
+	var fabric: Array = item["colors"]
 	scarf = fabric[0]
 	scarf_dark = fabric[1]
 	scarf_light = fabric[2]
@@ -224,7 +228,8 @@ func _draw() -> void:
 	var head_r := 15.5
 
 	# --- Scarf ribbon (behind everything) -------------------------------------
-	_draw_ribbon(head)
+	if _wear == "scarf":
+		_draw_ribbon(head)
 
 	# --- Tail ----------------------------------------------------------------
 	_draw_tail(hip, sho, c, air)
@@ -262,13 +267,17 @@ func _draw() -> void:
 		var near_col := Pal.with_alpha(fur, leg_alpha2)
 		_draw_leg(back_top, back_paw, Vector2(-4.5 - 7.0 * c - 3.0 * air, 1.5), 7.4, near_col)
 		_draw_leg(front_top, front_paw, Vector2(3.0 + 5.0 * c + 2.0 * air, 1.0), 7.0, near_col)
+		if _coat == "tuxedo":
+			# White socks.
+			_ellipse(back_paw + Vector2(1.6, -0.6), 5.0, 3.4, Pal.with_alpha(fur_light, leg_alpha2))
+			_ellipse(front_paw + Vector2(1.6, -0.6), 4.8, 3.3, Pal.with_alpha(fur_light, leg_alpha2))
 	else:
 		# Tucked front paws peeking out of the loaf.
 		_ellipse(Vector2(sho.x + 9.0, -3.2), 7.5, 4.0, fur)
 		_ellipse(Vector2(hip.x + 8.0, -3.0), 7.5, 3.8, fur_dark)
 
-	# --- Neck scarf band -----------------------------------------------------
-	_draw_scarf_band(head)
+	# --- Neck wear -----------------------------------------------------------
+	_draw_neck_wear(head)
 
 	# --- Ears and head -------------------------------------------------------
 	_draw_ear(head, Vector2(1.0, -13.0), Vector2(11.5, -9.5), Vector2(6.5, -29.5), 1.0, true)
@@ -282,6 +291,12 @@ func _draw() -> void:
 	elif _coat == "calico":
 		_ellipse(head + Vector2(-5, -3), head_r * 0.57, head_r * 0.63, fur_light)
 		_ellipse(head + Vector2(8, -5), head_r * 0.29, head_r * 0.47, fur_dark)
+	elif _coat == "tuxedo":
+		# White blaze down the face.
+		draw_colored_polygon(PackedVector2Array([head + Vector2(6.5, -6.0), head + Vector2(11.5, -4.0), head + Vector2(15.0, 9.0), head + Vector2(3.0, 10.0)]), fur_light)
+	elif _coat == "spotted":
+		for p in [Vector2(-6, -9), Vector2(-1, -11), Vector2(-9, -3)]:
+			draw_circle(head + p, 1.9, fur_dark)
 	# Soft top rim light on the head.
 	draw_arc(head, head_r - 0.9, deg_to_rad(196.0), deg_to_rad(272.0), 12, Pal.with_alpha(fur_hi, 0.95), 2.4, true)
 	# Cheek fluff.
@@ -292,6 +307,7 @@ func _draw() -> void:
 
 	# --- Face ----------------------------------------------------------------
 	_draw_face(head)
+	_draw_head_wear(head)
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +358,7 @@ func _draw_body(hip: Vector2, sho: Vector2, rump_rx: float, rump_ry: float, ches
 	var mid := hip.lerp(sho, 0.5)
 	var tuft := Pal.mix(fur, fur_light, 0.3)
 	_fluff_col(mid + Vector2(-3.0, -lerpf(rump_ry, chest_ry, 0.5) + 1.5), mid + Vector2(-7.0, -lerpf(rump_ry, chest_ry, 0.5) - 4.0), mid + Vector2(1.0, -lerpf(rump_ry, chest_ry, 0.5) + 2.5), tuft)
+	_draw_coat_pattern(hip, sho, rump_rx, rump_ry, chest_rx, chest_ry)
 	if st > 0.75:
 		# Speed stretch: a faint motion highlight along the back.
 		draw_polyline(PackedVector2Array([hip + Vector2(-4.0, -rump_ry + 3.0), mid + Vector2(0.0, -rump_ry + 2.0), sho + Vector2(2.0, -chest_ry + 3.0)]), Pal.with_alpha(Pal.CREAM, 0.25 * (st - 0.75) * 4.0), 3.0, true)
@@ -408,6 +425,17 @@ func _draw_tail(hip: Vector2, sho: Vector2, c: float, air: float) -> void:
 		draw_circle(samples[i], r, col)
 	# A soft highlight on the upper side of the tail root.
 	draw_circle(samples[3] + Vector2(-1.0, -2.6), 2.2, Pal.with_alpha(fur_hi, 0.6))
+	# Coloured tail tips and rings.
+	match _coat:
+		"tuxedo":
+			for i in range(samples.size() - 5, samples.size()):
+				draw_circle(samples[i], 5.0, fur_light)
+		"sand", "siamese":
+			for i in range(samples.size() - 8, samples.size()):
+				draw_circle(samples[i], 5.3, fur_dark)
+		"tabby", "spotted":
+			for i in range(6, samples.size(), 9):
+				draw_circle(samples[i], 5.6, Pal.with_alpha(fur_dark, 0.85))
 
 
 func _catmull(pts: Array, per_seg: int) -> Array[Vector2]:
@@ -587,3 +615,89 @@ func _draw_face(head: Vector2) -> void:
 
 	# Soft rim highlight near the brow.
 	draw_arc(head + Vector2(1.0, -2.0), head_r - 2.4, deg_to_rad(205.0), deg_to_rad(250.0), 8, Pal.with_alpha(rim, 0.75), 2.0, true)
+
+
+
+# ---------------------------------------------------------------------------
+# Coats and wardrobe
+# ---------------------------------------------------------------------------
+func _draw_coat_pattern(hip: Vector2, sho: Vector2, rump_rx: float, rump_ry: float, chest_rx: float, chest_ry: float) -> void:
+	match _coat:
+		"tuxedo":
+			_ellipse(sho + Vector2(7.0, 6.0), chest_rx * 0.52, chest_ry * 0.66, fur_light)
+		"tabby":
+			for i in 4:
+				var p := hip.lerp(sho, 0.15 + 0.22 * float(i))
+				var ry := lerpf(rump_ry, chest_ry, 0.2 * float(i))
+				draw_line(p + Vector2(-1.0, -ry + 1.5), p + Vector2(2.5, -ry * 0.35), Pal.with_alpha(fur_dark, 0.8), 3.0, true)
+		"spotted":
+			var spots := [Vector2(0.1, -0.55), Vector2(0.3, -0.2), Vector2(0.45, -0.62), Vector2(0.62, -0.3), Vector2(0.8, -0.58), Vector2(0.22, -0.82), Vector2(0.55, -0.85)]
+			for k in spots.size():
+				var sp: Vector2 = spots[k]
+				var p2 := hip.lerp(sho, sp.x)
+				var ry2 := lerpf(rump_ry, chest_ry, sp.x)
+				draw_circle(p2 + Vector2(0, ry2 * sp.y), 2.6 - 0.25 * float(k % 3), Pal.with_alpha(fur_dark, 0.85))
+		"sand":
+			var back := PackedVector2Array()
+			for i in 8:
+				var t := float(i) / 7.0
+				back.append(hip.lerp(sho, t) + Vector2(0.0, -lerpf(rump_ry, chest_ry, t) + 2.6))
+			draw_polyline(back, Pal.with_alpha(fur_dark, 0.55), 3.0, true)
+		"smoke":
+			_ellipse(hip.lerp(sho, 0.5) + Vector2(0, 4.0), (rump_rx + chest_rx) * 0.4, (rump_ry + chest_ry) * 0.2, Pal.with_alpha(fur_light, 0.35))
+
+
+func _draw_neck_wear(head: Vector2) -> void:
+	match _wear:
+		"scarf":
+			_draw_scarf_band(head)
+		"collar":
+			_draw_thin_band(head, 3.2)
+			var bell := head + Vector2(-3.5, 17.5)
+			draw_circle(bell, 4.4, scarf_light)
+			draw_circle(bell + Vector2(-1.3, -1.3), 1.4, Pal.with_alpha(Pal.CREAM, 0.8))
+			draw_line(bell + Vector2(-2.6, 1.6), bell + Vector2(2.6, 1.6), Pal.with_alpha(Pal.CHARCOAL, 0.6), 1.2, true)
+		"bandana":
+			_draw_thin_band(head, 3.6)
+			var a := head + Vector2(-11.0, 10.0)
+			var b := head + Vector2(3.0, 15.0)
+			var tip := head + Vector2(-6.0 + sin(_t * 2.0) * 0.8 - 6.0 * clampf(wind, 0.0, 1.0), 27.0)
+			draw_colored_polygon(PackedVector2Array([a, b, tip]), scarf)
+			for d in [Vector2(-5, 15), Vector2(-2, 20), Vector2(-7, 21), Vector2(-1, 14)]:
+				draw_circle(head + d, 1.2, Pal.with_alpha(scarf_light, 0.9))
+		"bow":
+			_draw_thin_band(head, 2.6)
+			var k := head + Vector2(-3.0, 15.5)
+			draw_colored_polygon(PackedVector2Array([k, k + Vector2(-8.5, -5.0), k + Vector2(-8.5, 5.0)]), scarf)
+			draw_colored_polygon(PackedVector2Array([k, k + Vector2(8.5, -5.0), k + Vector2(8.5, 5.0)]), scarf)
+			draw_circle(k, 2.6, scarf_dark)
+		_:
+			pass
+
+
+func _draw_thin_band(head: Vector2, width: float) -> void:
+	var a := head + Vector2(-11.5, 9.5)
+	var b := head + Vector2(2.0, 14.5)
+	var ctrl := head + Vector2(-3.0, 15.5)
+	var pts := PackedVector2Array()
+	for i in 9:
+		var t := float(i) / 8.0
+		pts.append(a.lerp(ctrl, t).lerp(ctrl.lerp(b, t), t))
+	draw_polyline(pts, scarf_dark, width + 1.4, true)
+	draw_polyline(pts, scarf, width, true)
+
+
+func _draw_head_wear(head: Vector2) -> void:
+	match _wear:
+		"beret":
+			var c := head + Vector2(-4.0, -13.0)
+			_ellipse(c, 13.5, 5.6, scarf_dark, -0.18)
+			_ellipse(c + Vector2(0.5, -1.6), 12.5, 5.2, scarf, -0.18)
+			_ellipse(c + Vector2(-3.0, -3.0), 5.0, 1.8, Pal.with_alpha(scarf_light, 0.45), -0.18)
+			draw_line(c + Vector2(1.0, -5.5), c + Vector2(2.5, -9.5), scarf_dark, 2.0, true)
+		"flower":
+			var f := head + Vector2(-9.0, -15.0)
+			for i in 5:
+				var a := TAU * float(i) / 5.0 + 0.3
+				draw_circle(f + Vector2(cos(a), sin(a)) * 3.8, 3.2, scarf if i % 2 == 0 else scarf_dark.lerp(scarf, 0.5))
+			draw_circle(f, 2.4, scarf_light)

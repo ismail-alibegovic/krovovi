@@ -88,11 +88,13 @@ PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
 PASS  test_world_art.gd :: test_atmosphere_is_visual_and_defaults_to_dusk
 PASS  test_world_art.gd :: test_cities_use_distinct_materials
+PASS  test_world_art.gd :: test_cosmetics_are_complete_and_localized
 PASS  test_world_art.gd :: test_dressing_never_changes_collision_geometry
 PASS  test_world_art.gd :: test_each_city_has_eight_distinct_archetypes
+PASS  test_world_art.gd :: test_menu_mode_is_a_known_save_key
 PASS  test_world_art.gd :: test_neighbouring_steps_change_family
 PASS  test_world_art.gd :: test_neighbours_respect_endless_route
 PASS  test_world_art.gd :: test_neighbours_respect_main_route
 PASS  test_world_art.gd :: test_painter_order_rule
 
-96 tests, 96 passed, 0 failed, 38453 assertions, 486 ms
+98 tests, 98 passed, 0 failed, 38647 assertions, 487 ms

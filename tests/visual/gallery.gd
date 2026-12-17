@@ -84,6 +84,15 @@ func _run() -> void:
 		screen.call("_select_group", "scarf")
 		await _wait(0.6)
 		await _shot("05_collection_wardrobe")
+		if screen.has_method("_on_use_pressed"):
+			screen.call("_select_group", "cat")
+			screen.call("_pick", "tuxedo")
+			screen.call("_on_use_pressed")
+			await _wait(0.5)
+			await _shot("07_collection_confirm")
+			screen._confirm._yes.pressed.emit()
+			await _wait(0.35)
+			await _shot("08_collection_unlocked")
 	if screen.has_method("close_immediately"):
 		screen.call("close_immediately")
 	if main.has_method("open_page"):

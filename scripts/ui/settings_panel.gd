@@ -78,7 +78,7 @@ func refresh() -> void:
 		lbl.text = Loc.t(_label_key(key))
 		if key == "language":
 			btn.text = Loc.t("lang." + Loc.language)
-			btn.kind = SoftButton.Kind.OFF
+			btn.kind = SoftButton.Kind.CHIP
 			btn.tooltip_text = Loc.t("a11y.language")
 		else:
 			var on := bool(Save.get_value(key))

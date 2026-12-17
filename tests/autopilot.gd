@@ -220,7 +220,7 @@ func _run_shots() -> void:
 	await _shot("01_menu")
 
 	# Tap Play.
-	await _click(_center(main.menu._play_btn))
+	await _menu_start(main.menu._play_btn)
 	await _wait_until(func() -> bool: return main.game.is_running() and main.hud.visible and not main._busy, 4.0)
 	await _wait(0.6)
 	await _shot("02_gameplay_start")
@@ -305,7 +305,7 @@ func _run_shots() -> void:
 		await _click(_center(main.completion._menu_btn))
 		await _wait_until(func() -> bool: return main.menu.visible and not main._busy, 5.0)
 		await _shot("11_bonus_unlocked")
-		await _click(_center(main.menu._bonus_btn))
+		await _menu_start(main.menu._bonus_btn)
 		await _wait_until(func() -> bool: return main._route_id == "bonus" and main.game.is_running() and not main._busy, 5.0)
 		await _wait(0.45)
 		await _shot("12_bonus_start")
@@ -315,6 +315,13 @@ func _run_shots() -> void:
 # ---------------------------------------------------------------------------
 # Integration checks
 # ---------------------------------------------------------------------------
+## Pick a mode chip on the home screen, then press the real Play button.
+func _menu_start(chip: Control) -> void:
+	await _click(_center(chip))
+	await _frames(2)
+	await _click(_center(main.menu._go_btn))
+
+
 func _check(name: String, cond: bool, detail: String = "") -> void:
 	_checks += 1
 	if cond:
@@ -358,7 +365,7 @@ func _run_integration() -> void:
 	_check("sfx_toggle_off", not Audio.sfx_enabled())
 
 	# Start via the real Play button.
-	await _click(_center(main.menu._play_btn))
+	await _menu_start(main.menu._play_btn)
 	var started := await _wait_until(func() -> bool: return main.game.is_running() and main.hud.visible and not main._busy, 4.0)
 	_check("play_button_starts_run", started)
 	await _wait(0.7)
@@ -502,7 +509,7 @@ func _run_integration() -> void:
 	# Full route completion with real key presses, plus perfect boundaries.
 	Save.set_value("tutorial_done", true, false)
 	await _wait_until(func() -> bool: return not main._busy, 3.0)
-	await _click(_center(main.menu._play_btn))
+	await _menu_start(main.menu._play_btn)
 	var entered := await _wait_until(func() -> bool: return game.is_running() and game.state == Game.State.IDLE and main.hud.visible and not main._busy, 5.0)
 	_check("entered_run_after_menu", entered, "running=%s busy=%s" % [str(game.is_running()), str(main._busy)])
 	await _wait(0.3)
@@ -566,14 +573,14 @@ func _run_integration() -> void:
 	await _wait_until(func() -> bool: return main.pause_menu.is_open(), 2.0)
 	await _click(_center(main.pause_menu._menu_btn))
 	await _wait_until(func() -> bool: return main.menu.visible and not main.game.visible and not main._busy, 5.0)
-	_check("menu_records_stay_separate", Save.best_score("main") == expected_score and main.menu._best_chip.value == Save.best_score("endless"))
+	_check("menu_records_stay_separate", Save.best_score("main") == expected_score and main.menu.mode == "main" and main.menu._best_chip.value == expected_score)
 
 	# Complete the bonus course through the actual menu and jump input, with an
 	# independent record and persisted unlock.
 	Save.load_data()
 	main.menu.refresh()
 	_check("bonus_unlock_survives_reload", Save.bonus_unlocked() and not main.menu._bonus_btn.disabled)
-	await _click(_center(main.menu._bonus_btn))
+	await _menu_start(main.menu._bonus_btn)
 	var bonus_started := await _wait_until(func() -> bool: return main._route_id == "bonus" and game.is_running() and not main._busy, 5.0)
 	var bonus_total := game.route_manager.jump_count()
 	_check("bonus_starts_with_independent_score", bonus_started and bonus_total > 0 and bonus_total < total_jumps and game.score.score == 0 and Save.best_score("bonus") == 0)
@@ -595,7 +602,7 @@ func _run_integration() -> void:
 	for i in 10:
 		await _wait_until(func() -> bool: return not main._busy, 3.0)
 		await _wait(0.3)
-		await _click(_center(main.menu._play_btn))
+		await _menu_start(main.menu._play_btn)
 		await _wait_until(func() -> bool: return game.is_running() and main.hud.visible and not main._busy, 4.0)
 		await _frames(2)
 		await _click(_center(main.hud._pause_btn))

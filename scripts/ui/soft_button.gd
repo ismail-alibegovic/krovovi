@@ -1,10 +1,11 @@
 class_name SoftButton
 extends BaseButton
-## Pill-shaped button drawn in code. Used for Play, menu actions, settings
-## toggles and the round pause button. Supports mouse, touch and keyboard
-## (Space/Enter when focused), with a soft press animation and click sound.
+## Button drawn in code in the M5.5 identity: a flat amber primary with a
+## tactile base, quiet ink secondaries with hairline borders, switches for
+## settings and chips for segmented choices. Supports mouse, touch and
+## keyboard (Space/Enter when focused), with a press animation and sound.
 
-enum Kind { PRIMARY, SECONDARY, GHOST, ICON, ON, OFF }
+enum Kind { PRIMARY, SECONDARY, GHOST, ICON, ON, OFF, CHIP, CHIP_ON }
 
 var text: String = "":
 	set(v):
@@ -83,61 +84,83 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var w := size.x
-	var h := size.y
 	var r := Rect2(Vector2.ZERO, size)
 	if kind == Kind.ICON:
 		_draw_icon_button(r)
 		return
-	var radius := int(h * 0.5)
-	var inset := 6.0
+	if kind == Kind.ON or kind == Kind.OFF:
+		_draw_switch(r, kind == Kind.ON)
+		return
+	if kind == Kind.CHIP or kind == Kind.CHIP_ON:
+		_draw_chip(r, kind == Kind.CHIP_ON)
+		return
+	var inset := 5.0
 	var body := r.grow(-inset)
-	var lift := -2.0 * _press
-	body.position.y += lift
+	var radius := int(minf(18.0, body.size.y * 0.3))
 	match kind:
 		Kind.PRIMARY:
-			UiDraw.soft_shadow(self, body, radius, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.55), 14.0, 3)
-			var base := Pal.AMBER.lerp(Pal.CREAM, 0.22 + 0.16 * _hover)
-			# Subtle vertical warmth: amber at the bottom, cream-amber on top.
-			UiDraw.round_rect(self, body, radius, base.lerp(Pal.DUSK_ROSE, 0.16))
-			UiDraw.round_rect(self, Rect2(body.position.x + 5, body.position.y + 4, body.size.x - 10, body.size.y * 0.46), int(body.size.y * 0.23), Pal.with_alpha(Pal.CREAM, 0.34))
-			if _press > 0.02:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CHARCOAL, 0.10 * _press))
+			var base_h := 5.0
+			var face := Rect2(body.position + Vector2(0, base_h * _press), body.size - Vector2(0, base_h))
+			UiDraw.round_rect(self, Rect2(body.position + Vector2(0, 6), body.size - Vector2(0, 2)), radius, Color(0.02, 0.03, 0.07, 0.35))
+			UiDraw.round_rect(self, Rect2(body.position + Vector2(0, base_h), body.size - Vector2(0, base_h)), radius, Color("c98d47") if not disabled else Color("4a4f66"))
+			var fill := Color("f3c47b").lerp(Color("f8d9a3"), 0.35 * _hover)
+			if disabled:
+				fill = Color("5e6480")
+			UiDraw.round_rect(self, face, radius, fill)
+			UiDraw.roofline(self, Vector2(face.get_center().x, face.position.y + 9.0), 22.0, Color(0.35, 0.2, 0.1, 0.35), 1.6)
+			body = face
 		Kind.SECONDARY:
-			var bg := Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.25 + 0.2 * _hover)
-			bg = Pal.with_alpha(bg, 0.88)
-			UiDraw.soft_shadow(self, body, radius, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.4), 10.0, 2)
-			UiDraw.round_rect(self, body, radius, bg, Pal.with_alpha(Pal.CREAM, 0.22 + 0.3 * _hover), 2)
-			UiDraw.round_rect(self, Rect2(body.position.x + 6, body.position.y + 3, body.size.x - 12, body.size.y * 0.42), int(body.size.y * 0.21), Pal.with_alpha(Pal.CREAM, 0.05))
+			body.position.y += 2.0 * _press
+			UiDraw.round_rect(self, body, radius, Color(UiDraw.INK_RAISED, 0.9).lerp(Color("26355a"), 0.4 * _hover), Pal.with_alpha(Pal.CREAM, 0.16 + 0.24 * _hover), 1)
 		Kind.GHOST:
 			if _hover > 0.01:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CREAM, 0.09 * _hover))
-		Kind.ON:
-			UiDraw.round_rect(self, body, radius, Pal.AMBER.lerp(Pal.CREAM, 0.15 * _hover))
-		Kind.OFF:
-			UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.TWILIGHT, 0.75), Pal.with_alpha(Pal.LAVENDER, 0.55 + 0.25 * _hover), 2)
-			if _hover > 0.01:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CREAM, 0.07 * _hover))
-
+				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CREAM, 0.06 * _hover))
 	var col := Pal.CREAM
 	match kind:
-		Kind.PRIMARY, Kind.ON:
-			col = Pal.mix(Pal.DEEP_NAVY, Pal.CHARCOAL, 0.4)
-		Kind.SECONDARY:
-			col = Pal.CREAM
+		Kind.PRIMARY:
+			col = Color("2a1d17")
 		Kind.GHOST:
-			col = Pal.with_alpha(Pal.CREAM, 0.82 + 0.18 * _hover)
-		Kind.OFF:
-			col = Pal.with_alpha(Pal.CREAM, 0.78)
-	if not disabled:
-		_draw_label(body, col)
-	else:
-		_draw_label(body, Pal.with_alpha(col, 0.4))
-
-	# Keyboard focus ring.
+			col = Pal.with_alpha(Pal.CREAM, 0.8 + 0.2 * _hover)
+	_draw_content(body, col if not disabled else Pal.with_alpha(col, 0.45))
 	if has_focus():
-		var ring := body.grow(4.0)
-		draw_style_box(_ring_box(radius + 4, Pal.with_alpha(Pal.AMBER if kind == Kind.SECONDARY or kind == Kind.GHOST or kind == Kind.OFF else Pal.CREAM, 0.9)), ring)
+		draw_style_box(_ring_box(radius + 4, Pal.with_alpha(Pal.AMBER if kind != Kind.PRIMARY else Pal.CREAM, 0.9)), body.grow(4.0))
+
+
+## Text with an optional leading icon, centred together.
+func _draw_content(body: Rect2, col: Color) -> void:
+	if icon_name.is_empty():
+		_draw_label(body, col)
+		return
+	var font: Font = Typo.ui_semibold()
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x if not text.is_empty() else 0.0
+	var ic := float(font_size) * 0.95
+	var gap := 12.0 if tw > 0.0 else 0.0
+	var x0 := body.get_center().x - (ic + gap + tw) * 0.5
+	UiDraw.icon(self, icon_name, Vector2(x0 + ic * 0.5, body.get_center().y), ic, col, 2.6)
+	if tw > 0.0:
+		var baseline := body.position.y + (body.size.y - font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5 + font.get_ascent(font_size)
+		draw_string(font, Vector2(x0 + ic + gap, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+
+
+func _draw_switch(r: Rect2, on: bool) -> void:
+	var track := Rect2(Vector2(r.end.x - 74.0, r.get_center().y - 17.0), Vector2(68.0, 34.0))
+	UiDraw.round_rect(self, track, 17, Color("f3c47b") if on else Color(UiDraw.INK, 0.9), Color(0, 0, 0, 0) if on else Pal.with_alpha(Pal.CREAM, 0.22 + 0.2 * _hover), 1 if not on else 0)
+	var knob_x := track.end.x - 17.0 if on else track.position.x + 17.0
+	draw_circle(Vector2(knob_x, track.get_center().y), 12.5, Pal.CREAM if on else Color("8c90ad"))
+	if has_focus():
+		draw_style_box(_ring_box(20, Pal.with_alpha(Pal.AMBER, 0.9)), track.grow(4.0))
+
+
+func _draw_chip(r: Rect2, on: bool) -> void:
+	var body := r.grow(-4.0)
+	var radius := int(minf(14.0, body.size.y * 0.32))
+	var fill := Color("f3c47b", 0.16) if on else Color(UiDraw.INK, 0.6 + 0.2 * _hover)
+	var border := Pal.with_alpha(Color("f3c47b"), 0.85) if on else Pal.with_alpha(Pal.CREAM, 0.18 + 0.2 * _hover)
+	UiDraw.round_rect(self, body, radius, fill, border, 2 if on else 1)
+	var col := Color("f6d49c") if on else Pal.with_alpha(Pal.CREAM, 0.82)
+	_draw_content(body, col if not disabled else Pal.with_alpha(col, 0.45))
+	if has_focus():
+		draw_style_box(_ring_box(radius + 4, Pal.with_alpha(Pal.AMBER, 0.9)), body.grow(4.0))
 
 
 func _draw_label(body: Rect2, col: Color) -> void:
@@ -161,26 +184,13 @@ func _draw_label(body: Rect2, col: Color) -> void:
 
 
 func _draw_icon_button(r: Rect2) -> void:
-	var c := r.get_center() + Vector2(0, -2.0 * _press)
-	var rad := minf(r.size.x, r.size.y) * 0.5 - 4.0
-	UiDraw.soft_shadow(self, Rect2(c - Vector2(rad, rad - 2.0), Vector2(rad, rad) * 2.0), int(rad), Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.45), 8.0, 2)
-	var fill := Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.35 + 0.25 * _hover)
-	draw_circle(c, rad, Pal.with_alpha(fill, 0.86))
-	draw_arc(c, rad - 1.0, 0.0, TAU, 40, Pal.with_alpha(Pal.CREAM, 0.28 + 0.3 * _hover), 2.0, true)
+	var side := minf(r.size.x, r.size.y) - 8.0
+	var body := Rect2(r.get_center() - Vector2(side, side) * 0.5 + Vector2(0, 2.0 * _press), Vector2(side, side))
+	UiDraw.round_rect(self, body.grow(2.0), int(side * 0.3) + 2, Color(0.02, 0.03, 0.07, 0.22))
+	UiDraw.round_rect(self, body, int(side * 0.3), Color(UiDraw.INK, 0.82).lerp(Color("26355a"), 0.4 * _hover), Pal.with_alpha(Pal.CREAM, 0.16 + 0.24 * _hover), 1)
 	if has_focus():
-		draw_arc(c, rad + 3.5, 0.0, TAU, 44, Pal.with_alpha(Pal.AMBER, 0.9), 2.5, true)
-	var col := Pal.CREAM
-	match icon_name:
-		"pause":
-			var bw := rad * 0.26
-			var bh := rad * 0.86
-			UiDraw.round_rect(self, Rect2(c.x - rad * 0.42, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
-			UiDraw.round_rect(self, Rect2(c.x + rad * 0.42 - bw, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
-		"close":
-			draw_line(c + Vector2(-rad * 0.34, -rad * 0.34), c + Vector2(rad * 0.34, rad * 0.34), col, 3.4, true)
-			draw_line(c + Vector2(rad * 0.34, -rad * 0.34), c + Vector2(-rad * 0.34, rad * 0.34), col, 3.4, true)
-		_:
-			UiDraw.diamond(self, c, rad * 0.36, col)
+		draw_style_box(_ring_box(int(side * 0.3) + 4, Pal.with_alpha(Pal.AMBER, 0.9)), body.grow(4.0))
+	UiDraw.icon(self, icon_name, body.get_center(), side * 0.46, Pal.CREAM, 2.6)
 
 
 func _ring_box(radius: int, col: Color) -> StyleBoxFlat:

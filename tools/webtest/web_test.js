@@ -290,8 +290,8 @@ async function runMobile(browser, baseUrl, profile, prefix) {
   const scrolled = await page.evaluate(() => ({ y: window.scrollY, x: window.scrollX, scale: window.visualViewport ? window.visualViewport.scale : 1 }));
   check(`${prefix}: drag_does_not_scroll_or_zoom`, scrolled.y === 0 && scrolled.x === 0 && Math.abs(scrolled.scale - 1) < 0.001, JSON.stringify(scrolled));
 
-  // Tap Play (menu layout: centre x=360, y = h - 287 in design space).
-  const play = designToCss(vp.width, vp.height, 360, css.ch - 287);
+  // Tap Play (home layout: Play centre x=360, y ≈ h - 198 in design space).
+  const play = designToCss(vp.width, vp.height, 360, css.ch - 198);
   await page.touchscreen.tap(play.x, play.y);
   await sleep(1700);
   const startShot = await page.screenshot();
@@ -393,7 +393,7 @@ async function runDesktop(browser, baseUrl) {
   await shot(page, 'web_desktop_01_menu');
 
   // Click Play with the mouse (menu is centred in the expanded 2048-wide canvas).
-  const play = designToCss(vp.width, vp.height, css.cw / 2, css.ch - 287);
+  const play = designToCss(vp.width, vp.height, css.cw / 2, css.ch - 198);
   await page.mouse.click(play.x, play.y);
   await sleep(1700);
   const startShot = await page.screenshot();

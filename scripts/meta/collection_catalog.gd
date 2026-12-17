@@ -13,10 +13,22 @@ const CATS := {
 	"tabby": {"cost": 65, "colors": [Color("8e7974"), Color("493d44"), Color("bb9b89"), Color("c8a88d")]},
 	"siamese": {"cost": 85, "colors": [Color("d1b395"), Color("54414b"), Color("ead0ad"), Color("f3d5ad")]},
 	"calico": {"cost": 110, "colors": [Color("e7d3bd"), Color("473440"), Color("efaf78"), Color("f4dec0")]},
+	"tuxedo": {"cost": 130, "colors": [Color("23232b"), Color("17171e"), Color("f1ead9"), Color("4a4b60")]},
+	"smoke": {"cost": 150, "colors": [Color("6f7890"), Color("4c5368"), Color("aab1c4"), Color("c3c9d8")]},
+	"sand": {"cost": 175, "colors": [Color("c9a26f"), Color("8a6440"), Color("ead2a8"), Color("f1dcb6")]},
+	"spotted": {"cost": 200, "colors": [Color("d6b07a"), Color("4b3527"), Color("f0dcb8"), Color("f3e2c2")]},
 }
+## Wardrobe. The save group keeps its historical "scarf" id so existing
+## saves, ownership and selections stay valid; "kind" decides the drawing.
 const SCARVES := {
-	"dusk": {"cost": 0, "colors": [Color("c4765a"), Color("9a5741"), Color("f4c77d")]},
-	"indigo": {"cost": 32, "colors": [Color("747aab"), Color("484871"), Color("bfb4db")]},
+	"dusk": {"cost": 0, "kind": "scarf", "colors": [Color("c4765a"), Color("9a5741"), Color("f4c77d")]},
+	"indigo": {"cost": 32, "kind": "scarf", "colors": [Color("747aab"), Color("484871"), Color("bfb4db")]},
+	"sage": {"cost": 40, "kind": "scarf", "colors": [Color("7f9b7a"), Color("54705a"), Color("e3e6c4")]},
+	"collar_bell": {"cost": 55, "kind": "collar", "colors": [Color("b2433f"), Color("7f2c2c"), Color("f2c46a")]},
+	"flower": {"cost": 60, "kind": "flower", "colors": [Color("f4e9d7"), Color("e59aa2"), Color("f4c77d")]},
+	"bandana": {"cost": 70, "kind": "bandana", "colors": [Color("3f6a9a"), Color("2b4a70"), Color("f4e9d7")]},
+	"bowtie": {"cost": 80, "kind": "bow", "colors": [Color("d8a24a"), Color("a6762c"), Color("f6dc9c")]},
+	"beret": {"cost": 95, "kind": "beret", "colors": [Color("8f2f3f"), Color("62202c"), Color("d77a86")]},
 }
 
 

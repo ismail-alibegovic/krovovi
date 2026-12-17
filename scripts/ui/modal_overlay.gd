@@ -22,6 +22,13 @@ var _appear_target := 0.0
 var _wrap_labels: Array[Label] = []
 var _is_open := false
 var _layout_queued := false
+## Full-screen pages (Settings, Collection, Challenges) cover the whole screen
+## below the safe area instead of floating as a centred card.
+var _fullscreen := false
+var safe_top := 52.0
+var safe_bottom := 36.0
+var _header_title: Label
+var _header_coins: CoinChip
 
 
 func _ready() -> void:
@@ -37,6 +44,7 @@ func _ready() -> void:
 func _build_shell() -> void:
 	card = CardPanel.new()
 	card.accent = _accent
+	card.flat = _fullscreen
 	add_child(card)
 	content = VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
@@ -117,12 +125,18 @@ func _process(delta: float) -> void:
 	if card != null:
 		var e := 1.0 - pow(1.0 - _appear, 3.0)
 		card.modulate.a = clampf(_appear * 1.25, 0.0, 1.0)
-		card.pivot_offset = card.size * 0.5
-		card.scale = Vector2.ONE * lerpf(0.9, 1.0, e)
+		if _fullscreen:
+			card.position.y = (1.0 - e) * 44.0
+		else:
+			card.pivot_offset = card.size * 0.5
+			card.scale = Vector2.ONE * lerpf(0.9, 1.0, e)
 
 
 func _draw() -> void:
 	var col := Pal.DEEP_NAVY
+	if _fullscreen:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.5 * _dim))
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.72 * _dim))
 	# Soft vignette at the top and bottom for depth.
 	var edge := Color(0.02, 0.03, 0.06, 0.35 * _dim)
@@ -134,6 +148,16 @@ func _draw() -> void:
 
 func _layout_card() -> void:
 	if card == null or content == null or size.x < 10.0:
+		return
+	if _fullscreen:
+		var cw := minf(size.x - _pad_x * 2.0, _max_width)
+		for l in _wrap_labels:
+			if is_instance_valid(l):
+				l.custom_minimum_size.x = cw - 4.0
+		card.position.x = 0.0
+		card.size = size
+		content.position = Vector2((size.x - cw) * 0.5, safe_top + 6.0)
+		content.size = Vector2(cw, size.y - safe_top - safe_bottom - 12.0)
 		return
 	var w := minf(size.x - 44.0, _max_width)
 	for l in _wrap_labels:
@@ -214,6 +238,45 @@ func add_separator(strength: float = 0.14) -> void:
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(line)
 	content.add_child(wrap)
+
+
+## Page header for full-screen pages: Back, title and the coin balance.
+func add_header(back_action: String = "close") -> SoftButton:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.custom_minimum_size.y = 72
+	content.add_child(row)
+	var back := SoftButton.new()
+	back.kind = SoftButton.Kind.ICON
+	back.icon_name = "back"
+	back.custom_minimum_size = Vector2(60, 60)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func() -> void: _on_action(back_action))
+	row.add_child(back)
+	_header_title = Typo.label("", Typo.heading(), 44, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_header_title)
+	_header_coins = CoinChip.new()
+	_header_coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_header_coins)
+	return back
+
+
+func set_header(title: String) -> void:
+	if _header_title != null:
+		_header_title.text = title
+	if _header_coins != null:
+		_header_coins.value = Collection.balance()
+
+
+## Small spaced caption above a group of controls on a page.
+func add_section(text: String = "") -> Label:
+	var l := Typo.label(text, Typo.with_spacing(Typo.ui_medium(), 3.0), 18, Pal.with_alpha(Pal.AMBER, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
+	l.custom_minimum_size.y = 34
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	content.add_child(l)
+	return l
 
 
 func _on_action(action_name: String) -> void:

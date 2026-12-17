@@ -23,14 +23,15 @@ var _last_tick := -1
 
 
 func _init() -> void:
-	_max_width = 650
-	_pad_x = 31
-	_pad_top = 32
-	_pad_bottom = 28
+	_fullscreen = true
+	_max_width = 640
+	_pad_x = 26
 
 
 func _build_content() -> void:
-	_intro = add_caption("")
+	content.add_theme_constant_override("separation", 12)
+	_back = add_header("back")
+	_intro = add_section("")
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 7)
 	content.add_child(tabs)
@@ -42,23 +43,40 @@ func _build_content() -> void:
 	_challenge = VBoxContainer.new()
 	_challenge.add_theme_constant_override("separation", 11)
 	content.add_child(_challenge)
-	_daily = _label(_challenge, 26)
+	var daily_card := _card(_challenge)
+	_daily = _label(daily_card, 23, HORIZONTAL_ALIGNMENT_LEFT)
 	_daily_button = _tab_button()
 	_daily_button.kind = SoftButton.Kind.PRIMARY
+	_daily_button.icon_name = "play"
+	_daily_button.custom_minimum_size.y = 68
 	_daily_button.pressed.connect(func(): _play("daily", -1))
-	_challenge.add_child(_daily_button)
-	_weekly = _label(_challenge, 24)
+	daily_card.add_child(_daily_button)
+	var weekly_card := _card(_challenge)
+	_weekly = _label(weekly_card, 23, HORIZONTAL_ALIGNMENT_LEFT)
 	_weekly_button = _tab_button()
 	_weekly_button.pressed.connect(func(): _play("weekly", -1))
-	_challenge.add_child(_weekly_button)
+	weekly_card.add_child(_weekly_button)
+	var friend_card := _card(_challenge)
 	var friend_row := HBoxContainer.new()
 	friend_row.add_theme_constant_override("separation", 8)
-	_challenge.add_child(friend_row)
+	friend_card.add_child(friend_row)
 	_friend = LineEdit.new()
 	_friend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_friend.max_length = 15
 	_friend.add_theme_font_override("font", Typo.ui_medium())
 	_friend.add_theme_font_size_override("font_size", 24)
+	_friend.custom_minimum_size.y = 58
+	_friend.add_theme_color_override("font_color", Pal.CREAM)
+	_friend.add_theme_color_override("font_placeholder_color", Pal.with_alpha(Pal.CREAM, 0.35))
+	for state in ["normal", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(UiDraw.INK, 0.9)
+		box.border_color = Pal.with_alpha(Pal.AMBER, 0.6) if state == "focus" else UiDraw.HAIRLINE
+		box.set_border_width_all(1 if state == "normal" else 2)
+		box.set_corner_radius_all(18)
+		box.content_margin_left = 18
+		box.content_margin_right = 18
+		_friend.add_theme_stylebox_override(state, box)
 	_friend.text_changed.connect(func(_v): _refresh_friend())
 	friend_row.add_child(_friend)
 	_friend_button = _tab_button()
@@ -76,7 +94,8 @@ func _build_content() -> void:
 	content.add_child(_achievement)
 	var scrolling := ScrollContainer.new()
 	scrolling.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scrolling.custom_minimum_size.y = 508
+	scrolling.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_achievement.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_achievement.add_child(scrolling)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
@@ -97,7 +116,6 @@ func _build_content() -> void:
 		var detail := _label(stack, 19, HORIZONTAL_ALIGNMENT_LEFT, Pal.LAVENDER)
 		_achievement_rows[e[0]] = [badge, title, detail]
 	_online_btn = add_button("", SoftButton.Kind.SECONDARY, "online", 57, 22)
-	_back = add_button("", SoftButton.Kind.SECONDARY, "back", 65, 25)
 	action.connect(func(id):
 		if id=="online":
 			close_immediately()
@@ -105,6 +123,24 @@ func _build_content() -> void:
 		else:
 			close()
 	)
+
+
+## An ink inset holding one challenge.
+func _card(host: Control) -> VBoxContainer:
+	var holder := SoftInset.new()
+	holder.tint = Color(UiDraw.INK_RAISED, 0.9)
+	host.add_child(holder)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 22
+	box.offset_right = -22
+	box.offset_top = 18
+	box.offset_bottom = -18
+	holder.add_child(box)
+	box.minimum_size_changed.connect(func() -> void:
+		holder.custom_minimum_size.y = box.get_combined_minimum_size().y + 36.0)
+	return box
 
 
 func _tab_button() -> SoftButton:
@@ -153,16 +189,17 @@ func refresh_texts() -> void:
 	var ids := ["challenge", "stats", "achievements"]
 	for i in ids.size():
 		_tabs[i].text = Loc.t("challenge.tab." + ids[i])
-		_tabs[i].kind = SoftButton.Kind.PRIMARY if ids[i] == _which else SoftButton.Kind.SECONDARY
+		_tabs[i].kind = SoftButton.Kind.CHIP_ON if ids[i] == _which else SoftButton.Kind.CHIP
 	_challenge.visible = _which == "challenge"
 	_statistics.visible = _which == "stats"
 	_achievement.visible = _which == "achievements"
-	_intro.text = Loc.t("challenge.local")
+	_intro.text = Loc.t("challenge.local").to_upper()
 	_daily_button.text = Loc.t("challenge.play_daily")
 	_friend.placeholder_text = "KRV1-00000000"
 	_friend_button.text = Loc.t("challenge.join")
 	_friend.tooltip_text = Loc.t("challenge.practice")
-	_back.text = Loc.t("collection.back")
+	set_header(Loc.t("challenge.menu"))
+	_back.tooltip_text = Loc.t("collection.back")
 	_online_btn.text = Loc.t("online.heading")
 	_online_btn.visible = Online.enabled()
 	_refresh_friend()
