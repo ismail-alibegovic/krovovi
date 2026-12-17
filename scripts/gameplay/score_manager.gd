@@ -14,6 +14,7 @@ const STREAK_LENGTH := 3
 var score: int = 0
 var streak: int = 0
 var best_streak: int = 0
+var combos: int = 0
 var perfects: int = 0
 var normals: int = 0
 
@@ -22,6 +23,7 @@ func reset() -> void:
 	score = 0
 	streak = 0
 	best_streak = 0
+	combos = 0
 	perfects = 0
 	normals = 0
 
@@ -40,6 +42,7 @@ func register_landing(perfect: bool) -> Dictionary:
 		base = POINTS_PERFECT
 		if streak >= STREAK_LENGTH:
 			streak_bonus = true
+			combos += 1
 			bonus = POINTS_STREAK_BONUS
 			streak = 0
 	else:
@@ -47,7 +50,7 @@ func register_landing(perfect: bool) -> Dictionary:
 		streak = 0
 		base = POINTS_NORMAL
 	score += base + bonus
-	best_streak = maxi(best_streak, streak_before + (1 if perfect and not streak_bonus else 0))
+	best_streak = maxi(best_streak, streak_before + (1 if perfect else 0))
 	return {
 		"perfect": perfect,
 		"base": base,

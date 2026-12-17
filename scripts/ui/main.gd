@@ -18,6 +18,7 @@ var menu: MainMenu
 var pause_menu: PauseMenu
 var game_over: GameOverScreen
 var completion: CompletionScreen
+var collection_screen: CollectionScreen
 var fade: ColorRect
 
 var _route_id: String = "main"
@@ -60,6 +61,13 @@ func _ready() -> void:
 	menu.play_pressed.connect(_start_main)
 	menu.endless_pressed.connect(_start_endless)
 	menu.bonus_pressed.connect(_start_bonus)
+	collection_screen = CollectionScreen.new()
+	collection_screen.name = "CollectionScreen"
+	collection_screen.z_index = OVERLAY_Z
+	add_child(collection_screen)
+	menu.collection_pressed.connect(collection_screen.show_collection)
+	Collection.changed.connect(_refresh_collection)
+	_refresh_collection()
 
 	pause_menu = PAUSE_SCENE.instantiate() as PauseMenu
 	pause_menu.name = "PauseMenu"
@@ -100,6 +108,12 @@ func _ready() -> void:
 	fade.visible = true
 	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 1.0)
 	_fade_to(0.0, 0.55)
+
+
+func _refresh_collection() -> void:
+	if menu.visible:
+		backdrop.set_city(Collection.selected("city"))
+		menu.refresh()
 
 
 func _layout() -> void:
@@ -224,6 +238,7 @@ func _start_run(instant: bool = false) -> void:
 	hud.set_best(Save.best_score(_route_id))
 	game.visible = true
 	game.start_run(_route_id)
+	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
 	if not instant:
 		await _fade_to(0.0, 0.36)
@@ -246,7 +261,7 @@ func _show_menu() -> void:
 	game_over.close_immediately()
 	completion.close_immediately()
 	menu.visible = true
-	menu.refresh()
+	_refresh_collection()
 	backdrop.set_pan(Vector2.ZERO)
 	await _fade_to(0.0, 0.4)
 	_busy = false
@@ -343,7 +358,7 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	if kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id)
 	else:
-		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")))
+		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), int(summary.get("coins_earned", 0)))
 
 
 func _process(_delta: float) -> void:

@@ -25,6 +25,8 @@ const ENDLESS_AHEAD := 2
 const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
+var _collection_run := 0
+var city_id := "sarajevo"
 var _failure_reason: String = ""
 const ROOF_SCENE := preload("res://scenes/rooftops/rooftop.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
@@ -148,6 +150,9 @@ func _camera_roofs() -> Array:
 func start_run(p_route_id: String = "main", seed_override: int = -1) -> void:
 	route_id = p_route_id if p_route_id == "endless" or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
 	_failure_reason = ""
+	city_id = Collection.selected("city") if route_id == "endless" else "sarajevo"
+	cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
+	_collection_run = Collection.reserve_run() if route_id == "endless" else 0
 	_clear_world()
 	score.reset()
 	index = 0
@@ -210,7 +215,11 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
 	world.add_child(roof)
-	roof.setup(geometry)
+	if city_id != "sarajevo":
+		roof.setup(geometry)
+		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
+	else:
+		roof.setup(geometry)
 	roof.z_index = 100 + (rooftops.size() - 2) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
 	rooftops.append(roof)
 	roof.set_jump_target(false)
@@ -675,6 +684,8 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	summary["jumps"] = index
 	summary["total_jumps"] = _total_jumps()
 	if course != null:
+		if kind == "fall":
+			summary["coins_earned"] = Collection.settle(_collection_run, index, score.combos)
 		summary["seed"] = course.seed_value
 		summary["ruleset"] = EndlessCourse.RULESET
 	summary["kind"] = kind

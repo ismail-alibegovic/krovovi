@@ -14,13 +14,28 @@ enum State { RESTING, IDLE, CHARGING, FULL, TAKEOFF, AIRBORNE, LANDING, PERFECT,
 const ART_SCALE := 0.96
 
 # Palette of the cat (derived from the global palette anchors).
-const COL_FUR := Color("24242D")
-const COL_FUR_DARK := Color("1A1A22")
-const COL_FUR_LIGHT := Color("32323E")
-const COL_FUR_HI := Color("4A4B60")
-const COL_SCARF := Color("C4765A")
-const COL_SCARF_DARK := Color("9A5741")
-const COL_SCARF_LIGHT := Color("F4C77D")
+var fur := Color("24242D")
+var fur_dark := Color("1A1A22")
+var fur_light := Color("32323E")
+var fur_hi := Color("4A4B60")
+var scarf := Color("C4765A")
+var scarf_dark := Color("9A5741")
+var scarf_light := Color("F4C77D")
+var _coat := "black"
+
+func set_costume(cat_id: String, scarf_id: String) -> void:
+	_coat = cat_id if CollectionCatalog.CATS.has(cat_id) else "black"
+	var colors: Array = CollectionCatalog.CATS[_coat]["colors"]
+	fur = colors[0]
+	fur_dark = colors[1]
+	fur_light = colors[2]
+	fur_hi = colors[3]
+	var fabric: Array = CollectionCatalog.SCARVES.get(scarf_id, CollectionCatalog.SCARVES["dusk"])["colors"]
+	scarf = fabric[0]
+	scarf_dark = fabric[1]
+	scarf_light = fabric[2]
+	queue_redraw()
+
 const COL_NOSE := Color("E39C86")
 
 var state: State = State.IDLE
@@ -234,7 +249,7 @@ func _draw() -> void:
 	if loaf_amt < 0.35:
 		var leg_alpha := 1.0 - smoothstep(0.0, 0.35, loaf_amt)
 		# Far legs (behind body, slightly ahead and darker).
-		var far_col := Pal.with_alpha(COL_FUR_DARK, leg_alpha)
+		var far_col := Pal.with_alpha(fur_dark, leg_alpha)
 		_draw_leg(back_top + Vector2(6.0, -1.0), back_paw + Vector2(5.5, -2.0), Vector2(-3.0 - 5.0 * c, 1.0), 6.6, far_col)
 		_draw_leg(front_top + Vector2(5.0, -1.0), front_paw + Vector2(4.5, -2.0), Vector2(2.0 + 3.0 * c, 0.5), 6.4, far_col)
 
@@ -244,22 +259,31 @@ func _draw() -> void:
 	if loaf_amt < 0.35:
 		var leg_alpha2 := 1.0 - smoothstep(0.0, 0.35, loaf_amt)
 		# Near legs.
-		var near_col := Pal.with_alpha(COL_FUR, leg_alpha2)
+		var near_col := Pal.with_alpha(fur, leg_alpha2)
 		_draw_leg(back_top, back_paw, Vector2(-4.5 - 7.0 * c - 3.0 * air, 1.5), 7.4, near_col)
 		_draw_leg(front_top, front_paw, Vector2(3.0 + 5.0 * c + 2.0 * air, 1.0), 7.0, near_col)
 	else:
 		# Tucked front paws peeking out of the loaf.
-		_ellipse(Vector2(sho.x + 9.0, -3.2), 7.5, 4.0, COL_FUR)
-		_ellipse(Vector2(hip.x + 8.0, -3.0), 7.5, 3.8, COL_FUR_DARK)
+		_ellipse(Vector2(sho.x + 9.0, -3.2), 7.5, 4.0, fur)
+		_ellipse(Vector2(hip.x + 8.0, -3.0), 7.5, 3.8, fur_dark)
 
 	# --- Neck scarf band -----------------------------------------------------
 	_draw_scarf_band(head)
 
 	# --- Ears and head -------------------------------------------------------
 	_draw_ear(head, Vector2(1.0, -13.0), Vector2(11.5, -9.5), Vector2(6.5, -29.5), 1.0, true)
-	_ellipse(head, head_r, head_r * 0.94, COL_FUR, 0.0, 30)
+	_ellipse(head, head_r, head_r * 0.94, fur, 0.0, 30)
+	if _coat == "siamese":
+		_ellipse(head + Vector2(5, 2), head_r * 0.76, head_r * 0.72, fur_dark)
+	elif _coat == "tabby":
+		for i in 3:
+			var x := -5.0 + 5.0 * i
+			draw_line(head + Vector2(x, -head_r * 0.80), head + Vector2(x + 1.8, -head_r * 0.42), fur_dark, 2.1, true)
+	elif _coat == "calico":
+		_ellipse(head + Vector2(-5, -3), head_r * 0.57, head_r * 0.63, fur_light)
+		_ellipse(head + Vector2(8, -5), head_r * 0.29, head_r * 0.47, fur_dark)
 	# Soft top rim light on the head.
-	draw_arc(head, head_r - 0.9, deg_to_rad(196.0), deg_to_rad(272.0), 12, Pal.with_alpha(COL_FUR_HI, 0.95), 2.4, true)
+	draw_arc(head, head_r - 0.9, deg_to_rad(196.0), deg_to_rad(272.0), 12, Pal.with_alpha(fur_hi, 0.95), 2.4, true)
 	# Cheek fluff.
 	_fluff(head + Vector2(-13.0, 1.0), head + Vector2(-22.0, 6.0), head + Vector2(-11.5, 8.0))
 	_fluff(head + Vector2(-11.0, 8.0), head + Vector2(-18.0, 13.5), head + Vector2(-7.0, 13.0))
@@ -287,11 +311,11 @@ func _ellipse(center: Vector2, rx: float, ry: float, col: Color, rot: float = 0.
 
 func _blob_circle(center: Vector2, r: float) -> void:
 	if r > 0.4:
-		draw_circle(center, r, COL_FUR)
+		draw_circle(center, r, fur)
 
 
 func _fluff(a: Vector2, tip: Vector2, b: Vector2) -> void:
-	draw_colored_polygon(PackedVector2Array([a, tip, b]), COL_FUR)
+	draw_colored_polygon(PackedVector2Array([a, tip, b]), fur)
 
 
 func _draw_body(hip: Vector2, sho: Vector2, rump_rx: float, rump_ry: float, chest_rx: float, chest_ry: float, c: float, st: float) -> void:
@@ -305,18 +329,18 @@ func _draw_body(hip: Vector2, sho: Vector2, rump_rx: float, rump_ry: float, ches
 		p.y -= sin(t * PI) * (1.2 + arch)
 		var rx := lerpf(rump_rx, chest_rx, s)
 		var ry := lerpf(rump_ry, chest_ry, s)
-		_ellipse(p, rx, ry, COL_FUR, 0.0, 22)
+		_ellipse(p, rx, ry, fur, 0.0, 22)
 		if i >= 2 and i <= steps - 3:
 			top_pts.append(p + Vector2(0.0, -ry + 2.2))
 	# Fur highlights: a cool top rim and a warmer chest patch.
 	if top_pts.size() >= 2:
-		draw_polyline(top_pts, Pal.with_alpha(COL_FUR_HI, 0.7), 2.2, true)
+		draw_polyline(top_pts, Pal.with_alpha(fur_hi, 0.7), 2.2, true)
 	var chest := sho + Vector2(4.0, 4.0)
-	_ellipse(chest, chest_rx * 0.46, chest_ry * 0.6, Pal.with_alpha(COL_FUR_LIGHT, 0.85))
-	_ellipse(hip + Vector2(2.0, 5.0), rump_rx * 0.52, rump_ry * 0.34, Pal.with_alpha(COL_FUR_LIGHT, 0.5))
+	_ellipse(chest, chest_rx * 0.46, chest_ry * 0.6, Pal.with_alpha(fur_light, 0.85))
+	_ellipse(hip + Vector2(2.0, 5.0), rump_rx * 0.52, rump_ry * 0.34, Pal.with_alpha(fur_light, 0.5))
 	# Tiny tufts along the back for a hand-drawn silhouette.
 	var mid := hip.lerp(sho, 0.5)
-	var tuft := Pal.mix(COL_FUR, COL_FUR_LIGHT, 0.3)
+	var tuft := Pal.mix(fur, fur_light, 0.3)
 	_fluff_col(mid + Vector2(-3.0, -lerpf(rump_ry, chest_ry, 0.5) + 1.5), mid + Vector2(-7.0, -lerpf(rump_ry, chest_ry, 0.5) - 4.0), mid + Vector2(1.0, -lerpf(rump_ry, chest_ry, 0.5) + 2.5), tuft)
 	if st > 0.75:
 		# Speed stretch: a faint motion highlight along the back.
@@ -377,13 +401,13 @@ func _draw_tail(hip: Vector2, sho: Vector2, c: float, air: float) -> void:
 		p3 += q * 1.6
 
 	var samples := _catmull([p0, p1, p2, p3], 18)
-	var col := COL_FUR.lerp(COL_FUR_LIGHT, 0.2)
+	var col := fur.lerp(fur_light, 0.2)
 	for i in samples.size():
 		var t := float(i) / float(samples.size() - 1)
 		var r := lerpf(7.6, 5.2, pow(t, 0.8))
 		draw_circle(samples[i], r, col)
 	# A soft highlight on the upper side of the tail root.
-	draw_circle(samples[3] + Vector2(-1.0, -2.6), 2.2, Pal.with_alpha(COL_FUR_HI, 0.6))
+	draw_circle(samples[3] + Vector2(-1.0, -2.6), 2.2, Pal.with_alpha(fur_hi, 0.6))
 
 
 func _catmull(pts: Array, per_seg: int) -> Array[Vector2]:
@@ -425,15 +449,15 @@ func _draw_ribbon(head: Vector2) -> void:
 	for i in samples.size():
 		var k := float(i) / float(samples.size() - 1)
 		var r := lerpf(6.2, 3.8, k)
-		var col := COL_SCARF.lerp(COL_SCARF_DARK, k * 0.55)
+		var col := scarf.lerp(scarf_dark, k * 0.55)
 		if k > 0.8:
-			col = Pal.mix(COL_SCARF, COL_SCARF_LIGHT, 0.45)
+			col = Pal.mix(scarf, scarf_light, 0.45)
 		draw_circle(samples[i], r, col)
 	# A folded inner edge for depth.
 	for i in samples.size():
 		var k := float(i) / float(samples.size() - 1)
 		if i % 2 == 0:
-			draw_circle(samples[i] + Vector2(0.0, lerpf(1.8, 1.0, k)), lerpf(2.2, 1.4, k), Pal.with_alpha(COL_SCARF_DARK, 0.55))
+			draw_circle(samples[i] + Vector2(0.0, lerpf(1.8, 1.0, k)), lerpf(2.2, 1.4, k), Pal.with_alpha(scarf_dark, 0.55))
 
 
 func _draw_scarf_band(head: Vector2) -> void:
@@ -446,12 +470,12 @@ func _draw_scarf_band(head: Vector2) -> void:
 		var t := float(i) / 8.0
 		pts.append(a.lerp(ctrl, t).lerp(ctrl.lerp(b, t), t))
 	for i in pts.size():
-		draw_circle(pts[i], lerpf(5.6, 4.6, float(i) / 8.0), COL_SCARF)
+		draw_circle(pts[i], lerpf(5.6, 4.6, float(i) / 8.0), scarf)
 	# Trim stripe and knot.
 	for i in range(2, 8):
-		draw_circle(pts[i] + Vector2(0.0, -2.6), 1.25, Pal.with_alpha(COL_SCARF_LIGHT, 0.7))
-	draw_circle(a + Vector2(-1.0, 1.0), 6.2, COL_SCARF_DARK)
-	draw_circle(a + Vector2(-1.0, 0.2), 4.6, COL_SCARF)
+		draw_circle(pts[i] + Vector2(0.0, -2.6), 1.25, Pal.with_alpha(scarf_light, 0.7))
+	draw_circle(a + Vector2(-1.0, 1.0), 6.2, scarf_dark)
+	draw_circle(a + Vector2(-1.0, 0.2), 4.6, scarf)
 
 
 func _draw_ear(head: Vector2, base_a: Vector2, base_b: Vector2, tip_off: Vector2, size_mul: float, far: bool) -> void:
@@ -459,7 +483,7 @@ func _draw_ear(head: Vector2, base_a: Vector2, base_b: Vector2, tip_off: Vector2
 	var a := head + base_a
 	var b := head + base_b
 	var tip := head + tip_off + Vector2(-9.0, 12.0) * back
-	var outer := COL_FUR if not far else COL_FUR_DARK
+	var outer := fur if not far and _coat != "siamese" else fur_dark
 	# Rounded triangle: two quadratic sides with slightly convex bases.
 	var pts := PackedVector2Array()
 	var n := 6
@@ -486,7 +510,7 @@ func _draw_ear(head: Vector2, base_a: Vector2, base_b: Vector2, tip_off: Vector2
 	var itip := tip.lerp(center, 0.2) + Vector2(-0.6, 1.4)
 	var inner_col := Pal.mix(COL_NOSE, Pal.TERRACOTTA, 0.35)
 	if far:
-		inner_col = Pal.mix(inner_col, COL_FUR_DARK, 0.3)
+		inner_col = Pal.mix(inner_col, fur_dark, 0.3)
 	draw_colored_polygon(PackedVector2Array([ia, itip, ib]), Pal.with_alpha(inner_col, 0.92))
 	var _unused := size_mul
 
@@ -500,14 +524,14 @@ func _draw_face(head: Vector2) -> void:
 	if scared_amt > 0.0:
 		eye_open = maxf(eye_open, scared_amt * 1.08)
 	var wide := 1.0 + 0.22 * scared_amt
-	var rim := Pal.mix(COL_FUR_HI, Pal.AMBER, 0.35 + 0.35 * squint)
+	var rim := Pal.mix(fur_hi, Pal.AMBER, 0.35 + 0.35 * squint)
 	# Subtle amber glow behind the eyes while charging.
 	if squint > 0.4:
 		draw_circle(head + Vector2(6.0, -1.5), 15.0, Pal.with_alpha(Pal.AMBER, 0.08 * squint))
 	# Muzzle patch, nose and mouth.
 	var muzzle := head + Vector2(9.6, 5.4)
-	_ellipse(muzzle, 7.4, 5.4, Pal.mix(COL_FUR, COL_FUR_LIGHT, 0.7), 0.0, 18)
-	_ellipse(muzzle + Vector2(0.4, 1.2), 4.6, 2.6, Pal.with_alpha(COL_FUR_HI, 0.42), 0.0, 14)
+	_ellipse(muzzle, 7.4, 5.4, Pal.mix(fur, fur_light, 0.7), 0.0, 18)
+	_ellipse(muzzle + Vector2(0.4, 1.2), 4.6, 2.6, Pal.with_alpha(fur_hi, 0.42), 0.0, 14)
 	# Nose: small rounded triangle.
 	var nose_c := head + Vector2(10.4, 3.2)
 	draw_colored_polygon(PackedVector2Array([
@@ -552,7 +576,7 @@ func _draw_face(head: Vector2) -> void:
 		if ry < 0.9:
 			ry = 0.9
 		# Eye socket rim, iris, pupil, highlight.
-		_ellipse(ec, rx + 1.0, ry + 1.0, Pal.mix(COL_FUR_DARK, Pal.CHARCOAL, 0.5), 0.0, 18)
+		_ellipse(ec, rx + 1.0, ry + 1.0, Pal.mix(fur_dark, Pal.CHARCOAL, 0.5), 0.0, 18)
 		_ellipse(ec, rx, ry, Pal.AMBER, 0.0, 20)
 		_ellipse(ec + Vector2(0.3, ry * 0.22), rx * 0.82, ry * 0.66, Pal.mix(Pal.AMBER, Pal.CREAM, 0.42), 0.0, 18)
 		var pupil_rx := (1.55 - 0.55 * scared_amt) * scale_mul

@@ -52,6 +52,12 @@ func jump(offset: float = 0.0) -> void:
 
 
 func _run() -> void:
+	var long_run := "--soak" in OS.get_cmdline_user_args()
+	var count := 3200 if long_run else 240
+	Collection.ledger.path = "user://test_endless_collection.cfg"
+	for slot in [".0", ".1"]:
+		DirAccess.remove_absolute(Collection.ledger.path + slot)
+	Collection.ledger.read()
 	Save.save_path = "user://test_endless_integration.cfg"
 	Save.reset_all()
 	Save.set_value("music_on", false)
@@ -68,7 +74,9 @@ func _run() -> void:
 	game.set_process(false)
 	check(game.route_id == "endless" and game.course.seed_value == 1729, "seed routed")
 	var first_center: Vector2 = game._next_roof().center
-	for step in range(1, 241):
+	var warm_bytes := 0
+	var warm_nodes := 0
+	for step in range(1, count + 1):
 		# Exercise non-perfect landings as well, including immediately before rebases.
 		jump(-0.75 if step % 8 == 0 else 0.0)
 		var idle := wait_idle()
@@ -78,7 +86,15 @@ func _run() -> void:
 			break
 		check(game.rooftops.size() <= 5 and game.world.get_child_count() <= 8, "bounded scene at %d" % step)
 		check(game._next_roof() != null and game.current_ground.length() < 260.0, "stable local coordinates at %d" % step)
+		if step == 512:
+			warm_bytes = int(Performance.get_monitor(Performance.MEMORY_STATIC))
+			warm_nodes = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		check(game._roof(step + 1)._inlay_strength == 1.0 and game._roof(step)._inlay_strength < 1.0, "next inlay only")
+	if long_run:
+		var final_bytes := int(Performance.get_monitor(Performance.MEMORY_STATIC))
+		var final_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		print("ENDLESS_SOAK: %d landed, engine static bytes warm=%d final=%d, nodes warm=%d final=%d" % [game.index, warm_bytes, final_bytes, warm_nodes, final_nodes])
+		check(final_nodes <= warm_nodes + 2 and final_bytes <= warm_bytes + 2097152, "bounded growth after warmup")
 	check(game.score.normals >= 20 and game.score.perfects >= 180 and game.score.score > 480, "real landing and combo counts")
 	var result: Array = []
 	game.run_ended.connect(func(kind: String, summary: Dictionary): result.append([kind, summary]))
@@ -92,8 +108,11 @@ func _run() -> void:
 	if result.size() == 1:
 		var summary: Dictionary = result[0][1]
 		check(result[0][0] == "fall" and summary["failure_reason"] == "too_short", "explains a real miss")
-		check(summary["jumps"] == 240 and summary["total_jumps"] == 0 and summary["seed"] == 1729 and summary["new_record"], "complete endless summary")
+		check(summary["jumps"] == count and summary["total_jumps"] == 0 and summary["seed"] == 1729 and summary["new_record"], "complete endless summary")
 		check(summary["best"] == game.score.score, "separate record")
+		check(int(summary.get("coins_earned", 0)) > 0, "first reward logged")
+	Collection.ledger.read()
+	check(Collection.balance() > 0, "reward survives reload")
 	Save.load_data()
 	check(Save.best_score("main") == 13 and Save.best_score("bonus") == 20 and Save.best_score("endless") > 480, "persistent and isolated")
 	game.start_run("endless", 1729)

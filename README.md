@@ -54,6 +54,12 @@ jump count and perfect landings alongside the score at the end of a run.
 See the [1.0 design and release gates](docs/KROVOVI-1.0.md) and the
 [Endless playtest evidence](docs/ENDLESS.md).
 
+### Collection
+
+Preview three city themes, six cat coats and two scarves. Coins come from playing Endless, not watching ads or paying.
+Sarajevo is free and remains the home of Classic. See
+[the M2 collection, save design and screenshot comparison](docs/COLLECTION.md).
+
 ### Controls
 
 | Input | Action |

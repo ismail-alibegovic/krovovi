@@ -44,6 +44,15 @@ var _pan_target := Vector2.ZERO
 var _rng := RandomNumberGenerator.new()
 
 
+var _city_id := "sarajevo"
+
+
+func set_city(id: String) -> void:
+	if _city_id == id or not CollectionCatalog.CITIES.has(id):
+		return
+	_city_id = id
+	queue_redraw()
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -218,11 +227,13 @@ func _draw() -> void:
 	_draw_ground_haze(w, h, horizon)
 	for i in _layers.size():
 		_draw_layer(_layers[i], i, w, h, horizon)
+		if i == 1:
+			_draw_city_landmark(w, horizon)
 	_draw_low_haze(w, h, horizon)
 
 
 func _sky_gradient() -> Array:
-	return [
+	var stops := [
 		[0.0, Pal.mix(Pal.DEEP_NAVY, Pal.MIDNIGHT, 0.1)],
 		[0.2, Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.25)],
 		[0.44, Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.55)],
@@ -231,6 +242,57 @@ func _sky_gradient() -> Array:
 		[0.95, Pal.mix(Pal.TWILIGHT, Pal.DUSK_ROSE, 0.55)],
 		[1.0, Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.42)],
 	]
+
+	if _city_id != "sarajevo":
+		var tone: Color = CollectionCatalog.CITIES[_city_id]["sky"]
+		for i in range(3, stops.size()):
+			stops[i][1] = (stops[i][1] as Color).lerp(tone, 0.22)
+	return stops
+
+
+func _draw_city_landmark(w: float, horizon: float) -> void:
+	var x := w * 0.72 - _pan.x * 48.0
+	var ground := horizon + 18.0
+	var unit := clampf(w / 720.0, 0.62, 1.55)
+	var ink := Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.42)
+	var eave := ink.lightened(0.14)
+	var light := Pal.with_alpha(Pal.AMBER, 0.61)
+	match _city_id:
+		"sarajevo":
+			# Sebilj-inspired: octagonal wooden kiosk, projecting cap and finial.
+			# Nearby hills and low pitched houses remain the original skyline.
+			x = w * 0.24 - _pan.x * 33.0
+			_city_shape(Vector2(x, ground), unit, ink, [-24, 1, -20, -38, -31, -47, -18, -53, -10, -66, 0, -72, 10, -66, 18, -53, 31, -47, 20, -38, 24, 1])
+			draw_line(Vector2(x - 27 * unit, ground - 47 * unit), Vector2(x + 27 * unit, ground - 47 * unit), eave, 1.6, true)
+			draw_line(Vector2(x, ground - 72 * unit), Vector2(x, ground - 81 * unit), ink, 2.0, true)
+			for k in [-10, 0, 10]:
+				draw_line(Vector2(x + k * unit, ground - 34 * unit), Vector2(x + k * unit, ground - 13 * unit), light, 1.25, true)
+		"istanbul":
+			# Dusk on the Bosphorus: layered domes, four capped minaret shafts.
+			for k in [-78, -50, 50, 78]:
+				var mx: float = x + float(k) * unit
+				_city_shape(Vector2(mx, ground), unit, ink, [-5, 3, -4, -62, -7, -66, -4, -70, -3, -100, 0, -113, 3, -100, 4, -70, 7, -66, 4, -62, 5, 3])
+			for shelf in [[-40, -30, 25], [40, -30, 25], [0, -54, 39]]:
+				var origin := Vector2(x + shelf[0] * unit, ground + shelf[1] * unit)
+				var radius: float = shelf[2] * unit
+				draw_circle(origin, radius, ink, true, -1.0, true)
+				draw_rect(Rect2(origin - Vector2(radius, 0), Vector2(radius * 2, (ground - origin.y) + 3)), ink)
+				draw_arc(origin, radius - 2, PI + 0.24, TAU - 0.24, 20, eave, 1.2, true)
+			for k in range(-3, 4):
+				draw_circle(Vector2(x + k * 18 * unit, ground - 18 * unit), 2.0 * unit, light)
+		"paris":
+			# Iron silhouette over the slate/cream roof palette.
+			_city_shape(Vector2(x, ground), unit, ink, [-46, 2, -28, -24, -19, -54, -12, -84, -7, -123, -2, -144, 2, -144, 7, -123, 12, -84, 19, -54, 28, -24, 46, 2, 23, 2, 16, -18, 7, -27, -7, -27, -16, -18, -23, 2])
+			for row in [[-37, 22], [-65, 15], [-96, 9]]:
+				draw_line(Vector2(x - row[1] * unit, ground + row[0] * unit), Vector2(x + row[1] * unit, ground + row[0] * unit), eave, 2.2, true)
+			draw_line(Vector2(x, ground - 144 * unit), Vector2(x, ground - 157 * unit), ink, 1.6, true)
+
+
+func _city_shape(origin: Vector2, unit: float, ink: Color, coords: Array) -> void:
+	var points := PackedVector2Array()
+	for i in range(0, coords.size(), 2):
+		points.append(origin + Vector2(coords[i], coords[i + 1]) * unit)
+	draw_colored_polygon(points, ink)
 
 
 func _sample_stops(stops: Array, t: float) -> Color:
