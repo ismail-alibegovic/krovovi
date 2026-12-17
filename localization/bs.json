@@ -46,5 +46,10 @@
   "a11y.menu": "Vrati se u glavni meni",
   "a11y.play_again": "Započni novu igru",
   "lang.en": "EN",
-  "lang.bs": "BS"
+  "lang.bs": "BS",
+  "hud.score": "BODOVI",
+  "menu.overline": "SARAJEVO · SUMRAK",
+  "hint.perfect": "Doskoči na oznaku za SAVRŠENO",
+  "hint.streak": "Tri savršena doskoka zaredom nose +3",
+  "feedback.gain": "+%d"
 }

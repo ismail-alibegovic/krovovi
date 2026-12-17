@@ -46,5 +46,10 @@
   "a11y.menu": "Return to the main menu",
   "a11y.play_again": "Start a new run",
   "lang.en": "EN",
-  "lang.bs": "BS"
+  "lang.bs": "BS",
+  "hud.score": "SCORE",
+  "menu.overline": "SARAJEVO · DUSK",
+  "hint.perfect": "Land on the mark for PERFECT",
+  "hint.streak": "Three perfects in a row earn +3",
+  "feedback.gain": "+%d"
 }

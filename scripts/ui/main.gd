@@ -1,0 +1,301 @@
+class_name Main
+extends Control
+## Application shell: owns the dusk backdrop, the gameplay world, the HUD, the
+## menu and the modal overlays, and routes the signals between them. It also
+## handles pause on focus loss, safe-area margins and web audio unlocking.
+
+const GAME_SCENE := preload("res://scenes/gameplay/game.tscn")
+const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const HUD_SCENE := preload("res://scenes/ui/hud.tscn")
+const PAUSE_SCENE := preload("res://scenes/ui/pause_menu.tscn")
+const GAME_OVER_SCENE := preload("res://scenes/ui/game_over_screen.tscn")
+const COMPLETE_SCENE := preload("res://scenes/ui/completion_screen.tscn")
+
+var backdrop: Backdrop
+var game: Game
+var hud: Hud
+var menu: MainMenu
+var pause_menu: PauseMenu
+var game_over: GameOverScreen
+var completion: CompletionScreen
+var fade: ColorRect
+
+var _busy: bool = false
+var _gesture_done: bool = false
+var _js_visibility: Variant = null
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	backdrop = Backdrop.new()
+	backdrop.name = "Backdrop"
+	add_child(backdrop)
+
+	game = GAME_SCENE.instantiate() as Game
+	game.name = "Game"
+	add_child(game)
+	game.visible = false
+
+	# The gameplay world uses z-indices (roofs ~100, cat 1000, FX 1100), so every
+	# UI layer sits above them in the same canvas.
+	const UI_Z := 2000
+	const OVERLAY_Z := 2100
+	const FADE_Z := 3000
+
+	hud = HUD_SCENE.instantiate() as Hud
+	hud.name = "Hud"
+	hud.z_index = UI_Z
+	add_child(hud)
+	hud.visible = false
+	hud.pause_pressed.connect(_open_pause)
+
+	menu = MENU_SCENE.instantiate() as MainMenu
+	menu.name = "MainMenu"
+	menu.z_index = UI_Z
+	add_child(menu)
+	menu.play_pressed.connect(_start_run)
+
+	pause_menu = PAUSE_SCENE.instantiate() as PauseMenu
+	pause_menu.name = "PauseMenu"
+	pause_menu.z_index = OVERLAY_Z
+	add_child(pause_menu)
+	pause_menu.action.connect(_on_pause_action)
+
+	game_over = GAME_OVER_SCENE.instantiate() as GameOverScreen
+	game_over.name = "GameOver"
+	game_over.z_index = OVERLAY_Z
+	add_child(game_over)
+	game_over.action.connect(_on_result_action)
+
+	completion = COMPLETE_SCENE.instantiate() as CompletionScreen
+	completion.name = "Completion"
+	completion.z_index = OVERLAY_Z
+	add_child(completion)
+	completion.action.connect(_on_result_action)
+
+	fade = ColorRect.new()
+	fade.name = "Fade"
+	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.0)
+	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	fade.z_index = FADE_Z
+	fade.visible = false
+	add_child(fade)
+
+	game.score_changed.connect(_on_score_changed)
+	game.perfect_feedback.connect(_on_perfect_feedback)
+	game.hints_changed.connect(_on_hints_changed)
+	game.run_ended.connect(_on_run_ended)
+
+	resized.connect(_layout)
+	_layout()
+	_setup_web_focus()
+	# Fade the menu in from the midnight boot colour.
+	fade.visible = true
+	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 1.0)
+	_fade_to(0.0, 0.55)
+
+
+func _layout() -> void:
+	var view := size
+	if view.x < 10.0 or view.y < 10.0:
+		return
+	fade.size = view
+	fade.position = Vector2.ZERO
+	hud.safe_top = maxf(52.0, view.y * 0.055)
+	hud.safe_bottom = maxf(36.0, view.y * 0.04)
+	game.set_view_size(view)
+	menu.refresh()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_auto_pause()
+
+
+func _input(event: InputEvent) -> void:
+	if _gesture_done:
+		return
+	var pressed := false
+	if event is InputEventScreenTouch:
+		pressed = (event as InputEventScreenTouch).pressed
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		pressed = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventKey:
+		pressed = (event as InputEventKey).pressed
+	if pressed:
+		_gesture_done = true
+		Audio.notify_user_gesture()
+
+
+func _setup_web_focus() -> void:
+	if not OS.has_feature("web"):
+		return
+	var window: Variant = JavaScriptBridge.get_interface("window")
+	if window == null:
+		return
+	_js_visibility = JavaScriptBridge.create_callback(_on_web_visibility)
+	window.addEventListener("visibilitychange", _js_visibility)
+
+
+func _on_web_visibility(_args: Array) -> void:
+	var doc: Variant = JavaScriptBridge.get_interface("document")
+	if doc == null:
+		return
+	if bool(doc.hidden):
+		_auto_pause()
+
+
+func _auto_pause() -> void:
+	if _busy or game == null or not game.is_running():
+		return
+	if pause_menu.is_open() or game_over.is_open() or completion.is_open():
+		return
+	_open_pause()
+
+
+# ---------------------------------------------------------------------------
+# Flow
+# ---------------------------------------------------------------------------
+func _start_run() -> void:
+	if _busy:
+		return
+	_busy = true
+	Audio.notify_user_gesture()
+	# Let go of whatever button started the run before the fade covers it, so
+	# focus can never jump to a gameplay button when the overlay is hidden.
+	get_viewport().gui_release_focus()
+	await _fade_to(1.0, 0.2)
+	menu.release_menu_focus()
+	game_over.close_immediately()
+	completion.close_immediately()
+	pause_menu.close_immediately()
+	menu.visible = false
+	hud.visible = true
+	hud.reset()
+	hud.set_pause_enabled(true)
+	hud.set_score(0)
+	hud.set_best(Save.best_score())
+	game.visible = true
+	game.start_run()
+	backdrop.set_pan(Vector2.ZERO)
+	await _fade_to(0.0, 0.36)
+	_busy = false
+
+
+func _show_menu() -> void:
+	if _busy:
+		return
+	_busy = true
+	get_viewport().gui_release_focus()
+	await _fade_to(1.0, 0.22)
+	game.stop_run()
+	game.visible = false
+	hud.visible = false
+	pause_menu.close_immediately()
+	game_over.close_immediately()
+	completion.close_immediately()
+	menu.visible = true
+	menu.refresh()
+	backdrop.set_pan(Vector2.ZERO)
+	await _fade_to(0.0, 0.4)
+	_busy = false
+
+
+func _fade_to(alpha: float, duration: float) -> void:
+	fade.visible = true
+	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, fade.color.a)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", alpha, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	if alpha <= 0.001:
+		fade.visible = false
+
+
+func _open_pause() -> void:
+	if _busy or game == null or not game.is_running() or pause_menu.is_open():
+		return
+	game.set_paused(true)
+	pause_menu.open()
+
+
+func _resume() -> void:
+	if not pause_menu.is_open():
+		return
+	pause_menu.close()
+	game.set_paused(false)
+
+
+func _on_pause_action(action_name: String) -> void:
+	match action_name:
+		"resume":
+			_resume()
+		"restart":
+			pause_menu.close_immediately()
+			game.set_paused(false)
+			game.abandon_run()
+			_start_run()
+		"menu":
+			pause_menu.close_immediately()
+			game.set_paused(false)
+			game.abandon_run()
+			_show_menu()
+
+
+func _on_result_action(action_name: String) -> void:
+	match action_name:
+		"play_again":
+			game_over.close_immediately()
+			completion.close_immediately()
+			_start_run()
+		"menu":
+			_show_menu()
+
+
+# ---------------------------------------------------------------------------
+# Game signals
+# ---------------------------------------------------------------------------
+func _on_score_changed(score: int, best: int) -> void:
+	hud.set_score(score, true)
+	hud.set_best(best)
+
+
+func _on_perfect_feedback(streak_count: int, bonus: int) -> void:
+	if streak_count <= 0:
+		return
+	var text := Loc.t("feedback.perfect")
+	var kind := 0
+	if bonus > 0:
+		text = "%s ×3   %s" % [Loc.t("feedback.perfect"), Loc.t("feedback.streak_bonus", [bonus])]
+		kind = 2
+	elif streak_count >= 2:
+		text = Loc.t("feedback.combo", [streak_count])
+		kind = 1
+	hud.show_banner(text, kind)
+
+
+func _on_hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: String) -> void:
+	hud.set_tutorial(tutorial_visible, tutorial_text)
+	hud.set_hint(hint_text)
+
+
+func _on_run_ended(kind: String, summary: Dictionary) -> void:
+	hud.set_pause_enabled(false)
+	hud.set_hint("")
+	var best := int(summary.get("best", Save.best_score()))
+	var score := int(summary.get("score", 0))
+	var record := bool(summary.get("new_record", false))
+	if kind == "complete":
+		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record)
+	else:
+		game_over.show_result(score, best, record)
+
+
+func _process(_delta: float) -> void:
+	if backdrop != null:
+		if game != null and game.is_running():
+			backdrop.set_pan(game.camera_pan())
+		else:
+			backdrop.set_pan(Vector2.ZERO)

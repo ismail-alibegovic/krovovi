@@ -1,0 +1,208 @@
+class_name MainMenu
+extends Control
+## Title screen: the KROVOVI wordmark over the living dusk city, the black cat
+## resting on a terracotta rooftop, Play, personal best, and compact sound and
+## language settings.
+
+signal play_pressed
+
+const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
+
+var _stage: Node2D
+var _roof: Rooftop
+var _cat: Cat
+
+var _overline: Label
+var _wordmark_font: Font
+var _wordmark: Label
+var _subtitle: Label
+var _best_chip: BestChip
+var _play_btn: SoftButton
+var _panel: MenuPanel
+var _settings: SettingsPanel
+var _t: float = 0.0
+
+const TOP_TITLE := 92.0
+const BOTTOM_MARGIN := 24.0
+const PANEL_SIZE := Vector2(372.0, 196.0)
+const PLAY_SIZE := Vector2(404.0, 98.0)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_stage()
+	_build_ui()
+	Loc.language_changed.connect(_on_language_changed)
+	Save.best_changed.connect(_on_best_changed)
+	resized.connect(_layout)
+	refresh()
+	_layout()
+
+
+func _build_stage() -> void:
+	_stage = Node2D.new()
+	_stage.name = "Stage"
+	add_child(_stage)
+	var def: RooftopDef = load(ROOF_DEF_PATH)
+	var geo := RooftopGeometry.new(def, Vector2.ZERO, 0)
+	_roof = Rooftop.new()
+	_roof.name = "MenuRoof"
+	_stage.add_child(_roof)
+	_roof.setup(geo)
+	_cat = Cat.new()
+	_cat.name = "RestingCat"
+	_cat.z_index = 20
+	_cat.set_state(Cat.State.RESTING)
+	_stage.add_child(_cat)
+	_cat.position = Iso.project(geo.landing_center) + Vector2(2.0, -2.0)
+	# The resting cat looks out over the old town, toward the setting sun.
+	_cat.facing = 1.0
+
+
+func _build_ui() -> void:
+	_overline = Typo.label("SARAJEVO · DUSK", Typo.with_spacing(Typo.ui_medium(), 5.0), 21, Pal.with_alpha(Pal.AMBER, 0.95), HORIZONTAL_ALIGNMENT_CENTER, false)
+	add_child(_overline)
+
+	_wordmark_font = Typo.with_spacing(Typo.wordmark(), 4.0)
+	_wordmark = Typo.label("KROVOVI", _wordmark_font, 128, Pal.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_wordmark.add_theme_color_override("font_shadow_color", Pal.with_alpha(Pal.DEEP_NAVY, 0.5))
+	_wordmark.add_theme_constant_override("shadow_offset_y", 6)
+	_wordmark.add_theme_constant_override("shadow_outline_size", 22)
+	add_child(_wordmark)
+
+	_subtitle = Typo.label("ROOFTOPS", Typo.with_spacing(Typo.ui_medium(), 11.0), 25, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_subtitle)
+
+	_best_chip = BestChip.new()
+	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_best_chip)
+
+	_play_btn = SoftButton.new()
+	_play_btn.kind = SoftButton.Kind.PRIMARY
+	_play_btn.font_size = 35
+	_play_btn.sound = "ui_confirm"
+	_play_btn.custom_minimum_size = PLAY_SIZE
+	_play_btn.tooltip_text = Loc.t("a11y.play")
+	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
+	add_child(_play_btn)
+
+	_panel = MenuPanel.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panel)
+	_settings = SettingsPanel.new()
+	_settings.setup(["music_on", "sfx_on", "language"])
+	_panel.add_child(_settings)
+
+
+## Drop keyboard focus before the menu is hidden so Space (the jump key) can
+## never activate the hidden Play button during gameplay.
+func release_menu_focus() -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and is_ancestor_of(f):
+		f.release_focus()
+
+
+func refresh() -> void:
+	_overline.text = Loc.t("menu.overline")
+	_subtitle.text = Loc.t("brand.subtitle")
+	_play_btn.text = Loc.t("menu.play")
+	_play_btn.tooltip_text = Loc.t("a11y.play")
+	_best_chip.caption = Loc.t("menu.best").to_upper()
+	_best_chip.value = Save.best_score()
+	_best_chip.queue_redraw()
+	_layout()
+
+
+func _on_language_changed(_lang: String) -> void:
+	refresh()
+
+
+func _on_best_changed(_best: int) -> void:
+	_best_chip.value = Save.best_score()
+	_best_chip.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_t += delta
+	# Gentle breathing of the wordmark shadow so the title feels alive.
+	if _wordmark != null:
+		_wordmark.modulate = Color(1, 1, 1, 0.96 + 0.04 * sin(_t * 1.1))
+
+
+func _layout() -> void:
+	var w := size.x
+	var h := size.y
+	if w < 10.0 or h < 10.0 or _wordmark == null:
+		return
+	var cx := w * 0.5
+	_overline.position = Vector2(0, TOP_TITLE)
+	_overline.size = Vector2(w, 28)
+	var wm_h := 148.0
+	# Fit the wordmark to the screen width (it stays on one line on every phone).
+	var max_wm_w := w - 44.0
+	var wm_size := 128
+	var measured := _wordmark_font.get_string_size("KROVOVI", HORIZONTAL_ALIGNMENT_LEFT, -1, wm_size).x
+	if measured > max_wm_w:
+		wm_size = int(floor(float(wm_size) * max_wm_w / measured))
+	if _wordmark.get_theme_font_size("font_size") != wm_size:
+		_wordmark.add_theme_font_size_override("font_size", wm_size)
+	_wordmark.position = Vector2(0, TOP_TITLE + 18.0)
+	_wordmark.size = Vector2(w, wm_h)
+	_subtitle.position = Vector2(0, TOP_TITLE + 172.0)
+	_subtitle.size = Vector2(w, 34)
+	var chip_size := Vector2(258, 50)
+	_best_chip.size = chip_size
+	_best_chip.position = Vector2(cx - chip_size.x * 0.5, TOP_TITLE + 222.0)
+
+	# Bottom block: Play, then the settings panel.
+	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - BOTTOM_MARGIN - PANEL_SIZE.y)
+	_panel.position = panel_pos
+	_panel.size = PANEL_SIZE
+	_settings.position = Vector2(18, 12)
+	_settings.size = PANEL_SIZE - Vector2(36, 24)
+	_play_btn.size = PLAY_SIZE
+	_play_btn.position = Vector2(cx - PLAY_SIZE.x * 0.5, panel_pos.y - 18.0 - PLAY_SIZE.y)
+
+	# Stage sits between the title block and the Play button.
+	var title_bottom := TOP_TITLE + 290.0
+	var stage_y := (title_bottom + _play_btn.position.y) * 0.5 + 22.0
+	_stage.position = Vector2(cx, stage_y)
+	var s := clampf((w - 64.0) / 452.0, 0.86, 1.16)
+	_stage.scale = Vector2(s, s)
+
+
+# ---------------------------------------------------------------------------
+class BestChip:
+	extends Control
+	var value: int = 0
+	var caption: String = "BEST"
+
+	func _draw() -> void:
+		var h := size.y
+		var r := Rect2(Vector2.ZERO, size)
+		UiDraw.soft_shadow(self, r.grow(-4.0), int(h * 0.5), Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.35), 8.0, 2)
+		UiDraw.round_rect(self, r, int(h * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.66), Pal.with_alpha(Pal.AMBER, 0.34), 1)
+		var f_cap: Font = Typo.with_spacing(Typo.ui_medium(), 2.0)
+		var f_num: Font = Typo.ui_semibold()
+		var cap_size := f_cap.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
+		var num_text := str(value) if value > 0 else "—"
+		var num_size := f_num.get_string_size(num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+		var total := 22.0 + 12.0 + cap_size.x + 14.0 + num_size.x
+		var x := (size.x - total) * 0.5
+		UiDraw.star(self, Vector2(x + 9.0, h * 0.5), 9.5, Pal.AMBER)
+		var base_cap := Typo.baseline(f_cap, 19, h) - 1.0
+		draw_string(f_cap, Vector2(x + 26.0, base_cap), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Pal.with_alpha(Pal.CREAM, 0.72))
+		var base_num := Typo.baseline(f_num, 28, h)
+		draw_string(f_num, Vector2(x + 26.0 + cap_size.x + 14.0, base_num), num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.AMBER if value > 0 else Pal.with_alpha(Pal.CREAM, 0.6))
+
+
+class MenuPanel:
+	extends Control
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		UiDraw.round_rect(self, r, 30, Pal.with_alpha(Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.3), 0.62), Pal.with_alpha(Pal.CREAM, 0.11), 1)
+		draw_line(Vector2(30, 2), Vector2(size.x - 30, 2), Pal.with_alpha(Pal.CREAM, 0.12), 1.5, true)
