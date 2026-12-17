@@ -20,6 +20,7 @@ var _t: float = 0.0
 
 var _coin_line: Label
 var _share_btn: SoftButton
+var _lab_btn: SoftButton
 var _coins := 0
 
 
@@ -70,6 +71,8 @@ func _build_content() -> void:
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
 	_share_btn.hide()
+	_lab_btn = add_button(Loc.t("ads.lab.entry"), SoftButton.Kind.SECONDARY, "ad_lab", 54.0, 22)
+	_lab_btn.hide()
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
@@ -129,3 +132,8 @@ func _draw() -> void:
 			continue
 		var tw := 0.45 + 0.55 * absf(sin(_t * 2.1 + float(i) * 1.4))
 		UiDraw.sparkle(self, Vector2(px, py), (7.0 + 5.0 * (i % 3)) * tw * clampf(_appear, 0.0, 1.0), Pal.with_alpha(Pal.AMBER if i % 2 == 0 else Pal.CREAM, 0.75 * tw * _appear))
+
+
+func show_ad_lab(enabled: bool) -> void:
+	_lab_btn.visible = enabled
+	_layout_card.call_deferred()

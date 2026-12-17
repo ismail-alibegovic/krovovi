@@ -23,3 +23,8 @@ builds/ios/
 /supabase/.temp/
 /supabase/functions/.env*
 /tools/backend/node_modules/
+
+/krovovi-monetization-qa.cfg
+/addons/krovovi_admob_test/
+/addons/admob/
+/ios/plugins/

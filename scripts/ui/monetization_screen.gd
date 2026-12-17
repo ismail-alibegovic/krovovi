@@ -1,0 +1,75 @@
+class_name MonetizationScreen
+extends ModalOverlay
+## Preview only. Share no ad identifiers and never open a store.
+signal selected(slot: String)
+var _title: Label
+var _wallet: Label
+var _status: Label
+var _buttons: Dictionary = {}
+var _product := ""
+var _pending := false
+
+func _build_content() -> void:
+	_title = add_title(Loc.t("ads.lab.title"), 42, Pal.CREAM)
+	add_subtitle(Loc.t("ads.lab.explain"), 22)
+	_wallet = add_caption("")
+	for slot: String in ["double", "challenge", "cosmetic", "remove_interstitial", "cosmetic_pack", "city_pack", "theme_pack", "confirm", "restore", "back"]:
+		_buttons[slot] = add_button("", SoftButton.Kind.SECONDARY, slot, 55.0, 23)
+	_status = add_caption("")
+	action.connect(_choose)
+
+func present() -> void:
+	_product = ""
+	_pending = false
+	_status.text = ""
+	refresh()
+	open()
+
+func refresh() -> void:
+	var wallet := Monetization.offers
+	_wallet.text = Loc.t("ads.lab.wallet", [wallet.coins]) + ("  ·  " + Loc.t("ads.lab.scarf") if wallet.wardrobe else "")
+	for slot: String in ["double", "challenge", "cosmetic"]:
+		var button: SoftButton = _buttons[slot]
+		button.visible = _product.is_empty() and slot in Monetization.round_offers and not wallet.earned.has(Monetization.round_key + ":" + slot) and not (slot == "cosmetic" and wallet.wardrobe)
+		button.disabled = _pending or not Monetization.offer_allowed(slot)
+		button.text = Loc.t("ads.lab." + slot, [Monetization.base_coins] if slot == "double" else [])
+	for id: String in KrovoviTestEntitlements.PRODUCTS:
+		var product_button: SoftButton = _buttons[id]
+		product_button.visible = _product.is_empty()
+		product_button.disabled = _pending or wallet.owns(id)
+		product_button.text = Loc.t("ads.lab." + id) + "  ·  " + (Loc.t("ads.lab.owned") if wallet.owns(id) else KrovoviTestEntitlements.PRODUCTS[id])
+	_buttons["confirm"].visible = not _product.is_empty()
+	_buttons["confirm"].text = Loc.t("ads.lab.confirm")
+	_buttons["restore"].visible = _product.is_empty()
+	_buttons["restore"].disabled = _pending
+	_buttons["restore"].text = Loc.t("ads.lab.restore")
+	_buttons["back"].text = Loc.t("ads.lab.back")
+	_layout_card.call_deferred()
+
+func feedback(key: String, pending: bool = false) -> void:
+	_status.text = Loc.t(key)
+	_pending = pending
+	refresh()
+
+func _choose(slot: String) -> void:
+	if slot == "back":
+		Monetization.cancel()
+		if not _product.is_empty():
+			_product = ""
+			_status.text = ""
+			refresh()
+		else:
+			close_immediately()
+	elif _pending:
+		return
+	elif slot == "restore":
+		_status.text = Loc.t("ads.lab.restored", [Monetization.offers.restore().size()])
+	elif KrovoviTestEntitlements.PRODUCTS.has(slot):
+		_product = slot
+		feedback("ads.lab.confirm_hint")
+	elif slot == "confirm" and not _product.is_empty():
+		var ok := Monetization.simulate_purchase(_product)
+		_product = ""
+		feedback("ads.lab.purchased" if ok else "ads.unavailable")
+	else:
+		selected.emit(slot)

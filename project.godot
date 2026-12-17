@@ -31,6 +31,7 @@ Save="*res://scripts/systems/save_data.gd"
 Loc="*res://scripts/systems/localization_manager.gd"
 Collection="*res://scripts/meta/collection.gd"
 Online="*res://scripts/online/online_client.gd"
+Monetization="*res://scripts/monetization/monetization.gd"
 Audio="*res://scripts/systems/audio_manager.gd"
 
 [display]
