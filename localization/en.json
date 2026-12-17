@@ -51,5 +51,20 @@
   "menu.overline": "SARAJEVO · DUSK",
   "hint.perfect": "Land on the mark for PERFECT",
   "hint.streak": "Three perfects in a row earn +3",
-  "feedback.gain": "+%d"
+  "feedback.gain": "+%d",
+	"hud.progress": "ROOFS %d/%d",
+	"menu.bonus": "Bonus route",
+	"menu.bonus_locked": "Bonus route · Locked",
+	"menu.bonus_requirement": "Finish the main route to unlock",
+	"menu.bonus_record": "Bonus best: %d",
+	"complete.main_subtitle": "Main route complete. Bonus route unlocked.",
+	"complete.bonus_subtitle": "You crossed the bonus rooftops.",
+	"result.roofs": "%d/%d rooftops",
+	"result.progress": "%d/%d rooftops · Perfect: %d",
+	"failure.too_short": "Too short",
+	"failure.too_far": "Too far",
+	"failure.missed_edge": "Missed the edge",
+	"failure.hint.too_short": "Hold a little longer next time.",
+	"failure.hint.too_far": "Release a little sooner next time.",
+	"failure.hint.missed_edge": "Aim for the mark in the middle."
 }

@@ -4,7 +4,7 @@ extends RefCounted
 ## target rooftop's landable surface.
 
 enum Outcome { PERFECT, NORMAL, TEETER, FALL }
-enum FallKind { NONE, SHORT, OVERSHOOT }
+enum FallKind { NONE, SHORT, OVERSHOOT, EDGE }
 
 
 class LandingResult:
@@ -22,6 +22,16 @@ class LandingResult:
 	## Unit direction from the landing centre toward the landing point.
 	var radial_dir: Vector2 = Vector2.RIGHT
 
+	func failure_key() -> String:
+		match fall_kind:
+			FallKind.SHORT:
+				return "too_short"
+			FallKind.OVERSHOOT:
+				return "too_far"
+			FallKind.EDGE:
+				return "missed_edge"
+		return ""
+
 	func is_success() -> bool:
 		return outcome == LandingEvaluator.Outcome.PERFECT or outcome == LandingEvaluator.Outcome.NORMAL
 
@@ -31,7 +41,7 @@ class LandingResult:
 
 ## Evaluate where a jump lands. [param direction] is the ground direction of the
 ## jump (used to tell a short jump from an overshoot).
-static func evaluate(landing_ground: Vector2, roof: RooftopGeometry, tuning: JumpTuning, direction: Vector2 = Vector2.RIGHT) -> LandingResult:
+static func evaluate(landing_ground: Vector2, roof: RooftopGeometry, tuning: JumpTuning, direction: Vector2 = Vector2.RIGHT, edge_relief: float = 0.0) -> LandingResult:
 	var res := LandingResult.new()
 	res.landing_ground = landing_ground
 	res.resolved_ground = landing_ground
@@ -44,12 +54,14 @@ static func evaluate(landing_ground: Vector2, roof: RooftopGeometry, tuning: Jum
 		if res.off_center <= tuning.perfect_radius + 0.0001:
 			res.outcome = Outcome.PERFECT
 			return res
-		var strict := rect.grow(-tuning.edge_safe)
+		var edge_margin := clampf(tuning.edge_safe - edge_relief, 0.0, minf(rect.size.x, rect.size.y) * 0.49)
+		var strict := rect.grow(-edge_margin)
 		if strict.has_point(landing_ground):
 			res.outcome = Outcome.NORMAL
 			return res
 		# Inside the surface but right on the rim: the cat teeters and slips.
 		res.outcome = Outcome.TEETER
+		res.fall_kind = FallKind.EDGE
 		return res
 
 	# Outside the landable surface: either the paws catch the rim, or it is a miss.
@@ -59,12 +71,22 @@ static func evaluate(landing_ground: Vector2, roof: RooftopGeometry, tuning: Jum
 	var miss := landing_ground.distance_to(closest)
 	if miss <= tuning.teeter_band:
 		res.outcome = Outcome.TEETER
+		res.fall_kind = FallKind.EDGE
 		res.resolved_ground = closest
 		return res
 
 	res.outcome = Outcome.FALL
-	var signed_along := (landing_ground - center).dot(direction)
-	res.fall_kind = FallKind.SHORT if signed_along < 0.0 else FallKind.OVERSHOOT
+	# Classify relative to the projected playable edges, not just the centre:
+	# a lateral miss with a valid travel distance did not under-/overshoot.
+	var axis := direction.normalized() if direction.length_squared() > 0.0001 else Vector2.RIGHT
+	var reach := (rect.size.x * absf(axis.x) + rect.size.y * absf(axis.y)) * 0.5
+	var signed_along := (landing_ground - center).dot(axis)
+	if signed_along < -reach:
+		res.fall_kind = FallKind.SHORT
+	elif signed_along > reach:
+		res.fall_kind = FallKind.OVERSHOOT
+	else:
+		res.fall_kind = FallKind.EDGE
 	# For an overshoot, falling continues away from the roof; for a short jump it
 	# drops in the gap before the next rooftop.
 	return res

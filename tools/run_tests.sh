@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the KROVOVI automated suites and print their summaries.
 #
-#   tools/run_tests.sh            # unit tests + integration autopilot
+#   tools/run_tests.sh            # unit tests + UI smoke + integration autopilot
 #   tools/run_tests.sh --web      # also run the Playwright web end-to-end test
 #   tools/run_tests.sh --shots    # also regenerate the 720x1280 screenshots
 #
@@ -33,6 +33,11 @@ echo "==> Unit tests"
 UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)"
 echo "    $UNIT_OUT"
 echo "$UNIT_OUT" | grep -q "0 failed" || STATUS=1
+
+echo "==> UI smoke"
+UI_OUT="$(run_headless res://tests/ui_smoke.tscn | grep -E "^UI_SMOKE:" | tail -n 1)"
+echo "    $UI_OUT"
+echo "$UI_OUT" | grep -q "0 failed" || STATUS=1
 
 echo "==> Integration autopilot (headless; takes a few minutes)"
 INTEG_OUT="$(run_headless res://tests/autopilot.tscn -- --mode=integration)"

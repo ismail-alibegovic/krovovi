@@ -128,3 +128,26 @@ func test_every_route_landing_at_centre_is_perfect() -> void:
 	for roof in rm.roofs:
 		var r := LandingEvaluator.evaluate(roof.landing_center, roof, tuning)
 		check_eq(r.outcome, LandingEvaluator.Outcome.PERFECT, "roof %d (%s) centre" % [roof.step_index, roof.def.id])
+
+
+func test_failure_messages_follow_landing_geometry() -> void:
+	var c := wide.landing_center
+	check_eq(_eval(c - Vector2(4, 0), wide).failure_key(), "too_short")
+	check_eq(_eval(c + Vector2(4, 0), wide).failure_key(), "too_far")
+	check_eq(_eval(c + Vector2(0, 4), wide).failure_key(), "missed_edge")
+	check_eq(_eval(c + Vector2(2.58, 0), wide).failure_key(), "missed_edge")
+	check_eq(_eval(c + Vector2(4, 0), wide, Vector2.LEFT).failure_key(), "too_short")
+	check_eq(_eval(c, wide).failure_key(), "")
+
+
+func test_early_assist_is_only_inside_playable_roof_and_preserves_perfect_radius() -> void:
+	var edge := wide.landing_rect.end.x
+	var new_safe_point := Vector2(edge - tuning.edge_safe + 0.05, wide.landing_center.y)
+	check_eq(_eval(new_safe_point, wide).outcome, LandingEvaluator.Outcome.TEETER)
+	var assisted := LandingEvaluator.evaluate(new_safe_point, wide, tuning, Vector2.RIGHT, 0.14)
+	check_eq(assisted.outcome, LandingEvaluator.Outcome.NORMAL)
+	var outside := Vector2(edge + 0.03, wide.landing_center.y)
+	check(not LandingEvaluator.evaluate(outside, wide, tuning, Vector2.RIGHT, 0.14).is_success(), "assist never accepts points outside the roof")
+	var c := wide.landing_center
+	var safe_but_not_perfect := c + Vector2(tuning.perfect_radius + 0.01, 0)
+	check_eq(LandingEvaluator.evaluate(safe_but_not_perfect, wide, tuning, Vector2.RIGHT, 0.14).outcome, LandingEvaluator.Outcome.NORMAL)

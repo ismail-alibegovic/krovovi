@@ -5,6 +5,7 @@ extends RefCounted
 
 var def: RooftopDef
 var step_index: int = 0
+var elevation: float = 0.0
 ## Centre of the full visual top surface, in ground coordinates.
 var center: Vector2 = Vector2.ZERO
 ## Landable surface in ground coordinates.
@@ -13,7 +14,8 @@ var landing_rect: Rect2 = Rect2()
 var landing_center: Vector2 = Vector2.ZERO
 
 
-func _init(p_def: RooftopDef = null, p_center: Vector2 = Vector2.ZERO, p_index: int = 0) -> void:
+func _init(p_def: RooftopDef = null, p_center: Vector2 = Vector2.ZERO, p_index: int = 0, p_elevation: float = 0.0) -> void:
+	elevation = p_elevation
 	def = p_def
 	center = p_center
 	step_index = p_index

@@ -32,6 +32,9 @@ static func diamond(ci: CanvasItem, center: Vector2, r: float, col: Color) -> vo
 
 ## A four-point sparkle star.
 static func sparkle(ci: CanvasItem, center: Vector2, r: float, col: Color, pinch: float = 0.28) -> void:
+	# Avoid a degenerate polygon at the start of a fade-in.
+	if r < 0.25 or col.a <= 0.0:
+		return
 	var pts := PackedVector2Array()
 	for i in 8:
 		var a := TAU * float(i) / 8.0 - PI * 0.5

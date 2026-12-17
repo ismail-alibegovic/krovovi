@@ -30,14 +30,16 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const zlib = require('zlib');
+const playwright = require('playwright');
+const ENGINE = process.env.WEB_TEST_ENGINE || 'chromium';
+if (!['chromium', 'firefox', 'webkit'].includes(ENGINE)) throw new Error('Invalid WEB_TEST_ENGINE');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const WEB_DIR = path.join(ROOT, 'builds', 'web');
-const SHOT_DIR = path.join(ROOT, 'tests', 'screenshots');
-const REPORT = path.join(ROOT, 'tests', 'reports', 'web_test_report.txt');
-const CHROME = process.env.CHROME_PATH ||
-  path.join(process.env.HOME, 'Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const WEB_DIR = path.resolve(process.env.WEB_OUTPUT_DIR || path.join(ROOT, 'builds', 'web'));
+const SHOT_DIR = process.env.WEB_TEST_ARTIFACT_DIR || path.join(ROOT, 'tests', 'screenshots');
+const REPORT = path.join(process.env.WEB_TEST_ARTIFACT_DIR || path.join(ROOT, 'tests', 'reports'), ENGINE === 'chromium' ? 'web_test_report.txt' : `web_test_report_${ENGINE}.txt`);
+const CHROME = process.env.CHROME_PATH || undefined;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -56,39 +58,51 @@ let failures = 0;
 let checks = 0;
 function check(name, cond, detail = '') {
   checks++;
-  if (cond) log.push(`PASS  ${name} ${detail}`);
-  else { failures++; log.push(`FAIL  ${name} ${detail}`); }
+  const line = `${cond ? 'PASS' : 'FAIL'}  ${name} ${detail}`;
+  if (!cond) failures++;
+  log.push(line);
+  console.log(line);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function startServer() {
   return new Promise((resolve) => {
+    const compressed = new Map();
+    for (const name of ['index.js', 'index.wasm', 'index.pck']) {
+      const source = fs.readFileSync(path.join(WEB_DIR, name));
+      compressed.set(name, zlib.gzipSync(source));
+    }
     const server = http.createServer((req, res) => {
       let rel = decodeURIComponent(req.url.split('?')[0]);
       if (rel === '/') rel = '/index.html';
       const file = path.join(WEB_DIR, rel);
-      if (!file.startsWith(WEB_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      if (!file.startsWith(WEB_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); res.end('not found'); return;
       }
+      const payload = compressed.get(rel.slice(1));
+      const canGzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '');
       res.writeHead(200, {
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
         'Cache-Control': 'no-store',
+        ...(payload ? { Vary: 'Accept-Encoding' } : {}),
+        ...(payload && canGzip ? { 'Content-Encoding': 'gzip', 'Content-Length': payload.length } : {}),
       });
-      fs.createReadStream(file).pipe(res);
+      if (payload && canGzip) res.end(payload);
+      else fs.createReadStream(file).pipe(res);
     });
     server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
   });
 }
 
 async function shot(page, name) {
-  const file = path.join(SHOT_DIR, name + '.png');
+  const file = path.join(SHOT_DIR, (ENGINE === 'chromium' ? name : name + '_' + ENGINE) + '.png');
   await page.screenshot({ path: file });
   log.push(`screenshot ${name}.png`);
 }
 
 /** Wait until the Godot loader overlay has been removed and the menu is up. */
 async function waitForBoot(page, timeout = 90000) {
-  await page.waitForFunction(() => !document.getElementById('status'), null, { timeout });
+  await page.waitForFunction(() => !document.getElementById('status'), null, { timeout, polling: 100 });
   await sleep(1800); // menu fade-in (0.55 s) + camera settle
 }
 
@@ -202,6 +216,11 @@ function watch(page, bag) {
     if (m.type() === 'error') bag.errors.push(m.text());
   });
   page.on('pageerror', (e) => bag.errors.push('pageerror: ' + e.message));
+  page.on('response', (response) => {
+    if (!response.url().endsWith('/index.wasm')) return;
+    const headers = response.headers();
+    log.push(`WASM HTTP ${response.status()} ${headers['content-encoding'] || 'identity'} ${headers['content-length'] || 'unknown'} bytes`);
+  });
   page.on('requestfailed', (r) => {
     if (!r.url().endsWith('favicon.ico')) bag.failed.push(r.url() + ' ' + (r.failure() && r.failure().errorText));
   });
@@ -333,11 +352,12 @@ async function runMobile(browser, baseUrl, profile, prefix) {
   check(`${prefix}: hold_release_lands_and_keeps_playing`, modalAfterJump === null && (await diffRatio(page, startShot, afterJumpShot)) > 0.08, JSON.stringify(modalAfterJump));
   check(`${prefix}: score_region_changed_after_jump`, topChange > 0.02, `diff=${(topChange * 100).toFixed(1)}%`);
 
-  // Jump 2: capture the crouch mid-hold. The screenshot latency overcharges
-  // this jump, which is exactly what we want for the game-over screenshot.
+  // Jump 2: capture the crouch, then deliberately hold past maximum charge.
+  // Do not make the failure depend on screenshot latency.
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: field.x, y: field.y, id: 1, radiusX: 12, radiusY: 12, force: 1 }] });
   await sleep(430);
   await shot(page, prefix + '_06_charging');
+  await sleep(1200);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(4200);
   const overShot = await page.screenshot();
@@ -437,36 +457,40 @@ async function runDesktop(browser, baseUrl) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
   fs.mkdirSync(path.dirname(REPORT), { recursive: true });
   const { server, port } = await startServer();
+  log.push(`engine=${ENGINE}; web_dir=${WEB_DIR}; server negotiates gzip for JS, WASM and PCK`);
   const baseUrl = `http://127.0.0.1:${port}/`;
-  const browser = await chromium.launch({
-    executablePath: CHROME,
-    headless: true,
-    args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=user-gesture-required', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  let browser;
   try {
+    browser = await playwright[ENGINE].launch({
+      executablePath: ENGINE === 'chromium' ? CHROME : undefined,
+      headless: true,
+      args: ENGINE === 'chromium' ? ['--use-fake-ui-for-media-stream', '--autoplay-policy=user-gesture-required', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+    });
     const iphone = {
-      label: 'iPhone 13', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3,
+      label: 'iPhone 13', viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.WEB_TEST_DPR) || 3,
       isMobile: true, hasTouch: true,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
     };
     const pixel = {
-      label: 'Pixel 5', viewport: { width: 393, height: 851 }, deviceScaleFactor: 2.75,
+      label: 'Pixel 5', viewport: { width: 393, height: 851 }, deviceScaleFactor: Number(process.env.WEB_TEST_DPR) || 2.75,
       isMobile: true, hasTouch: true,
       userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
     };
-    await runMobile(browser, baseUrl, iphone, 'web_iphone');
-    await runMobile(browser, baseUrl, pixel, 'web_android');
+    if (ENGINE === 'chromium' && !process.env.WEB_TEST_DESKTOP_ONLY) {
+      await runMobile(browser, baseUrl, iphone, 'web_iphone');
+      await runMobile(browser, baseUrl, pixel, 'web_android');
+    }
     await runDesktop(browser, baseUrl);
   } catch (e) {
     failures++;
     log.push('FATAL  ' + (e && e.stack ? e.stack : String(e)));
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     server.close();
   }
   log.push('');
   log.push(`${checks} checks, ${failures} failed`);
   fs.writeFileSync(REPORT, log.join('\n') + '\n');
-  console.log(log.join('\n'));
+  console.log(log.filter(line => !/^(PASS|FAIL)  /.test(line)).join('\n'));
   process.exit(failures > 0 ? 1 : 0);
 })();

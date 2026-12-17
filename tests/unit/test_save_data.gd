@@ -122,3 +122,30 @@ func test_reset_all_restores_defaults() -> void:
 	check_eq(Save.get_value("music_on"), true)
 	check_eq(Save.get_value("language"), "")
 	check_eq(Save.get_value("runs_played"), 0)
+
+
+func test_bonus_unlock_and_independent_records_survive_reload() -> void:
+	check_eq(Save.bonus_unlocked(), false)
+	Save.submit_run(7, 3, false)
+	check_eq(Save.bonus_unlocked(), false)
+	var result := Save.submit_run(24, 9, true)
+	check_eq(result["bonus_just_unlocked"], true)
+	Save.submit_run(14, 5, true, "bonus")
+	Save.load_data()
+	check_eq(Save.bonus_unlocked(), true)
+	check_eq(Save.best_score(), 24)
+	check_eq(Save.best_score("bonus"), 14)
+	check_eq(Save.get_value("route_completions"), 1)
+	check_eq(Save.get_value("bonus_route_completions"), 1)
+
+
+func test_v1_completed_save_unlocks_bonus_without_resetting_record() -> void:
+	var legacy := ConfigFile.new()
+	legacy.set_value("krovovi", "save_version", 1)
+	legacy.set_value("krovovi", "best_score", 21)
+	legacy.set_value("krovovi", "route_completions", 1)
+	legacy.save(TEST_PATH)
+	Save.load_data()
+	check_eq(Save.bonus_unlocked(), true)
+	check_eq(Save.best_score(), 21)
+	check_eq(Save.best_score("bonus"), 0)

@@ -8,7 +8,7 @@ signal best_changed(best_score: int)
 
 const DEFAULT_PATH := "user://krovovi_save.cfg"
 const SECTION := "krovovi"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 const DEFAULTS := {
 	"save_version": SAVE_VERSION,
@@ -16,6 +16,10 @@ const DEFAULTS := {
 	"best_perfects": 0,
 	"runs_played": 0,
 	"route_completions": 0,
+	"bonus_best_score": 0,
+	"bonus_best_perfects": 0,
+	"bonus_runs_played": 0,
+	"bonus_route_completions": 0,
 	"tutorial_done": false,
 	"language": "",
 	"music_on": true,
@@ -47,9 +51,11 @@ func load_data() -> void:
 				if typeof(value) == typeof(DEFAULTS[key]):
 					_data[key] = value
 		_loaded = true
-	_data["best_score"] = maxi(0, int(_data["best_score"]))
-	_data["runs_played"] = maxi(0, int(_data["runs_played"]))
-	_data["route_completions"] = maxi(0, int(_data["route_completions"]))
+	_data["save_version"] = SAVE_VERSION
+	for prefix in ["", "bonus_"]:
+		for field in ["best_score", "best_perfects", "runs_played", "route_completions"]:
+			var key: String = prefix + field
+			_data[key] = maxi(0, int(_data[key]))
 
 
 func save_data() -> void:
@@ -88,8 +94,13 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 	setting_changed.emit(key, value)
 
 
-func best_score() -> int:
-	return int(_data.get("best_score", 0))
+func best_score(route_id: String = "main") -> int:
+	return int(_data.get("bonus_best_score" if route_id == "bonus" else "best_score", 0))
+
+
+func bonus_unlocked() -> bool:
+	# The main completion counter is the authoritative unlock, including old saves.
+	return int(_data.get("route_completions", 0)) > 0
 
 
 func is_tutorial_done() -> bool:
@@ -104,23 +115,27 @@ func mark_tutorial_done() -> void:
 ## {"score": int, "previous_best": int, "best": int, "new_record": bool}
 ## A new record requires beating a previous best greater than zero, or scoring
 ## above zero when there was no record yet.
-func submit_run(score: int, perfects: int = 0, completed: bool = false) -> Dictionary:
-	var previous_best := best_score()
+func submit_run(score: int, perfects: int = 0, completed: bool = false, route_id: String = "main") -> Dictionary:
+	var bonus := route_id == "bonus"
+	var prefix := "bonus_" if bonus else ""
+	var previous_best := best_score(route_id)
+	var was_unlocked := bonus_unlocked()
 	var new_record := score > previous_best and score > 0
 	if new_record:
-		_data["best_score"] = score
-		_data["best_perfects"] = perfects
-	elif score == previous_best and score > 0 and perfects > int(_data.get("best_perfects", 0)):
-		_data["best_perfects"] = perfects
-	_data["runs_played"] = int(_data.get("runs_played", 0)) + 1
+		_data[prefix + "best_score"] = score
+		_data[prefix + "best_perfects"] = perfects
+	elif score == previous_best and score > 0:
+		_data[prefix + "best_perfects"] = maxi(perfects, int(_data[prefix + "best_perfects"]))
+	_data[prefix + "runs_played"] = int(_data[prefix + "runs_played"]) + 1
 	if completed:
-		_data["route_completions"] = int(_data.get("route_completions", 0)) + 1
+		_data[prefix + "route_completions"] = int(_data[prefix + "route_completions"]) + 1
 	save_data()
-	if new_record:
+	if new_record and not bonus:
 		best_changed.emit(score)
 	return {
 		"score": score,
 		"previous_best": previous_best,
-		"best": best_score(),
+		"best": best_score(route_id),
 		"new_record": new_record,
+		"bonus_just_unlocked": not was_unlocked and bonus_unlocked(),
 	}

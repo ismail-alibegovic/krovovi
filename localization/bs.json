@@ -51,5 +51,20 @@
   "menu.overline": "SARAJEVO · SUMRAK",
   "hint.perfect": "Doskoči na oznaku za SAVRŠENO",
   "hint.streak": "Tri savršena doskoka zaredom nose +3",
-  "feedback.gain": "+%d"
+  "feedback.gain": "+%d",
+	"hud.progress": "KROVOVI %d/%d",
+	"menu.bonus": "Bonus ruta",
+	"menu.bonus_locked": "Bonus ruta · Zaključana",
+	"menu.bonus_requirement": "Završi glavnu rutu za otključavanje",
+	"menu.bonus_record": "Bonus rekord: %d",
+	"complete.main_subtitle": "Glavna ruta završena. Bonus ruta otključana.",
+	"complete.bonus_subtitle": "Prešao si bonus krovove.",
+	"result.roofs": "%d/%d krovova",
+	"result.progress": "%d/%d krovova · Savršeni: %d",
+	"failure.too_short": "Prekratko",
+	"failure.too_far": "Predaleko",
+	"failure.missed_edge": "Promašio si rub",
+	"failure.hint.too_short": "Drži malo duže sljedeći put.",
+	"failure.hint.too_far": "Pusti malo ranije sljedeći put.",
+	"failure.hint.missed_edge": "Ciljaj oznaku na sredini."
 }

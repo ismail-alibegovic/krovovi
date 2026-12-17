@@ -1,5 +1,9 @@
 # Testing
 
+**Current playtest candidate:** see [the updated verification matrix](PLAYTEST.md).
+The original macOS runs and their test-case descriptions are preserved below
+for baseline comparison; the old totals are not the results of the new build.
+
 Three automated suites cover the game: pure-logic **unit tests**, a **headless
 integration autopilot** that drives the real game scene with real input events,
 and a **Playwright end-to-end test** of the exported web build in Chromium. A
@@ -13,7 +17,7 @@ listed explicitly at the end.
 
 ---
 
-## Latest results
+## Original baseline results
 
 | Suite | Command | Result | Report |
 |---|---|---|---|

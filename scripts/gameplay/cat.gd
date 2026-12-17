@@ -114,8 +114,8 @@ func _blend_pose(delta: float) -> void:
 	var c := _blend(crouch, t["crouch"], t["rate_crouch"], delta)
 	if state == State.CHARGING or state == State.FULL:
 		# Crouch follows the hold closely so the input feels direct.
-		var want := 0.06 + 0.86 * pow(clampf(_charge, 0.0, 1.0), 1.1)
-		c = lerpf(crouch, want, clampf(delta * 22.0, 0.0, 1.0))
+		var want := 0.10 + 0.90 * pow(clampf(_charge, 0.0, 1.0), 0.82)
+		c = _blend(crouch, want, 26.0, delta)
 	crouch = c
 	stretch = _blend(stretch, t["stretch"], t["rate_stretch"], delta)
 	ears = _blend(ears, t["ears"], 16.0, delta)
@@ -141,7 +141,7 @@ func _targets() -> Dictionary:
 			return {"crouch": 0.04, "rate_crouch": 12.0, "stretch": 0.0, "rate_stretch": 14.0, "ears": 0.0, "loaf": 0.0, "happy": 0.0, "scared": 0.0, "wind": 0.08, "paw_up": 0.0, "squint": 0.0, "mouth": 0.0, "tail_up": 0.0}
 		State.CHARGING, State.FULL:
 			var r := clampf(_charge, 0.0, 1.0)
-			return {"crouch": 0.06 + 0.86 * r, "rate_crouch": 22.0, "stretch": 0.0, "rate_stretch": 22.0, "ears": 0.3 + 0.7 * r, "loaf": 0.0, "happy": 0.0, "scared": 0.08 * r, "wind": 0.2 + 0.4 * r, "paw_up": 0.0, "squint": 0.25 + 0.6 * r, "mouth": 0.0, "tail_up": 0.3 + 0.7 * r}
+			return {"crouch": 0.06 + 0.86 * r, "rate_crouch": 22.0, "stretch": 0.0, "rate_stretch": 22.0, "ears": 0.3 + 0.7 * r, "loaf": 0.0, "happy": 0.0, "scared": 0.08 * r, "wind": 0.2 + 0.4 * r, "paw_up": 0.0, "squint": 0.18 + 0.75 * r, "mouth": 0.0, "tail_up": 0.3 + 0.7 * r}
 		State.TAKEOFF:
 			return {"crouch": 0.0, "rate_crouch": 34.0, "stretch": 1.0, "rate_stretch": 28.0, "ears": 0.55, "loaf": 0.0, "happy": 0.0, "scared": 0.0, "wind": 0.85, "paw_up": 0.0, "squint": 0.15, "mouth": 0.2, "tail_up": 0.55}
 		State.AIRBORNE:

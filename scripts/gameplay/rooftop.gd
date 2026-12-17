@@ -9,12 +9,49 @@ var def: RooftopDef
 var geometry: RooftopGeometry
 var _rng := RandomNumberGenerator.new()
 var _motion: RooftopMotion
+var _target_glow: Node2D
+var _inlay_strength: float = 1.0
+var _pulse: Tween
+
+
+## The static inlay redraws only when the target changes. Pulse only the
+## transparent overlay, not the procedural roof and all its windows.
+func set_jump_target(active: bool) -> void:
+	_inlay_strength = 1.0 if active else 0.35
+	queue_redraw()
+	if not active:
+		if _pulse != null:
+			_pulse.kill()
+		if _target_glow != null:
+			_target_glow.hide()
+		return
+	if _target_glow == null:
+		_target_glow = Node2D.new()
+		_target_glow.draw.connect(_draw_jump_glow)
+		add_child(_target_glow)
+	_target_glow.show()
+	_target_glow.modulate.a = 0.64
+	if _pulse != null:
+		_pulse.kill()
+	_pulse = create_tween().set_loops()
+	_pulse.tween_property(_target_glow, "modulate:a", 0.93, 1.0).set_trans(Tween.TRANS_SINE)
+	_pulse.tween_property(_target_glow, "modulate:a", 0.64, 1.0).set_trans(Tween.TRANS_SINE)
+
+
+func _draw_jump_glow() -> void:
+	var c := geometry.landing_center - geometry.center
+	for i in range(3):
+		var r := 0.75 + float(i) * 0.14
+		var outline := PackedVector2Array([_w(c.x - r, c.y - r), _w(c.x + r, c.y - r), _w(c.x + r, c.y + r), _w(c.x - r, c.y + r), _w(c.x - r, c.y - r)])
+		if i == 0:
+			_target_glow.draw_colored_polygon(outline.slice(0, 4), _a(Pal.AMBER, 0.20))
+		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [0.95, 0.26, 0.11][i]), 3.4 if i == 0 else 2.0, true)
 
 
 func setup(p_geometry: RooftopGeometry) -> void:
 	geometry = p_geometry
 	def = geometry.def
-	position = Iso.project(geometry.center)
+	position = Iso.project(geometry.center, geometry.elevation)
 	z_index = 0
 	_ensure_motion()
 	queue_redraw()
@@ -367,9 +404,12 @@ func _draw_rim() -> void:
 
 
 func _draw_inlay_square(center: Vector2, outer: float, inner: float, outer_col: Color, inner_col: Color, dot_col: Color) -> void:
+	outer_col.a *= _inlay_strength
+	inner_col.a *= _inlay_strength
+	dot_col.a *= _inlay_strength
 	_poly([_w(center.x - outer, center.y - outer), _w(center.x + outer, center.y - outer), _w(center.x + outer, center.y + outer), _w(center.x - outer, center.y + outer)], outer_col)
 	# subtle rim
-	_polyline([_w(center.x - outer, center.y - outer), _w(center.x + outer, center.y - outer), _w(center.x + outer, center.y + outer), _w(center.x - outer, center.y + outer)], _a(Pal.CREAM, 0.35), 1.6, true)
+	_polyline([_w(center.x - outer, center.y - outer), _w(center.x + outer, center.y - outer), _w(center.x + outer, center.y + outer), _w(center.x - outer, center.y + outer)], _a(Pal.CREAM, 0.35 * _inlay_strength), 1.6, true)
 	_poly([_w(center.x - inner, center.y - inner), _w(center.x + inner, center.y - inner), _w(center.x + inner, center.y + inner), _w(center.x - inner, center.y + inner)], inner_col)
 	var d := inner * 0.34
 	_poly([_w(center.x - d, center.y), _w(center.x, center.y - d), _w(center.x + d, center.y), _w(center.x, center.y + d)], dot_col)
