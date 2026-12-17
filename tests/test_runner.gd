@@ -16,6 +16,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/unit/test_frame_rate.gd",
 	"res://tests/unit/test_save_data.gd",
 	"res://tests/unit/test_localization.gd",
+	"res://tests/unit/test_world_art.gd",
 ]
 const REPORT_PATH := "res://tests/reports/last_run.txt"
 

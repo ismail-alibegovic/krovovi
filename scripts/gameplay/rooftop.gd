@@ -12,6 +12,14 @@ var _motion: RooftopMotion
 var _target_glow: Node2D
 var _inlay_strength: float = 1.0
 var _pulse: Tween
+## Z units of facade below the rim. Negative: reach the street (world roofs).
+var street_drop: float = -1.0
+## Fade the facade base out instead of reaching a street (menu, previews).
+var fade_facade: bool = false
+## Window light probability; raised at night by the atmosphere.
+var lit_chance: float = 0.45
+## Street and lower neighbours around this roof (gameplay world only).
+var block: CityBlock
 
 
 ## The static inlay redraws only when the target changes. Pulse only the
@@ -64,7 +72,7 @@ func _ready() -> void:
 func _ensure_motion() -> void:
 	if def == null or _motion != null and is_instance_valid(_motion):
 		return
-	if def.style == RooftopDef.Style.FLAT_CHIMNEY or def.style == RooftopDef.Style.GARDEN:
+	if def.style == RooftopDef.Style.FLAT_CHIMNEY or def.style == RooftopDef.Style.GARDEN or def.has_smoke:
 		_motion = RooftopMotion.new()
 		_motion.name = "Motion"
 		_motion.setup(self)
@@ -155,7 +163,15 @@ func _draw() -> void:
 	if def == null:
 		return
 	_rng.seed = 7919 + def.decor_seed * 104729 + int(def.id.hash() % 9973)
-	_draw_facade()
+	if def.city_detail.is_empty():
+		_draw_facade()
+	else:
+		_draw_back_chimney()
+		var painter := FacadePainter.new().setup(self, def.width * 0.5, def.depth * 0.5, facade_drop(), _arch(), def.city_detail, _rng.seed + def.archetype * 31)
+		painter.fade_out = fade_facade
+		painter.lit_chance = lit_chance
+		painter.paint()
+		_draw_facade_details()
 	_draw_top_base()
 	match def.style:
 		RooftopDef.Style.TERRACOTTA:
@@ -197,39 +213,66 @@ func _draw_facade() -> void:
 	# Windows and per-style facade features.
 	_draw_facade_windows()
 	_draw_facade_details()
-	_draw_city_trim(L, B, R)
 
 
-func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
-	if def.city_detail.is_empty():
+## The building family of this roof (empty for the legacy look).
+func _arch() -> Dictionary:
+	return CityStyle.archetype(def.city_detail, def.archetype) if not def.city_detail.is_empty() else {}
+
+
+func _material() -> String:
+	return str(_arch().get("roof", "terracotta")) if not def.city_detail.is_empty() else "terracotta"
+
+
+func facade_drop() -> float:
+	if street_drop >= 0.0:
+		return street_drop
+	var elevation := geometry.elevation if geometry != null else 0.0
+	return elevation + FacadePainter.STREET_Z
+
+
+## A chimney stack standing just behind the far corner. It is drawn before
+## the top surface so the roof hides its base, never on the landing area.
+func _draw_back_chimney() -> void:
+	if def.style != RooftopDef.Style.TERRACOTTA and def.style != RooftopDef.Style.TOWNHOUSE:
 		return
-	for side: Array in [[left, corner], [corner, right]]:
-		var a: Vector2 = side[0]
-		var b: Vector2 = side[1]
-		if def.city_detail == "istanbul":
-			# Projecting timber lattice on the upper façade, not the jump plane.
-			var rail := Vector2(0, 18)
-			var lower := Vector2(0, 35)
-			var timber := _a(def.wall_color.darkened(0.51), 0.72)
-			draw_line(a.lerp(b, 0.08) + rail, a.lerp(b, 0.92) + rail, timber, 3.8, true)
-			draw_line(a.lerp(b, 0.10) + lower, a.lerp(b, 0.90) + lower, timber, 2.5, true)
-			for n in range(1, 10):
-				var q := a.lerp(b, n / 10.0)
-				draw_line(q + rail, q + lower, timber, 1.8, true)
-				if n < 9:
-					draw_line(q + rail, a.lerp(b, (n + 1) / 10.0) + lower, timber, 1.05, true)
-		elif def.city_detail == "paris":
-			# Continuous limestone band and wrought-iron window balconies.
-			var stone := _a(def.wall_color.lightened(0.32), 0.85)
-			var iron := _a(Pal.DEEP_NAVY, 0.69)
-			draw_line(a + Vector2(0, 10), b + Vector2(0, 10), stone, 3.1, true)
-			draw_line(a + Vector2(0, 67), b + Vector2(0, 67), stone, 2.7, true)
-			for j in range(1, 4):
-				var q := a.lerp(b, j / 4.0) + Vector2(0, 49)
-				draw_line(q - Vector2(11, 2), q + Vector2(11, 2), iron, 2.0, true)
-				draw_line(q - Vector2(11, -7), q + Vector2(11, 11), iron, 1.5, true)
-				for x in [-8, -4, 0, 4, 8]:
-					draw_line(q + Vector2(x, x * 0.16), q + Vector2(x, 9 + x * 0.16), iron, 1.0, true)
+	var hw := def.width * 0.5
+	var hd := def.depth * 0.5
+	var g := Vector2(-hw + 0.45, -hd - 0.12)
+	_draw_city_stack(g, 0.95, 0.26)
+
+
+func _draw_city_stack(g: Vector2, height: float, half: float) -> void:
+	var arch := _arch()
+	var stone := Pal.mix(Color(arch.get("wall", def.wall_color)), Pal.CHARCOAL, 0.12)
+	if def.city_detail == "paris":
+		stone = Color("a65f4c")
+	_draw_box(g.x, g.y, half * (1.8 if def.city_detail == "paris" else 1.0), half, height, height + 0.4, Pal.shade(stone, 0.12), Pal.mix(stone, Pal.CREAM, 0.05), Pal.mix(stone, Pal.CHARCOAL, 0.32))
+	_draw_chimney_cap(g, height, half)
+
+
+## City-specific chimney tops: tiled hood (Sarajevo), conical cap (Istanbul),
+## a row of clay pots (Paris).
+func _draw_chimney_cap(g: Vector2, height: float, half: float) -> void:
+	match def.city_detail:
+		"istanbul":
+			var base_l := _w(g.x - half * 1.1, g.y + half * 1.1, height)
+			var base_r := _w(g.x + half * 1.1, g.y - half * 1.1, height)
+			var base_b := _w(g.x + half * 1.1, g.y + half * 1.1, height)
+			var tip := _w(g.x, g.y, height + 0.62)
+			_poly([base_l, base_b, tip], Color("8e959e"))
+			_poly([base_b, base_r, tip], Color("6d747e"))
+			draw_circle(tip, 2.2, Color("b8bec6"))
+		"paris":
+			for i in 3:
+				var pu := g.x - half * 1.2 + half * 1.2 * float(i)
+				_draw_chimney_pot(Vector2(pu, g.y), height + 0.34, 0.11)
+		"sarajevo":
+			var top := height + 0.08
+			_draw_box(g.x, g.y, half * 1.35, half * 1.35, top, 0.08, Pal.shade(Pal.TERRACOTTA, 0.08), Pal.TERRACOTTA, Pal.mix(Pal.TERRACOTTA, Pal.CHARCOAL, 0.3))
+			var apex := _w(g.x, g.y, top + 0.36)
+			_poly([_w(g.x - half * 1.35, g.y + half * 1.35, top), _w(g.x + half * 1.35, g.y + half * 1.35, top), apex], Pal.mix(Pal.TERRACOTTA, Pal.CREAM, 0.08))
+			_poly([_w(g.x + half * 1.35, g.y + half * 1.35, top), _w(g.x + half * 1.35, g.y - half * 1.35, top), apex], Pal.mix(Pal.TERRACOTTA, Pal.CHARCOAL, 0.28))
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:
@@ -476,6 +519,30 @@ func _draw_tiles_region(u0: float, u1: float, v0: float, v1: float, row_h: float
 			draw_arc(c, rad, deg_to_rad(22.0), deg_to_rad(158.0), 10, scallop_col, 1.6, true)
 
 
+## Roofing pattern for the city's material: clay tiles, zinc standing seams,
+## slate courses or lead sheets. Only the pattern differs; the surface itself
+## is the same flat landing plane.
+func _draw_roof_surface(u0: float, u1: float, v0: float, v1: float, row_h: float, tile_len: float, course_col: Color, seam_col: Color, scallop_col: Color) -> void:
+	match _material():
+		"zinc", "lead":
+			var step := 0.36 if _material() == "zinc" else 0.62
+			var u := u0 + step
+			while u < u1 - 0.05:
+				_line(_w(u, v0), _w(u, v1), _a(Pal.shade(def.roof_color, -0.25), 0.5), 1.6)
+				_line(_w(u + 0.04, v0), _w(u + 0.04, v1), _a(Pal.CREAM, 0.16), 1.0)
+				u += step
+			var v := v0 + 1.3
+			while v < v1 - 0.2:
+				_line(_w(u0, v), _w(u1, v), _a(Pal.shade(def.roof_color, -0.25), 0.22), 1.0)
+				v += 1.3
+		"slate":
+			_draw_tiles_region(u0, u1, v0, v1, row_h * 0.6, tile_len * 0.55, course_col, seam_col, Color(0, 0, 0, 0))
+		"alaturka":
+			_draw_tiles_region(u0, u1, v0, v1, row_h * 1.1, tile_len * 0.8, course_col, seam_col, _a(scallop_col, scallop_col.a * 1.3))
+		_:
+			_draw_tiles_region(u0, u1, v0, v1, row_h, tile_len, course_col, seam_col, scallop_col)
+
+
 ## Fills the intersection of [param rect] with a ground square [u0..u1] x [v0..v1].
 func _clipped_cell(rect: Rect2, u0: float, u1: float, v0: float, v1: float) -> PackedVector2Array:
 	var a := maxf(u0, rect.position.x)
@@ -497,7 +564,7 @@ func _draw_terracotta() -> void:
 	var base := def.roof_color
 	var alt := def.roof_color_alt
 	# Tile rows across the whole top surface, clipped by the roof bounds.
-	_draw_tiles_region(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.42, 0.68,
+	_draw_roof_surface(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.42, 0.68,
 		_a(Pal.mix(alt, Pal.TILE_DARK, 0.4), 0.42),
 		_a(Pal.mix(alt, Pal.TILE_DARK, 0.5), 0.38),
 		_a(Pal.shade(base, 0.34), 0.38))
@@ -531,7 +598,7 @@ func _draw_townhouse() -> void:
 	var hd := def.depth * 0.5
 	var base := def.roof_color
 	var alt := def.roof_color_alt
-	_draw_tiles_region(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.4, 0.62,
+	_draw_roof_surface(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.4, 0.62,
 		_a(Pal.mix(alt, Pal.TILE_DARK, 0.4), 0.46),
 		_a(Pal.mix(alt, Pal.TILE_DARK, 0.5), 0.42),
 		_a(Pal.shade(base, 0.34), 0.36))
@@ -632,8 +699,11 @@ func _draw_chimney(g: Vector2, height: float, half: float) -> void:
 	# Dark flue opening on the cap.
 	var fl := half * 0.5
 	_poly([_w(g.x - fl, g.y - fl * 0.9, height + 0.135), _w(g.x + fl, g.y - fl * 0.9, height + 0.135), _w(g.x + fl, g.y + fl * 0.9, height + 0.135), _w(g.x - fl, g.y + fl * 0.9, height + 0.135)], _a(Pal.mix(Pal.CHARCOAL, Pal.MIDNIGHT, 0.4), 0.92))
-	# Terracotta pot on the flue.
-	_draw_chimney_pot(Vector2(g.x, g.y), height + 0.42, 0.2)
+	# City chimney top, or the classic terracotta pot on the flue.
+	if def.city_detail in ["istanbul", "paris"]:
+		_draw_chimney_cap(g, height + 0.13, half)
+	else:
+		_draw_chimney_pot(Vector2(g.x, g.y), height + 0.42, 0.2)
 
 
 func _draw_potted_plant(g: Vector2, height: float, radius: float) -> void:
@@ -953,4 +1023,11 @@ func smoke_origin() -> Vector2:
 	var hd := def.depth * 0.5
 	if def.style == RooftopDef.Style.FLAT_CHIMNEY:
 		return _w(-hw + 0.44, -hd + 0.42, 1.12 + 0.42 + 0.62)
+	if not def.city_detail.is_empty() and (def.style == RooftopDef.Style.TERRACOTTA or def.style == RooftopDef.Style.TOWNHOUSE):
+		return _w(-hw + 0.45, -hd - 0.12, 1.6)
 	return Vector2.ZERO
+
+
+## Re-check ambient motion after the definition has been dressed for a city.
+func refresh_motion() -> void:
+	_ensure_motion()

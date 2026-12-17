@@ -32,13 +32,29 @@ static func price(group: String, item: String) -> int:
 	return int(entries(group).get(item, {}).get("cost", -1))
 
 
-static func dress_roof(source: RooftopDef, city: String) -> RooftopDef:
-	if city == "sarajevo" or not CITIES.has(city):
-		return source
-	var profile: Dictionary = CITIES[city]
+## Terrace pavements keep their own stone, tinted toward each city.
+const TERRACE_TONE := {"sarajevo": Color("c9b79e"), "istanbul": Color("c9a27e"), "paris": Color("b5ada0")}
+
+
+## A visual copy of [param source] dressed as one of the city's building
+## families. Collision geometry is never read from the copy: Game keeps the
+## original definition in RooftopGeometry.
+static func dress_roof(source: RooftopDef, city: String, step: int = 0) -> RooftopDef:
+	if not CITIES.has(city):
+		city = "sarajevo"
 	var copy := source.duplicate() as RooftopDef
-	copy.roof_color = source.roof_color.lerp(profile.roof, 0.76)
-	copy.roof_color_alt = source.roof_color_alt.lerp(profile.roof.darkened(0.18), 0.7)
-	copy.wall_color = source.wall_color.lerp(profile.wall, 0.52)
+	var index := CityStyle.pick(city, source, step)
+	var arch := CityStyle.archetype(city, index)
+	if source.style == RooftopDef.Style.TERRACOTTA or source.style == RooftopDef.Style.TOWNHOUSE:
+		var roof := CityStyle.roof_colors(str(arch.get("roof", "terracotta")))
+		copy.roof_color = roof[0]
+		copy.roof_color_alt = roof[1]
+	elif city != "sarajevo":
+		copy.roof_color = source.roof_color.lerp(TERRACE_TONE[city], 0.55)
+		copy.roof_color_alt = source.roof_color_alt.lerp(TERRACE_TONE[city].darkened(0.2), 0.5)
+	copy.wall_color = arch.get("wall", source.wall_color)
 	copy.city_detail = city
+	copy.archetype = index
+	if source.style == RooftopDef.Style.TERRACOTTA or source.style == RooftopDef.Style.TOWNHOUSE:
+		copy.has_smoke = step % 3 == 1
 	return copy

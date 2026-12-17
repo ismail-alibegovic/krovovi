@@ -1,19 +1,24 @@
 class_name Backdrop
 extends Control
-## Living dusk backdrop: gradient sky, low amber sun, layered hills and four
-## parallaxed layers of an old town skyline with domes, minarets, spires and
-## gabled roofs. Everything is procedural and deterministic; the layers only
-## shift slightly with the camera pan so gameplay stays the focus.
+## The living sky and distant city behind the rooftops. Each city has its own
+## landscape, skyline families and landmarks:
+##   Sarajevo  a valley between mountains, slopes dotted with house lights,
+##             minarets, pitched roofs and Austro-Hungarian towers
+##   Istanbul  the strait with shimmering water, a lit suspension bridge,
+##             cascading domes and pencil minarets on the far shore
+##   Paris     a sea of mansards and chimney pots, an iron lattice tower and
+##             a white domed basilica on its hill
+## The atmosphere (dusk, night, rain, snow) recolours the sky and light.
+## Everything is procedural, deterministic and purely decorative.
 
-const HORIZON := 0.58
+const HORIZON := 0.5
 
 class Building:
 	var x := 0.0
 	var w := 0.0
 	var h := 0.0
-	var kind := 0
+	var kind := ""
 	var windows: Array[Vector2] = []
-	var lit: Array[bool] = []
 
 class Layer:
 	var parallax := 0.05
@@ -21,44 +26,51 @@ class Layer:
 	var col := Color()
 	var col_dark := Color()
 	var col_hi := Color()
-	var win_col := Color()
 	var win_alpha := 0.5
 	var buildings: Array[Building] = []
 
-class Cloud:
-	var x := 0.0
-	var y := 0.0
-	var len := 0.0
-	var thick := 0.0
-	var speed := 0.0
-	var col := Color()
-	var alpha := 0.15
-
 var _layers: Array[Layer] = []
-var _clouds: Array[Cloud] = []
 var _stars: Array[Vector3] = []
+var _clouds: Array[Dictionary] = []
 var _birds: Array[Dictionary] = []
+var _slope_lights: Array[Vector3] = []
 var _t: float = 0.0
 var _pan := Vector2.ZERO
 var _pan_target := Vector2.ZERO
-var _rng := RandomNumberGenerator.new()
-
-
 var _city_id := "sarajevo"
+var _mode := "dusk"
+var _pal: Dictionary = CityStyle.PALETTES.sarajevo
 
 
 func set_city(id: String) -> void:
-	if _city_id == id or not CollectionCatalog.CITIES.has(id):
+	if _city_id == id or not CityStyle.PALETTES.has(id):
 		return
 	_city_id = id
-	queue_redraw()
+	_rebuild()
+
+
+## Re-read the atmosphere setting (called when Settings change it).
+func refresh_atmosphere() -> void:
+	var m := Atmosphere.current()
+	if m != _mode:
+		_mode = m
+		_rebuild()
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_rng.seed = 20260417
-	_build_sky_decor()
+	_mode = Atmosphere.current()
+	_rebuild()
+
+
+func _rebuild() -> void:
+	_pal = CityStyle.palette(_city_id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260417 + _city_id.hash() % 10007
+	_build_sky_decor(rng)
 	_build_layers()
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -72,139 +84,150 @@ func set_pan(p: Vector2) -> void:
 	_pan_target = Vector2(clampf(p.x, -1.0, 1.0), clampf(p.y, -1.0, 1.0))
 
 
-func _build_sky_decor() -> void:
-	# Stars are [x, y, size] in normalised sky space; the last entry stores the
-	# shared twinkle speed in .y.
-	for i in 64:
-		var size := _rng.randf_range(1.0, 2.3)
-		if i % 9 == 0:
-			size *= 1.6
-		_stars.append(Vector3(_rng.randf(), pow(_rng.randf(), 1.3) * 0.8, size))
-	_stars.append(Vector3(-1, _rng.randf_range(0.7, 1.6), 0))
-	# Clouds: [x, y, length, thickness, speed, color, alpha]
-	var cols := [
-		Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.3),
-		Pal.mix(Pal.DUSK_ROSE, Pal.LAVENDER, 0.35),
-		Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.4),
-		Pal.mix(Pal.LAVENDER, Pal.MIDNIGHT, 0.2),
-		Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.25),
-		Pal.mix(Pal.LAVENDER, Pal.MIDNIGHT, 0.35),
-	]
-	var ys := [0.34, 0.43, 0.505, 0.27, 0.535, 0.39]
-	var lens := [0.42, 0.3, 0.5, 0.26, 0.36, 0.22]
-	for i in 6:
-		var c := Cloud.new()
-		c.x = _rng.randf_range(-0.2, 1.1)
-		c.y = ys[i] + _rng.randf_range(-0.02, 0.02)
-		c.len = lens[i] * _rng.randf_range(0.85, 1.2)
-		c.thick = _rng.randf_range(0.009, 0.02)
-		c.speed = _rng.randf_range(0.0035, 0.008) * (1.0 if i % 2 == 0 else 0.7)
-		c.col = cols[i]
-		c.alpha = _rng.randf_range(0.10, 0.2) if i != 2 else 0.28
-		_clouds.append(c)
-	for i in 4:
-		_birds.append({
-			"x": _rng.randf_range(0.1, 0.9),
-			"y": _rng.randf_range(0.26, 0.42),
-			"speed": _rng.randf_range(0.012, 0.022) * (1.0 if i % 2 == 0 else -0.8),
-			"scale": _rng.randf_range(0.8, 1.3),
-			"flap": _rng.randf_range(2.6, 3.8),
-			"phase": _rng.randf() * TAU,
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+func _build_sky_decor(rng: RandomNumberGenerator) -> void:
+	_stars.clear()
+	_clouds.clear()
+	_birds.clear()
+	_slope_lights.clear()
+	var star_count := 90 if _mode == "night" else (60 if _mode == "dusk" else 0)
+	for i in star_count:
+		var size := rng.randf_range(0.9, 2.2) * (1.6 if i % 11 == 0 else 1.0)
+		_stars.append(Vector3(rng.randf(), pow(rng.randf(), 1.25) * 0.82, size))
+	var cloud_count := 9 if _mode == "rain" else (6 if _mode == "snow" else 5)
+	for i in cloud_count:
+		_clouds.append({
+			"x": rng.randf_range(-0.2, 1.1), "y": rng.randf_range(0.18, 0.5),
+			"len": rng.randf_range(0.22, 0.5), "thick": rng.randf_range(0.01, 0.024) * (1.8 if _mode == "rain" else 1.0),
+			"speed": rng.randf_range(0.003, 0.008) * (1.6 if _mode == "rain" else 1.0), "alpha": rng.randf_range(0.1, 0.22),
 		})
+	if _mode in ["dusk", "night"]:
+		for i in 5:
+			_birds.append({"x": rng.randf(), "y": rng.randf_range(0.24, 0.42), "speed": rng.randf_range(0.012, 0.022) * (1.0 if i % 2 == 0 else -0.8),
+				"scale": rng.randf_range(0.8, 1.25), "flap": rng.randf_range(2.6, 3.8), "phase": rng.randf() * TAU})
+	# House lights scattered over the valley slopes (Sarajevo) or the far
+	# shore (Istanbul): x, height above the ridge base (0..1), twinkle phase.
+	var light_count := 0
+	match _city_id:
+		"sarajevo":
+			light_count = 120
+		"istanbul":
+			light_count = 70
+	for i in light_count:
+		_slope_lights.append(Vector3(rng.randf(), pow(rng.randf(), 1.6), rng.randf() * TAU))
 
 
-func _new_layer(parallax: float, base_dy: float, col: Color, col_dark: Color, col_hi: Color, win_col: Color, win_alpha: float) -> Layer:
+func _new_layer(parallax: float, base_dy: float, col: Color, col_dark: Color, col_hi: Color, win_alpha: float) -> Layer:
 	var layer := Layer.new()
 	layer.parallax = parallax
 	layer.base_dy = base_dy
 	layer.col = col
 	layer.col_dark = col_dark
 	layer.col_hi = col_hi
-	layer.win_col = win_col
 	layer.win_alpha = win_alpha
 	_layers.append(layer)
 	return layer
 
 
+func _kinds(depth: int) -> Array:
+	match _city_id:
+		"istanbul":
+			return [["house", "block", "mosque", "house", "minaret", "block", "house", "tower"], ["house", "house", "mosque", "block", "house", "minaret"], ["house", "block", "house", "house", "minaret"]][depth]
+		"paris":
+			return [["mansard", "mansard", "spire", "mansard", "dome", "mansard", "mansard"], ["mansard", "mansard", "mansard", "spire", "mansard"], ["mansard", "mansard", "block", "mansard"]][depth]
+	return [["house", "minaret", "block", "house", "clock", "house", "spire", "house"], ["house", "block", "house", "minaret", "house", "mosque"], ["house", "house", "block", "house"]][depth]
+
+
 func _build_layers() -> void:
-	# Layer 0: far, hazy skyline with a first minaret.
-	var far := _new_layer(0.03, 0.012,
-		Pal.mix(Pal.LAVENDER, Pal.DUSK_ROSE, 0.52),
-		Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35),
-		Pal.mix(Pal.LAVENDER, Pal.CREAM, 0.22),
-		Pal.mix(Pal.AMBER, Pal.CREAM, 0.3), 0.35)
-	_fill_layer(far, 17, 0.035, 0.07, 0.075, 0.13, [0, 0, 1, 0, 0, 2, 1, 0, 0, 4, 1, 0], 3)
-	# Layer 1: the old town core.
-	var midfar := _new_layer(0.06, 0.05,
-		Pal.mix(Pal.TWILIGHT, Pal.LAVENDER, 0.32),
-		Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.35),
-		Pal.mix(Pal.LAVENDER, Pal.DUSK_ROSE, 0.25),
-		Pal.mix(Pal.AMBER, Pal.DUSK_ROSE, 0.2), 0.55)
-	_fill_layer(midfar, 15, 0.055, 0.095, 0.07, 0.145, [1, 0, 2, 1, 0, 3, 0, 1, 2, 0, 1, 4], 11)
-	# Layer 2: closer dark roofs.
-	var mid := _new_layer(0.11, 0.105,
-		Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.45),
-		Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.45),
-		Pal.mix(Pal.TWILIGHT, Pal.LAVENDER, 0.36),
-		Pal.mix(Pal.AMBER, Pal.CREAM, 0.15), 0.78)
-	_fill_layer(mid, 13, 0.075, 0.115, 0.065, 0.15, [1, 0, 1, 3, 0, 1, 5, 0, 1, 2, 1, 0], 23)
-	# Layer 3: nearest silhouettes framing the play field.
-	var near := _new_layer(0.19, 0.185,
-		Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.42),
-		Pal.mix(Pal.DEEP_NAVY, Pal.CHARCOAL, 0.25),
-		Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.15),
-		Pal.mix(Pal.AMBER, Pal.CREAM, 0.2), 0.85)
-	_fill_layer(near, 11, 0.095, 0.12, 0.065, 0.14, [1, 0, 1, 5, 0, 1, 0, 1], 37)
+	_layers.clear()
+	var ink: Color = _pal.ink
+	var haze: Color = _pal.haze
+	var low: Color = _sky_low()
+	var far := _new_layer(0.03, 0.0, haze.lerp(low, 0.35), haze.lerp(ink, 0.2), haze.lerp(low, 0.6), 0.35)
+	_fill_layer(far, _kinds(0), 0.05, 0.09, 0.06, 0.12, 11)
+	var mid := _new_layer(0.06, 0.04, haze.lerp(ink, 0.35), ink.lerp(haze, 0.2), haze.lerp(low, 0.3), 0.6)
+	_fill_layer(mid, _kinds(1), 0.07, 0.12, 0.07, 0.14, 23)
+	var near := _new_layer(0.11, 0.09, ink.lerp(haze, 0.15), ink.darkened(0.2), haze.lerp(ink, 0.3), 0.8)
+	_fill_layer(near, _kinds(2), 0.09, 0.14, 0.08, 0.15, 37)
 
 
-func _pick_kind(kinds: Array, index: int) -> int:
-	return kinds[index % kinds.size()]
-
-
-func _fill_layer(layer: Layer, count: int, h_min: float, h_max: float, w_min: float, w_max: float, kinds: Array, seed_base: int) -> void:
+func _fill_layer(layer: Layer, kinds: Array, h_min: float, h_max: float, w_min: float, w_max: float, seed_base: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7001 + seed_base * 131
-	var x := -0.52
-	for i in count:
+	rng.seed = 7001 + seed_base * 131 + _city_id.hash() % 101
+	var x := -0.5
+	var i := 0
+	while x < 1.6:
 		var b := Building.new()
+		b.kind = kinds[(i + seed_base) % kinds.size()]
 		b.w = rng.randf_range(w_min, w_max)
 		b.h = rng.randf_range(h_min, h_max)
-		b.kind = _pick_kind(kinds, i + seed_base)
-		if b.kind == 1:
-			b.h *= 0.82
-			b.w *= 1.08
-		elif b.kind == 3:
-			b.w *= 0.42
-			b.h *= 1.42
-		elif b.kind == 2:
-			b.w *= 1.25
-			b.h *= 0.86
-		elif b.kind == 4:
-			b.w *= 0.62
-			b.h *= 1.22
-		elif b.kind == 5:
-			b.w *= 0.85
-			b.h *= 1.18
+		match b.kind:
+			"minaret":
+				b.w *= 0.28
+				b.h *= 1.9
+			"spire":
+				b.w *= 0.42
+				b.h *= 1.5
+			"clock", "tower":
+				b.w *= 0.5
+				b.h *= 1.35
+			"mosque":
+				b.w *= 1.9
+				b.h *= 0.8
+			"dome":
+				b.w *= 1.3
+				b.h *= 1.0
+			"house":
+				b.h *= 0.8
 		b.x = x
-		# Lit windows on a loose grid.
-		var rows := int(maxf(2.0, b.h / 0.028))
-		var cols := int(maxf(2.0, b.w / 0.022))
+		var rows := int(maxf(2.0, b.h / 0.03))
+		var cols := int(maxf(2.0, b.w / 0.024))
 		for r in rows:
 			for c in cols:
-				if rng.randf() > 0.3:
+				if rng.randf() > Atmosphere.lit_chance(_mode) * 0.6:
 					continue
-				var wx := b.w * (float(c) + 0.32) / float(cols)
-				var wy := -b.h * (float(r) + 0.3) / float(rows) * 0.92
-				if b.kind == 1 and -wy > b.h * 0.68:
-					continue
-				if b.kind == 2 and c > cols - 2:
-					continue
-				b.windows.append(Vector2(wx, wy))
-				b.lit.append(true)
+				b.windows.append(Vector2((float(c) + 0.35) / float(cols), (float(r) + 0.4) / float(rows)))
 		layer.buildings.append(b)
-		x += b.w * rng.randf_range(0.86, 1.06)
-		if x > 1.62:
-			break
+		x += b.w * rng.randf_range(0.82, 1.02)
+		i += 1
+
+
+# ---------------------------------------------------------------------------
+# Colours per atmosphere
+# ---------------------------------------------------------------------------
+func _sky_top() -> Color:
+	match _mode:
+		"night":
+			return Color("070b19")
+		"rain":
+			return Color("161b2b")
+		"snow":
+			return Color("1a2140")
+	return _pal.sky_top
+
+
+func _sky_mid() -> Color:
+	match _mode:
+		"night":
+			return Color("142043")
+		"rain":
+			return Color("2f3649")
+		"snow":
+			return Color("454f76")
+	return _pal.sky_mid
+
+
+func _sky_low() -> Color:
+	match _mode:
+		"night":
+			return Color("2b3156").lerp(_pal.lamp, 0.14)
+		"rain":
+			return Color("4c5168")
+		"snow":
+			return Color("8a8fb0")
+	return _pal.sky_low
 
 
 # ---------------------------------------------------------------------------
@@ -217,166 +240,108 @@ func _draw() -> void:
 	var w := s.x
 	var h := s.y
 	var horizon := h * HORIZON
-
 	_draw_sky(w, h, horizon)
 	_draw_stars(w, horizon)
-	_draw_sun_and_glow(w, h, horizon)
+	if _mode == "dusk":
+		_draw_sun(w, h, horizon)
+	elif _mode == "night" or _mode == "snow":
+		_draw_moon(w, h)
 	_draw_clouds(w, h)
 	_draw_birds(w, h)
-	_draw_hills(w, horizon)
-	_draw_ground_haze(w, h, horizon)
+	match _city_id:
+		"istanbul":
+			_draw_istanbul_far(w, h, horizon)
+		"paris":
+			_draw_paris_far(w, h, horizon)
+		_:
+			_draw_sarajevo_far(w, h, horizon)
 	for i in _layers.size():
 		_draw_layer(_layers[i], i, w, h, horizon)
-		if i == 1:
-			_draw_city_landmark(w, horizon)
 	_draw_low_haze(w, h, horizon)
 
 
-func _sky_gradient() -> Array:
-	var stops := [
-		[0.0, Pal.mix(Pal.DEEP_NAVY, Pal.MIDNIGHT, 0.1)],
-		[0.2, Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.25)],
-		[0.44, Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.55)],
-		[0.7, Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.25)],
-		[0.86, Pal.mix(Pal.TWILIGHT, Pal.LAVENDER, 0.36)],
-		[0.95, Pal.mix(Pal.TWILIGHT, Pal.DUSK_ROSE, 0.55)],
-		[1.0, Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.42)],
-	]
-
-	if _city_id != "sarajevo":
-		var tone: Color = CollectionCatalog.CITIES[_city_id]["sky"]
-		for i in range(3, stops.size()):
-			stops[i][1] = (stops[i][1] as Color).lerp(tone, 0.22)
-	return stops
+func _draw_sky(w: float, h: float, horizon: float) -> void:
+	var stops := [[0.0, _sky_top()], [0.45, _sky_mid()], [0.86, _sky_mid().lerp(_sky_low(), 0.6)], [1.0, _sky_low()]]
+	var bottom := horizon + h * 0.1
+	var steps := 20
+	for i in steps:
+		var t0 := float(i) / float(steps)
+		var t1 := float(i + 1) / float(steps)
+		var c0 := _sample(stops, t0)
+		var c1 := _sample(stops, t1)
+		draw_polygon(PackedVector2Array([Vector2(0, t0 * bottom), Vector2(w, t0 * bottom), Vector2(w, t1 * bottom + 1.0), Vector2(0, t1 * bottom + 1.0)]), PackedColorArray([c0, c0, c1, c1]))
+	var below: Color = (_pal.haze as Color).lerp(_pal.street, 0.4)
+	draw_polygon(PackedVector2Array([Vector2(0, bottom), Vector2(w, bottom), Vector2(w, h), Vector2(0, h)]), PackedColorArray([_sky_low().lerp(below, 0.7), _sky_low().lerp(below, 0.7), _pal.street, _pal.street]))
 
 
-func _draw_city_landmark(w: float, horizon: float) -> void:
-	var x := w * 0.72 - _pan.x * 48.0
-	var ground := horizon + 18.0
-	var unit := clampf(w / 720.0, 0.62, 1.55)
-	var ink := Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.42)
-	var eave := ink.lightened(0.14)
-	var light := Pal.with_alpha(Pal.AMBER, 0.61)
-	match _city_id:
-		"sarajevo":
-			# Sebilj-inspired: octagonal wooden kiosk, projecting cap and finial.
-			# Nearby hills and low pitched houses remain the original skyline.
-			x = w * 0.24 - _pan.x * 33.0
-			_city_shape(Vector2(x, ground), unit, ink, [-24, 1, -20, -38, -31, -47, -18, -53, -10, -66, 0, -72, 10, -66, 18, -53, 31, -47, 20, -38, 24, 1])
-			draw_line(Vector2(x - 27 * unit, ground - 47 * unit), Vector2(x + 27 * unit, ground - 47 * unit), eave, 1.6, true)
-			draw_line(Vector2(x, ground - 72 * unit), Vector2(x, ground - 81 * unit), ink, 2.0, true)
-			for k in [-10, 0, 10]:
-				draw_line(Vector2(x + k * unit, ground - 34 * unit), Vector2(x + k * unit, ground - 13 * unit), light, 1.25, true)
-		"istanbul":
-			# Dusk on the Bosphorus: layered domes, four capped minaret shafts.
-			for k in [-78, -50, 50, 78]:
-				var mx: float = x + float(k) * unit
-				_city_shape(Vector2(mx, ground), unit, ink, [-5, 3, -4, -62, -7, -66, -4, -70, -3, -100, 0, -113, 3, -100, 4, -70, 7, -66, 4, -62, 5, 3])
-			for shelf in [[-40, -30, 25], [40, -30, 25], [0, -54, 39]]:
-				var origin := Vector2(x + shelf[0] * unit, ground + shelf[1] * unit)
-				var radius: float = shelf[2] * unit
-				draw_circle(origin, radius, ink, true, -1.0, true)
-				draw_rect(Rect2(origin - Vector2(radius, 0), Vector2(radius * 2, (ground - origin.y) + 3)), ink)
-				draw_arc(origin, radius - 2, PI + 0.24, TAU - 0.24, 20, eave, 1.2, true)
-			for k in range(-3, 4):
-				draw_circle(Vector2(x + k * 18 * unit, ground - 18 * unit), 2.0 * unit, light)
-		"paris":
-			# Iron silhouette over the slate/cream roof palette.
-			_city_shape(Vector2(x, ground), unit, ink, [-46, 2, -28, -24, -19, -54, -12, -84, -7, -123, -2, -144, 2, -144, 7, -123, 12, -84, 19, -54, 28, -24, 46, 2, 23, 2, 16, -18, 7, -27, -7, -27, -16, -18, -23, 2])
-			for row in [[-37, 22], [-65, 15], [-96, 9]]:
-				draw_line(Vector2(x - row[1] * unit, ground + row[0] * unit), Vector2(x + row[1] * unit, ground + row[0] * unit), eave, 2.2, true)
-			draw_line(Vector2(x, ground - 144 * unit), Vector2(x, ground - 157 * unit), ink, 1.6, true)
-
-
-func _city_shape(origin: Vector2, unit: float, ink: Color, coords: Array) -> void:
-	var points := PackedVector2Array()
-	for i in range(0, coords.size(), 2):
-		points.append(origin + Vector2(coords[i], coords[i + 1]) * unit)
-	draw_colored_polygon(points, ink)
-
-
-func _sample_stops(stops: Array, t: float) -> Color:
+func _sample(stops: Array, t: float) -> Color:
 	for i in stops.size() - 1:
 		var a: Array = stops[i]
 		var b: Array = stops[i + 1]
 		if t <= float(b[0]):
-			var span := float(b[0]) - float(a[0])
-			var k := clampf((t - float(a[0])) / span, 0.0, 1.0) if span > 0.0001 else 0.0
+			var k := clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
 			return (a[1] as Color).lerp(b[1] as Color, k)
 	return stops[stops.size() - 1][1]
 
 
-func _draw_sky(w: float, h: float, horizon: float) -> void:
-	var stops := _sky_gradient()
-	var steps := 22
-	var bottom := horizon + h * 0.08
-	for i in steps:
-		var t0 := float(i) / float(steps)
-		var t1 := float(i + 1) / float(steps)
-		var c0 := _sample_stops(stops, t0)
-		var c1 := _sample_stops(stops, t1)
-		var y0 := t0 * bottom
-		var y1 := t1 * bottom + 1.0
-		draw_polygon(
-			PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]),
-			PackedColorArray([c0, c0, c1, c1]))
-
-
 func _draw_stars(w: float, horizon: float) -> void:
-	var twinkle := _stars[_stars.size() - 1].y if _stars.size() > 0 else 1.0
-	for i in _stars.size() - 1:
+	for i in _stars.size():
 		var st := _stars[i]
-		var fade_y := clampf(1.0 - st.y / 0.8, 0.0, 1.0)
-		var pulse := 0.55 + 0.45 * sin(_t * (0.7 + twinkle * 0.5) + float(i) * 2.31)
-		var alpha := fade_y * pulse * 0.8
+		var pulse := 0.55 + 0.45 * sin(_t * 0.9 + float(i) * 2.31)
+		var alpha := clampf(1.0 - st.y / 0.82, 0.0, 1.0) * pulse * 0.85
 		if alpha <= 0.02:
 			continue
-		var col := Pal.with_alpha(Pal.mix(Pal.CREAM, Pal.AMBER, 0.3 if i % 5 == 0 else 0.0), alpha)
-		draw_circle(Vector2(st.x * w, st.y * horizon), st.z, col)
-		if i % 11 == 0:
-			draw_circle(Vector2(st.x * w, st.y * horizon), st.z * 2.6, Pal.with_alpha(col, alpha * 0.22))
+		var p := Vector2(st.x * w, st.y * horizon)
+		draw_circle(p, st.z, Color(Pal.CREAM, alpha))
+		if i % 13 == 0:
+			draw_circle(p, st.z * 2.8, Color(Pal.CREAM, alpha * 0.18))
 
 
-func _draw_sun_and_glow(w: float, h: float, horizon: float) -> void:
-	var sun := Vector2(w * 0.67, horizon - h * 0.045)
-	# Wide warm wash near the horizon.
+func _draw_sun(w: float, h: float, horizon: float) -> void:
+	var sun := Vector2(w * 0.68 - _pan.x * 10.0, horizon - h * 0.055)
+	var col: Color = _pal.sun
 	for i in 7:
 		var k := float(i) / 6.0
-		draw_circle(Vector2(sun.x, horizon), lerpf(w * 0.95, w * 0.2, k), Pal.with_alpha(Pal.AMBER, 0.022))
-	# Tight halo rings around the sun.
-	for i in 9:
-		var k := float(i) / 8.0
-		draw_circle(sun, lerpf(h * 0.34, h * 0.1, k), Pal.with_alpha(Pal.mix(Pal.AMBER, Pal.DUSK_ROSE, 0.35 * (1.0 - k)), 0.035 + 0.02 * k))
-	var r := h * 0.083
-	# Sun disc: soft bands from rose rim to cream core.
-	var bands := 7
-	for i in bands:
-		var k := float(i) / float(bands - 1)
-		var col := (Pal.AMBER as Color).lerp(Pal.CREAM, k * 0.72)
-		draw_circle(sun, r * lerpf(1.0, 0.62, k), Pal.with_alpha(col, 1.0))
-	# A couple of translucent dusk bands crossing the disc.
-	draw_rect(Rect2(sun.x - r * 1.6, sun.y + r * 0.16, r * 3.2, r * 0.1), Pal.with_alpha(Pal.DUSK_ROSE, 0.35))
-	draw_rect(Rect2(sun.x - r * 1.3, sun.y + r * 0.42, r * 2.6, r * 0.07), Pal.with_alpha(Pal.DUSK_ROSE, 0.28))
+		draw_circle(Vector2(sun.x, horizon), lerpf(w * 0.95, w * 0.2, k), Color(col, 0.022))
+	for i in 8:
+		var k := float(i) / 7.0
+		draw_circle(sun, lerpf(h * 0.3, h * 0.09, k), Color(col.lerp(_pal.sky_low, 0.4 * (1.0 - k)), 0.035 + 0.02 * k))
+	var r := h * 0.075
+	for i in 6:
+		var k := float(i) / 5.0
+		draw_circle(sun, r * lerpf(1.0, 0.62, k), col.lerp(Pal.CREAM, k * 0.7))
+	draw_rect(Rect2(sun.x - r * 1.6, sun.y + r * 0.2, r * 3.2, r * 0.09), Color(_pal.sky_low, 0.4))
+	draw_rect(Rect2(sun.x - r * 1.3, sun.y + r * 0.46, r * 2.6, r * 0.06), Color(_pal.sky_low, 0.32))
+
+
+func _draw_moon(w: float, h: float) -> void:
+	var c := Vector2(w * 0.76 - _pan.x * 8.0, h * 0.16)
+	var r := h * 0.032
+	for i in 5:
+		draw_circle(c, r * (5.0 - float(i) * 0.8), Color(Color("dfe6ff"), 0.025))
+	draw_circle(c, r, Color("f1ecdc"))
+	draw_circle(c + Vector2(r * 0.42, -r * 0.18), r * 0.86, _sky_top().lerp(_sky_mid(), 0.25))
+	draw_circle(c + Vector2(-r * 0.32, r * 0.2), r * 0.12, Color("d9d2c0"))
 
 
 func _draw_clouds(w: float, h: float) -> void:
+	var tint := _sky_mid().lerp(_sky_low(), 0.5)
+	if _mode == "rain":
+		tint = Color("3a4055")
+	elif _mode == "dusk":
+		tint = _pal.sky_low.lerp(_pal.sky_mid, 0.4)
 	for c in _clouds:
-		var x := fposmod(c.x + _t * c.speed, 1.5) - 0.25
+		var x: float = fposmod(float(c.x) + _t * float(c.speed), 1.5) - 0.25
 		var cx := (x + _pan.x * 0.025) * w
-		var cy := c.y * h + _pan.y * h * 0.012
-		var half := c.len * w * 0.5
-		var tint := c.col
-		# Three stacked soft streaks make an elongated dusk cloud.
+		var cy: float = float(c.y) * h + _pan.y * h * 0.012
+		var half: float = float(c.len) * w * 0.5
 		for i in 3:
 			var off := float(i - 1)
-			var l := half * (1.0 - 0.22 * absf(off))
-			var y := cy + off * c.thick * h * 0.55
-			var t := c.thick * h * (1.0 - 0.26 * absf(off))
-			var col := tint.lerp(Pal.AMBER, 0.5 if (off > 0.0 and c.alpha > 0.2) else 0.0)
-			draw_colored_polygon(_pill(Vector2(cx + off * half * 0.12, y), l, t), Pal.with_alpha(col, c.alpha * (1.0 - 0.18 * absf(off))))
+			var t: float = float(c.thick) * h * (1.0 - 0.26 * absf(off))
+			draw_colored_polygon(_pill(Vector2(cx + off * half * 0.12, cy + off * t * 0.8), half * (1.0 - 0.22 * absf(off)), t), Color(tint, float(c.alpha) * (1.6 if _mode == "rain" else 1.0) * (1.0 - 0.18 * absf(off))))
 
 
-func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 14) -> PackedVector2Array:
+func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 12) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in segments + 1:
 		var a := -PI * 0.5 + PI * float(i) / float(segments)
@@ -389,278 +354,313 @@ func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 
 
 func _draw_birds(w: float, h: float) -> void:
 	for b in _birds:
-		var x := fposmod(float(b["x"]) + _t * float(b["speed"]), 1.2) - 0.1
+		var x: float = fposmod(float(b.x) + _t * float(b.speed), 1.2) - 0.1
 		var px := (x + _pan.x * 0.03) * w
-		var py := (float(b["y"]) + sin(_t * 0.35 + float(b["phase"])) * 0.012) * h
-		var flap := sin(_t * float(b["flap"]) + float(b["phase"]))
-		var sc: float = float(b["scale"]) * 9.0
-		var col := Pal.with_alpha(Pal.CHARCOAL, 0.62)
-		if float(b["speed"]) > 0.0:
-			_bird(px, py, sc, flap, 1.0, col)
-		else:
-			_bird(px, py, sc, flap, -1.0, col)
+		var py: float = (float(b.y) + sin(_t * 0.35 + float(b.phase)) * 0.012) * h
+		var flap := sin(_t * float(b.flap) + float(b.phase))
+		var sc: float = float(b.scale) * 8.5
+		var dir := 1.0 if float(b.speed) > 0.0 else -1.0
+		var lift := sc * (0.42 + 0.5 * flap)
+		draw_polyline(PackedVector2Array([Vector2(px - sc * dir, py - lift), Vector2(px - sc * 0.42 * dir, py - sc * 0.12), Vector2(px, py + sc * 0.14), Vector2(px + sc * 0.42 * dir, py - sc * 0.12), Vector2(px + sc * dir, py - lift)]), Color(Pal.CHARCOAL, 0.6), 2.0, true)
 
 
-func _bird(px: float, py: float, sc: float, flap: float, dir: float, col: Color) -> void:
-	var lift := sc * (0.42 + 0.5 * flap)
-	draw_polyline(PackedVector2Array([
-		Vector2(px - sc * dir, py - lift),
-		Vector2(px - sc * 0.42 * dir, py - sc * 0.12),
-		Vector2(px, py + sc * 0.14),
-		Vector2(px + sc * 0.42 * dir, py - sc * 0.12),
-		Vector2(px + sc * dir, py - lift),
-	]), col, 2.2, true)
+# ---------------------------------------------------------------------------
+# City landscapes
+# ---------------------------------------------------------------------------
+func _ridge(w: float, base_y: float, amp: float, seed_f: float, shift: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var steps := 40
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var n := sin(t * 4.3 + seed_f) * 0.45 + sin(t * 9.7 + seed_f * 1.7) * 0.2 + sin(t * 2.1 + seed_f * 0.4) * 0.35
+		pts.append(Vector2(lerpf(-60.0, w + 60.0, t) + shift, base_y - amp * (0.55 + 0.45 * n)))
+	return pts
 
 
-func _draw_hills(w: float, horizon: float) -> void:
-	# Two soft ridges: the valley hills around the old town.
-	var back := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.42)
-	var front := Pal.mix(Pal.TWILIGHT, Pal.MIDNIGHT, 0.3)
-	var off := _pan.x * w * 0.015
-	for layer in 2:
-		var pts := PackedVector2Array()
-		var bottom_y := horizon + 10.0
-		var amp := (0.075 if layer == 0 else 0.05) * horizon
-		var base_y := horizon - (0.02 if layer == 0 else 0.0)
-		var col := back if layer == 0 else front
-		var steps := 36
-		for i in steps + 1:
-			var t := float(i) / float(steps)
-			var x := lerpf(-40.0, w + 40.0, t)
-			var n := sin(t * 5.1 + 0.8 + float(layer) * 2.1) * 0.45 + sin(t * 11.3 + float(layer) * 1.7) * 0.22 + sin(t * 2.3 + 0.4) * 0.33
-			var y := base_y - amp * (0.55 + 0.45 * n) - (off * (0.4 + 0.3 * float(layer)))
-			pts.append(Vector2(x, y))
-		pts.append(Vector2(w + 40.0, bottom_y))
-		pts.append(Vector2(-40.0, bottom_y))
-		draw_colored_polygon(pts, Pal.with_alpha(col, 0.9 if layer == 0 else 1.0))
+func _fill_below(pts: PackedVector2Array, bottom: float, col: Color) -> void:
+	var poly := pts.duplicate()
+	poly.append(Vector2(pts[pts.size() - 1].x, bottom))
+	poly.append(Vector2(pts[0].x, bottom))
+	draw_colored_polygon(poly, col)
 
 
-func _draw_ground_haze(w: float, h: float, horizon: float) -> void:
-	var c := Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.32)
-	draw_polygon(
-		PackedVector2Array([Vector2(0, horizon - h * 0.035), Vector2(w, horizon - h * 0.035), Vector2(w, horizon + h * 0.07), Vector2(0, horizon + h * 0.07)]),
-		PackedColorArray([Pal.with_alpha(c, 0.0), Pal.with_alpha(c, 0.0), Pal.with_alpha(c, 0.24), Pal.with_alpha(c, 0.24)]))
+func _draw_sarajevo_far(w: float, h: float, horizon: float) -> void:
+	var off := -_pan.x * w * 0.012
+	var far := _ridge(w, horizon - h * 0.05, h * 0.24, 0.9, off * 0.5)
+	var near := _ridge(w, horizon - h * 0.01, h * 0.13, 3.1, off)
+	var far_col: Color = (_pal.hill_near as Color).lerp(_sky_mid(), 0.3)
+	_fill_below(far, horizon + h * 0.1, far_col)
+	if _mode == "snow":
+		_draw_snow_caps(far, h * 0.05)
+	# Warm rim of the last light on the far ridge.
+	if _mode == "dusk":
+		draw_polyline(far, Color(_pal.sun, 0.25), 2.0, true)
+	var near_col: Color = (_pal.ink as Color).lerp(_pal.hill_near, 0.45)
+	_fill_below(near, horizon + h * 0.1, near_col)
+	if _mode == "snow":
+		_draw_snow_caps(near, h * 0.03)
+	# House lights climbing the slopes (the valley city).
+	var lamp: Color = _pal.lamp
+	for i in _slope_lights.size():
+		var l := _slope_lights[i]
+		var x := l.x * (w + 120.0) - 60.0 + off
+		var ridge_y := _ridge_y(near, x)
+		var y := lerpf(horizon + h * 0.08, ridge_y + 6.0, l.y)
+		if y < ridge_y + 4.0:
+			continue
+		var tw := 0.6 + 0.4 * sin(_t * 1.3 + l.z)
+		draw_circle(Vector2(x, y), 1.5 + (1.0 - l.y) * 0.6, Color(lamp, 0.7 * tw))
 
 
+func _ridge_y(pts: PackedVector2Array, x: float) -> float:
+	for i in pts.size() - 1:
+		if x >= pts[i].x and x <= pts[i + 1].x:
+			return lerpf(pts[i].y, pts[i + 1].y, (x - pts[i].x) / maxf(pts[i + 1].x - pts[i].x, 0.001))
+	return pts[0].y
+
+
+func _draw_snow_caps(pts: PackedVector2Array, depth: float) -> void:
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(0, depth * 0.6), a + Vector2(0, depth)]), Color("dfe3f2", 0.55))
+
+
+func _draw_istanbul_far(w: float, h: float, horizon: float) -> void:
+	var off := -_pan.x * w * 0.012
+	var shore := _ridge(w, horizon - h * 0.035, h * 0.045, 1.7, off * 0.5)
+	_fill_below(shore, horizon - h * 0.005, _pal.hill_far.lerp(_sky_low(), 0.2))
+	# Lights along the far (Asian) shore.
+	for l in _slope_lights:
+		var x := l.x * (w + 120.0) - 60.0 + off * 0.5
+		var y := lerpf(horizon - h * 0.008, _ridge_y(shore, x) + 4.0, l.y * 0.8)
+		draw_circle(Vector2(x, y), 1.2, Color(_pal.lamp, 0.5 * (0.6 + 0.4 * sin(_t * 1.1 + l.z))))
+	# A great mosque on the far shore: cascading domes and four minarets.
+	var mx := w * 0.3 + off * 0.6
+	var base := horizon - h * 0.01
+	var u := clampf(w / 720.0, 0.6, 1.5)
+	var ink: Color = _pal.hill_near.lerp(_sky_low(), 0.15)
+	for k in [-62.0, -40.0, 40.0, 62.0]:
+		var x0: float = mx + k * u
+		draw_rect(Rect2(x0 - 2.5 * u, base - 92.0 * u, 5.0 * u, 92.0 * u), ink)
+		draw_colored_polygon(PackedVector2Array([Vector2(x0 - 3.2 * u, base - 92.0 * u), Vector2(x0 + 3.2 * u, base - 92.0 * u), Vector2(x0, base - 110.0 * u)]), ink)
+		draw_rect(Rect2(x0 - 4.0 * u, base - 70.0 * u, 8.0 * u, 2.5 * u), ink)
+	for dome in [[-26.0, 14.0, 16.0], [26.0, 14.0, 16.0], [0.0, 30.0, 26.0]]:
+		var c := Vector2(mx + dome[0] * u, base - dome[1] * u)
+		draw_circle(c, dome[2] * u, ink)
+		draw_rect(Rect2(c.x - dome[2] * u, c.y, dome[2] * 2.0 * u, base - c.y), ink)
+	draw_line(Vector2(mx, base - 56.0 * u), Vector2(mx, base - 66.0 * u), ink, 2.0)
+	# The water: dark band with shimmering reflections.
+	var water_top := horizon - h * 0.005
+	var water_bot := horizon + h * 0.09
+	var water: Color = _pal.water.lerp(_sky_low(), 0.15)
+	draw_polygon(PackedVector2Array([Vector2(0, water_top), Vector2(w, water_top), Vector2(w, water_bot), Vector2(0, water_bot)]), PackedColorArray([water.lerp(_sky_low(), 0.35), water.lerp(_sky_low(), 0.35), water.darkened(0.3), water.darkened(0.3)]))
+	var glint: Color = _pal.water_hi if _mode == "dusk" else _pal.lamp
+	for i in 26:
+		var y := water_top + (water_bot - water_top) * (float(i) + 0.5) / 26.0
+		var x := fposmod(float(i) * 173.0 + _t * (6.0 + float(i % 5)), w + 80.0) - 40.0
+		var len := 14.0 + float(i % 7) * 6.0
+		draw_line(Vector2(x, y), Vector2(x + len, y), Color(glint, 0.18 + 0.12 * sin(_t * 2.0 + float(i))), 1.6, true)
+	if _mode == "dusk":
+		var sx := w * 0.68 - _pan.x * 10.0
+		for i in 8:
+			var y2 := water_top + 4.0 + float(i) * 6.0
+			var half := 26.0 - float(i) * 2.2 + sin(_t * 2.4 + float(i)) * 4.0
+			draw_line(Vector2(sx - half, y2), Vector2(sx + half, y2), Color(_pal.sun, 0.35 - float(i) * 0.03), 2.0, true)
+	# Suspension bridge with a necklace of lights.
+	var bx0 := w * 0.52 + off
+	var bx1 := w * 1.08 + off
+	var deck := water_top + h * 0.012
+	var tower_h := h * 0.06
+	var steel: Color = _pal.ink.lerp(_sky_low(), 0.2)
+	draw_line(Vector2(bx0 - 40, deck), Vector2(bx1 + 40, deck), steel, 3.0, true)
+	for tx in [bx0, bx1]:
+		draw_line(Vector2(tx, deck + 6), Vector2(tx, deck - tower_h), steel, 4.0, true)
+	var cable := PackedVector2Array()
+	for i in 25:
+		var t := float(i) / 24.0
+		cable.append(Vector2(lerpf(bx0, bx1, t), deck - tower_h + sin(t * PI) * tower_h * 0.85))
+	draw_polyline(cable, steel, 1.6, true)
+	for i in range(1, 24, 2):
+		var p := cable[i]
+		draw_circle(p, 1.6, Color(_pal.lamp, 0.85 * (0.7 + 0.3 * sin(_t * 3.0 + float(i)))))
+
+
+func _draw_paris_far(w: float, h: float, horizon: float) -> void:
+	var off := -_pan.x * w * 0.012
+	var hill := _ridge(w, horizon - h * 0.015, h * 0.05, 0.4, off * 0.5)
+	_fill_below(hill, horizon + h * 0.1, _pal.hill_far.lerp(_sky_low(), 0.25))
+	var u := clampf(w / 720.0, 0.6, 1.5)
+	var ink: Color = _pal.hill_far.lerp(_sky_low(), 0.05)
+	# White domed basilica on its hill.
+	var bx := w * 0.18 + off * 0.5
+	var by := _ridge_y(hill, bx) + 2.0
+	var stone := Color("d8d2c4").lerp(_sky_low(), 0.55 if _mode == "dusk" else 0.7)
+	draw_rect(Rect2(bx - 28.0 * u, by - 20.0 * u, 56.0 * u, 22.0 * u), stone)
+	for d in [[-18.0, 9.0, 8.0], [18.0, 9.0, 8.0], [0.0, 26.0, 15.0]]:
+		var c := Vector2(bx + d[0] * u, by - 20.0 * u - d[1] * u * 0.2)
+		draw_circle(c, d[2] * u, stone)
+		draw_line(c + Vector2(0, -d[2] * u), c + Vector2(0, -d[2] * u - 9.0 * u), stone, 1.6, true)
+	# Iron lattice tower.
+	var tx := w * 0.74 + off * 0.8
+	var tb := horizon + h * 0.01
+	var steel := ink.darkened(0.15)
+	var legs := PackedVector2Array([Vector2(tx - 30 * u, tb), Vector2(tx - 6 * u, tb - 120 * u), Vector2(tx - 2 * u, tb - 168 * u), Vector2(tx, tb - 178 * u), Vector2(tx + 2 * u, tb - 168 * u), Vector2(tx + 6 * u, tb - 120 * u), Vector2(tx + 30 * u, tb), Vector2(tx + 17 * u, tb), Vector2(tx + 9 * u, tb - 22 * u), Vector2(tx - 9 * u, tb - 22 * u), Vector2(tx - 17 * u, tb)])
+	draw_colored_polygon(legs, steel)
+	for row in [[-44.0, 19.0], [-82.0, 11.0], [-124.0, 6.0]]:
+		draw_line(Vector2(tx - row[1] * u, tb + row[0] * u), Vector2(tx + row[1] * u, tb + row[0] * u), steel.lightened(0.15), 2.0, true)
+	if _mode != "dusk":
+		var blink := 0.5 + 0.5 * sin(_t * 3.0)
+		draw_circle(Vector2(tx, tb - 180 * u), 2.4, Color(_pal.lamp, 0.9))
+		draw_circle(Vector2(tx, tb - 180 * u), 9.0, Color(_pal.lamp, 0.15 * blink))
+		for i in 18:
+			var k := float(i) / 17.0
+			var y := lerpf(tb - 10 * u, tb - 165 * u, k)
+			var half := lerpf(24.0, 2.0, pow(k, 0.7)) * u
+			draw_circle(Vector2(tx + (half if i % 2 == 0 else -half), y), 1.1, Color(_pal.lamp, 0.55 * blink))
+
+
+# ---------------------------------------------------------------------------
+# Skyline layers
+# ---------------------------------------------------------------------------
 func _draw_layer(layer: Layer, index: int, w: float, h: float, horizon: float) -> void:
-	var span := 0.07 * float(index + 1)
-	var dx := -_pan.x * w * span * 0.55
+	var dx := -_pan.x * w * 0.07 * float(index + 1) * 0.55
 	var dy := -_pan.y * h * 0.03 * float(index + 1)
-	var base_y := horizon + layer.base_dy * h + dy
+	var base_y := horizon + layer.base_dy * h + dy + h * 0.02
 	for b in layer.buildings:
 		var x0 := b.x * w + dx
 		var bw := b.w * w
 		var bh := b.h * h
-		var top := base_y - bh
-		# Skip fully off-screen buildings.
-		if x0 + bw < -30.0 or x0 > w + 30.0:
+		if x0 + bw < -40.0 or x0 > w + 40.0:
 			continue
+		var top := base_y - bh
 		match b.kind:
-			0:
-				_draw_block(layer, x0, top, bw, bh, base_y, 0.0)
-			1:
-				_draw_house(layer, x0, top, bw, bh, base_y, index)
-			2:
-				_draw_mosque(layer, x0, top, bw, bh, base_y, index)
-			3:
-				_draw_spire(layer, x0, top, bw, bh, base_y, index)
-			4:
-				_draw_clock_tower(layer, x0, top, bw, bh, base_y, index)
-			5:
-				_draw_block(layer, x0, top, bw, bh, base_y, 0.7)
-				# Rooftop antenna and stepped crown.
-				var ax := x0 + bw * 0.5
-				draw_rect(Rect2(x0 + bw * 0.18, top - bh * 0.08, bw * 0.64, bh * 0.09), layer.col_dark)
-				draw_line(Vector2(ax, top - bh * 0.08), Vector2(ax, top - bh * 0.36), layer.col, 2.0)
-				if index >= 1:
-					draw_circle(Vector2(ax, top - bh * 0.36), 2.4, Pal.with_alpha(Pal.TERRACOTTA, 0.9))
-		_draw_windows(layer, b, x0, top, bw, bh)
+			"house":
+				_house(layer, x0, top, bw, bh, base_y)
+			"minaret":
+				_minaret(layer, x0, bw, bh, base_y)
+			"mosque":
+				_mosque(layer, x0, bw, bh, base_y)
+			"spire":
+				_spire(layer, x0, bw, bh, base_y)
+			"clock", "tower":
+				_tower(layer, x0, bw, bh, base_y, b.kind == "tower")
+			"mansard":
+				_mansard(layer, x0, top, bw, bh, base_y)
+			"dome":
+				_dome(layer, x0, bw, bh, base_y)
+			_:
+				_block(layer, x0, top, bw, bh, base_y)
+		_windows(layer, b, x0, bw, bh, base_y)
 
 
-func _draw_block(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, lip: float) -> void:
-	# Body, with a slightly lighter sun-facing left face and darker right face.
-	draw_rect(Rect2(x0, top, bw, bh + 1.0), layer.col)
-	if bw > 20.0:
-		draw_rect(Rect2(x0 + bw * 0.72, top, bw * 0.28, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.55))
-		draw_rect(Rect2(x0, top, bw * 0.16, bh + 1.0), Pal.with_alpha(layer.col_hi, 0.35))
-	# Roof lip.
-	var lip_h := maxf(2.5, bh * 0.035 + lip * 4.0)
-	draw_rect(Rect2(x0 - bw * 0.03, top - lip_h, bw * 1.06, lip_h), layer.col_hi if layer.win_alpha > 0.5 else layer.col)
-	draw_rect(Rect2(x0 - bw * 0.03, top - lip_h * 0.3, bw * 1.06, lip_h * 0.3), layer.col_dark)
-	if lip > 0.3:
-		# A small rooftop water tank silhouette.
-		draw_rect(Rect2(x0 + bw * 0.22, top - lip_h - bh * 0.11, bw * 0.16, bh * 0.11), layer.col_dark)
+func _block(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float) -> void:
+	draw_rect(Rect2(x0, top, bw, base_y - top + 2.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.72, top, bw * 0.28, base_y - top + 2.0), Color(layer.col_dark, 0.5))
+	draw_rect(Rect2(x0 - bw * 0.03, top - 3.0, bw * 1.06, 3.0), layer.col_hi)
 
 
-func _draw_house(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
-	var roof_h := bh * 0.38
-	var eave_y := top
-	# Walls.
-	draw_rect(Rect2(x0, eave_y, bw, bh + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.72, eave_y, bw * 0.28, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.5))
-	# Chimney behind the ridge.
-	var chx := x0 + bw * (0.28 if index % 2 == 0 else 0.62)
-	draw_rect(Rect2(chx, eave_y - roof_h * 0.92, bw * 0.06, roof_h * 0.72), layer.col_dark)
-	# Hip roof: trapezoid with a ridge, slightly overhanging the walls.
-	var over := bw * 0.05
-	var ridge_l := x0 + bw * 0.22
-	var ridge_r := x0 + bw * 0.78
-	var apex_y := eave_y - roof_h
-	var roof_col := Pal.mix(layer.col, layer.col_hi, 0.58)
-	var shade_col := Pal.mix(layer.col, layer.col_dark, 0.5)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(x0 - over, eave_y + 1.0), Vector2(x0 + bw + over, eave_y + 1.0),
-		Vector2(ridge_r, apex_y), Vector2(ridge_l, apex_y)]), roof_col)
-	# Shaded right slope.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(x0 + bw * 0.5, eave_y + 1.0), Vector2(x0 + bw + over, eave_y + 1.0),
-		Vector2(ridge_r, apex_y)]), Pal.with_alpha(shade_col, 0.55))
-	# Warm rim along the left slope.
-	draw_polyline(PackedVector2Array([Vector2(x0 - over, eave_y), Vector2(ridge_l, apex_y), Vector2(ridge_r, apex_y)]),
-		Pal.with_alpha(layer.col_hi, 0.55 if layer.win_alpha > 0.6 else 0.3), 1.6, true)
+func _house(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float) -> void:
+	var roof_h := bh * 0.36
+	var eave := top + roof_h * 0.4
+	draw_rect(Rect2(x0, eave, bw, base_y - eave + 2.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.72, eave, bw * 0.28, base_y - eave + 2.0), Color(layer.col_dark, 0.5))
+	var over := bw * 0.06
+	var roof_col := layer.col.lerp(Color("8e4f3c"), 0.25) if _city_id != "paris" else layer.col_hi
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 - over, eave + 1), Vector2(x0 + bw + over, eave + 1), Vector2(x0 + bw * 0.74, eave - roof_h), Vector2(x0 + bw * 0.26, eave - roof_h)]), roof_col)
+	draw_line(Vector2(x0 + bw * 0.26, eave - roof_h), Vector2(x0 + bw * 0.74, eave - roof_h), Color(layer.col_hi, 0.6), 1.4, true)
+	draw_rect(Rect2(x0 + bw * 0.62, eave - roof_h * 1.05, bw * 0.07, roof_h * 0.7), layer.col_dark)
 
 
-func _draw_mosque(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
-	var minaret_w := bw * 0.145
-	var body_w := bw - minaret_w * 1.1
-	var dome_r := body_w * 0.34
-	var body_top := base_y - bh
-	# Prayer hall body.
-	draw_rect(Rect2(x0, base_y - bh, body_w, bh + 1.0), layer.col)
-	draw_rect(Rect2(x0 + body_w * 0.74, base_y - bh, body_w * 0.26, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
-	# Drum and dome.
-	var cx := x0 + body_w * 0.5
-	var drum_h := base_y * 0.0 + bh * 0.08
-	draw_rect(Rect2(cx - dome_r * 0.94, body_top - drum_h, dome_r * 1.88, drum_h + 1.0), layer.col)
-	var dome_col := Pal.mix(layer.col, layer.col_hi, 0.55)
-	var pts := PackedVector2Array()
-	var seg := 16
-	for i in seg + 1:
-		var a := PI + PI * float(i) / float(seg)
-		pts.append(Vector2(cx + cos(a) * dome_r, body_top - drum_h + sin(a) * dome_r * 0.95))
-	draw_colored_polygon(pts, dome_col)
-	# Soft highlight on the sun side of the dome.
-	var hl := PackedVector2Array()
-	for i in 7:
-		var a := PI + PI * 0.5 * float(i) / 6.0 + 0.1
-		hl.append(Vector2(cx + cos(a) * dome_r * 0.92, body_top - drum_h + sin(a) * dome_r * 0.88))
-	hl.append(Vector2(cx - dome_r * 0.25, body_top - drum_h - dome_r * 0.25))
-	draw_colored_polygon(hl, Pal.with_alpha(layer.col_hi, 0.42))
-	# Finial.
-	var finial_top := body_top - drum_h - dome_r * 0.95 - bh * 0.16
-	draw_line(Vector2(cx, body_top - drum_h - dome_r * 0.9), Vector2(cx, finial_top), layer.col_dark, 2.0)
-	draw_circle(Vector2(cx, finial_top), 2.0, Pal.with_alpha(Pal.AMBER, 0.75))
-	# Minaret.
-	var mx := x0 + body_w + minaret_w * 0.35
-	var m_top := base_y - bh * 1.62
-	var cap_h := bh * 0.3
-	draw_rect(Rect2(mx, m_top, minaret_w, base_y - m_top + 1.0), Pal.mix(layer.col, layer.col_hi, 0.22))
-	draw_rect(Rect2(mx + minaret_w * 0.66, m_top, minaret_w * 0.34, base_y - m_top + 1.0), Pal.with_alpha(layer.col_dark, 0.4))
-	# Balcony ring.
-	var bal_y := m_top + (base_y - m_top) * 0.24
-	draw_rect(Rect2(mx - minaret_w * 0.28, bal_y, minaret_w * 1.56, minaret_w * 0.26), Pal.mix(layer.col, layer.col_hi, 0.45))
-	draw_rect(Rect2(mx - minaret_w * 0.1, bal_y - minaret_w * 0.24, minaret_w * 1.2, minaret_w * 0.26), Pal.mix(layer.col, layer.col_hi, 0.3))
-	# Conical cap.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(mx - minaret_w * 0.12, m_top + 1.0), Vector2(mx + minaret_w * 1.12, m_top + 1.0),
-		Vector2(mx + minaret_w * 0.5, m_top - cap_h)]), Pal.mix(layer.col, layer.col_hi, 0.6))
-	# Balcony light.
-	if layer.win_alpha > 0.4:
-		draw_circle(Vector2(mx + minaret_w * 0.5, bal_y + minaret_w * 0.3), 2.2, Pal.with_alpha(layer.win_col, layer.win_alpha))
-	var _unused := index
-
-
-func _draw_spire(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
-	var spire_h := bh * 0.78
-	var tower_h := bh - spire_h * 0.62
-	var tower_top := base_y - tower_h
-	# Tower shaft.
-	draw_rect(Rect2(x0, tower_top, bw, tower_h + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.68, tower_top, bw * 0.32, tower_h + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
-	# Belfry openings.
-	if layer.win_alpha > 0.4:
-		var ow := bw * 0.2
-		for k in [-1.0, 1.0]:
-			draw_rect(Rect2(x0 + bw * 0.5 + k * bw * 0.24 - ow * 0.5, tower_top + tower_h * 0.16, ow, tower_h * 0.22),
-				Pal.with_alpha(layer.col_dark, 0.75))
-	# Cornice.
-	draw_rect(Rect2(x0 - bw * 0.1, tower_top - 2.0, bw * 1.2, 5.0), Pal.mix(layer.col, layer.col_hi, 0.4))
-	# Steep spire.
-	var apex := Vector2(x0 + bw * 0.5, tower_top - spire_h)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(x0 - bw * 0.04, tower_top - 1.0), Vector2(x0 + bw * 0.52, tower_top - 1.0), apex]),
-		Pal.mix(layer.col, layer.col_hi, 0.5))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(x0 + bw * 0.52, tower_top - 1.0), Vector2(x0 + bw * 1.04, tower_top - 1.0), apex]),
-		Pal.with_alpha(layer.col_dark, 0.6))
-	# Cross.
-	var cross_top := apex.y - spire_h * 0.2
-	draw_line(Vector2(apex.x, apex.y), Vector2(apex.x, cross_top), layer.col_dark, 2.0)
-	draw_line(Vector2(apex.x - bw * 0.16, cross_top + spire_h * 0.07), Vector2(apex.x + bw * 0.16, cross_top + spire_h * 0.07), layer.col_dark, 2.0)
-	var _unused := index
-
-
-func _draw_clock_tower(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
-	var cap_h := bh * 0.24
-	var shaft_top := base_y - bh + cap_h
-	draw_rect(Rect2(x0, shaft_top, bw, base_y - shaft_top + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.68, shaft_top, bw * 0.32, base_y - shaft_top + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
-	# Pyramidal roof with a tiny dome cap.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(x0 - bw * 0.12, shaft_top + 1.0), Vector2(x0 + bw * 1.12, shaft_top + 1.0),
-		Vector2(x0 + bw * 0.5, shaft_top - cap_h)]), Pal.mix(layer.col, layer.col_hi, 0.55))
-	var cap_c := Vector2(x0 + bw * 0.5, shaft_top - cap_h)
-	draw_circle(cap_c, bw * 0.2, Pal.with_alpha(layer.col_hi, 0.85))
-	draw_line(cap_c + Vector2(0, -bw * 0.2), cap_c + Vector2(0, -bw * 0.55), layer.col_dark, 2.0)
-	# Clock face.
-	var cc := Vector2(x0 + bw * 0.5, shaft_top + (base_y - shaft_top) * 0.22)
-	var cr := bw * 0.26
-	if layer.win_alpha > 0.5:
-		draw_circle(cc, cr * 1.25, Pal.with_alpha(layer.win_col, 0.12))
-		draw_circle(cc, cr, Pal.with_alpha(layer.win_col, 0.9))
-		draw_line(cc, cc + Vector2(0, -cr * 0.6), layer.col_dark, 1.8)
-		draw_line(cc, cc + Vector2(cr * 0.45, 0), layer.col_dark, 1.8)
-	else:
-		draw_circle(cc, cr, Pal.with_alpha(layer.col_hi, 0.5))
-	# Small windows down the shaft.
-	var n := int(maxf(1.0, (base_y - shaft_top) / (bh * 0.24)))
+func _mansard(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float) -> void:
+	var m := bh * 0.2
+	draw_rect(Rect2(x0, top + m, bw, base_y - top - m + 2.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.72, top + m, bw * 0.28, base_y - top - m + 2.0), Color(layer.col_dark, 0.5))
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 - 2, top + m), Vector2(x0 + bw + 2, top + m), Vector2(x0 + bw * 0.92, top), Vector2(x0 + bw * 0.08, top)]), layer.col_dark.lerp(layer.col_hi, 0.35))
+	# Chimney pots along the ridge.
+	var n := maxi(1, int(bw / 22.0))
 	for i in n:
-		var wy := shaft_top + (base_y - shaft_top) * (0.42 + 0.24 * float(i))
-		draw_rect(Rect2(x0 + bw * 0.34, wy, bw * 0.14, (base_y - shaft_top) * 0.09), Pal.with_alpha(layer.col_dark, 0.7))
-	var _unused := index
+		var cx := x0 + bw * (float(i) + 0.5) / float(n)
+		draw_rect(Rect2(cx - 4, top - 9, 8, 10), layer.col_dark)
+		for k in 3:
+			draw_rect(Rect2(cx - 4 + float(k) * 3.0, top - 13, 1.6, 5), layer.col_dark)
+	# Dormers.
+	if layer.win_alpha > 0.5:
+		for i in int(bw / 14.0):
+			var dx := x0 + 6.0 + float(i) * 14.0
+			draw_rect(Rect2(dx, top + m * 0.35, 4, m * 0.5), Color(_pal.lamp, 0.35) if (i * 7) % 3 == 0 else layer.col_dark)
 
 
-func _draw_windows(layer: Layer, b: Building, x0: float, top: float, bw: float, bh: float) -> void:
-	if layer.win_alpha < 0.3:
+func _minaret(layer: Layer, x0: float, bw: float, bh: float, base_y: float) -> void:
+	var top := base_y - bh
+	var shaft := layer.col.lerp(layer.col_hi, 0.3)
+	draw_rect(Rect2(x0, top + bh * 0.1, bw, bh * 0.9 + 2.0), shaft)
+	draw_rect(Rect2(x0 - bw * 0.35, top + bh * 0.3, bw * 1.7, bh * 0.025 + 1.5), layer.col_hi)
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 - bw * 0.1, top + bh * 0.1 + 1), Vector2(x0 + bw * 1.1, top + bh * 0.1 + 1), Vector2(x0 + bw * 0.5, top - bh * 0.08)]), layer.col_hi)
+	if layer.win_alpha > 0.5 and _mode != "dusk":
+		draw_circle(Vector2(x0 + bw * 0.5, top + bh * 0.33), 2.2, Color(_pal.lamp, 0.8))
+
+
+func _mosque(layer: Layer, x0: float, bw: float, bh: float, base_y: float) -> void:
+	var body_top := base_y - bh * 0.45
+	draw_rect(Rect2(x0, body_top, bw * 0.82, base_y - body_top + 2.0), layer.col)
+	var cx := x0 + bw * 0.41
+	var r := bw * 0.24
+	draw_circle(Vector2(cx, body_top - r * 0.2), r, layer.col.lerp(layer.col_hi, 0.4))
+	draw_rect(Rect2(cx - r, body_top - r * 0.2, r * 2.0, r * 0.2 + 1), layer.col.lerp(layer.col_hi, 0.4))
+	for k in [-1.0, 1.0]:
+		var sx: float = cx + k * r * 1.35
+		draw_circle(Vector2(sx, body_top + 2), r * 0.5, layer.col.lerp(layer.col_hi, 0.25))
+	draw_line(Vector2(cx, body_top - r * 1.2), Vector2(cx, body_top - r * 1.55), layer.col_dark, 2.0)
+	_minaret(layer, x0 + bw * 0.86, bw * 0.06, bh * 1.25, base_y)
+
+
+func _spire(layer: Layer, x0: float, bw: float, bh: float, base_y: float) -> void:
+	var tower_top := base_y - bh * 0.5
+	draw_rect(Rect2(x0, tower_top, bw, bh * 0.5 + 2.0), layer.col)
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 - bw * 0.05, tower_top), Vector2(x0 + bw * 1.05, tower_top), Vector2(x0 + bw * 0.5, base_y - bh)]), layer.col.lerp(layer.col_hi, 0.45))
+	draw_line(Vector2(x0 + bw * 0.5, base_y - bh), Vector2(x0 + bw * 0.5, base_y - bh * 1.1), layer.col_dark, 1.6)
+
+
+func _tower(layer: Layer, x0: float, bw: float, bh: float, base_y: float, conical: bool) -> void:
+	var cap := bh * (0.3 if conical else 0.22)
+	var shaft_top := base_y - bh + cap
+	draw_rect(Rect2(x0, shaft_top, bw, base_y - shaft_top + 2.0), layer.col)
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 - bw * 0.1, shaft_top), Vector2(x0 + bw * 1.1, shaft_top), Vector2(x0 + bw * 0.5, shaft_top - cap)]), layer.col.lerp(layer.col_hi, 0.5))
+	var cc := Vector2(x0 + bw * 0.5, shaft_top + (base_y - shaft_top) * 0.2)
+	if conical:
+		draw_rect(Rect2(x0 - bw * 0.08, shaft_top + 2, bw * 1.16, 3), layer.col_hi)
+	else:
+		draw_circle(cc, bw * 0.24, Color(_pal.lamp, 0.75) if layer.win_alpha > 0.5 else layer.col_hi)
+
+
+func _dome(layer: Layer, x0: float, bw: float, bh: float, base_y: float) -> void:
+	var body := base_y - bh * 0.45
+	draw_rect(Rect2(x0, body, bw, base_y - body + 2.0), layer.col)
+	var c := Vector2(x0 + bw * 0.5, body - bh * 0.12)
+	draw_rect(Rect2(c.x - bw * 0.22, c.y, bw * 0.44, bh * 0.12 + 1), layer.col)
+	draw_circle(c, bw * 0.22, layer.col.lerp(layer.col_hi, 0.6))
+	draw_line(c + Vector2(0, -bw * 0.22), c + Vector2(0, -bw * 0.36), layer.col_hi, 2.0)
+
+
+func _windows(layer: Layer, b: Building, x0: float, bw: float, bh: float, base_y: float) -> void:
+	if layer.win_alpha < 0.3 or b.kind in ["minaret", "spire"]:
 		return
-	var ww := clampf(bw * 0.026 + 1.6, 1.6, 5.5)
-	var wh := ww * 1.45
+	var ww := clampf(bw * 0.03 + 1.4, 1.4, 4.5)
+	var top := base_y - bh * (0.6 if b.kind in ["house", "mosque", "dome"] else 0.85)
 	for i in b.windows.size():
 		var wpos := b.windows[i]
-		var p := Vector2(x0 + wpos.x * bw, top - wpos.y * bh * 0.92 + wh * 0.5)
-		# Keep windows on the body of the building, not floating above the roof.
-		if p.y < top + wh:
-			continue
-		var flick := 0.82 + 0.18 * sin(_t * 0.6 + wpos.x * 53.0 + wpos.y * 17.0)
-		var alpha := layer.win_alpha * flick * (0.75 if i % 3 == 0 else 0.95)
-		draw_rect(Rect2(p.x - ww * 0.5, p.y - wh * 0.5, ww, wh), Pal.with_alpha(layer.win_col, alpha))
-		if layer.win_alpha > 0.7 and ww > 3.0:
-			draw_rect(Rect2(p.x - ww * 1.4, p.y - wh * 1.15, ww * 2.8, wh * 2.3), Pal.with_alpha(layer.win_col, alpha * 0.08))
+		var p := Vector2(x0 + wpos.x * bw, top + wpos.y * (base_y - top) * 0.9)
+		var flick := 0.8 + 0.2 * sin(_t * 0.6 + wpos.x * 53.0 + wpos.y * 17.0)
+		draw_rect(Rect2(p.x - ww * 0.5, p.y, ww, ww * 1.4), Color(_pal.lamp, layer.win_alpha * flick * 0.85))
 
 
 func _draw_low_haze(w: float, h: float, horizon: float) -> void:
-	# Warm haze hugging the base of the skyline, then deep navy toward the
-	# bottom edge so UI and rooftops always sit on a calm background.
-	var top := horizon + h * 0.215
-	var warm := Pal.mix(Pal.DUSK_ROSE, Pal.MIDNIGHT, 0.55)
-	var deep := Pal.mix(Pal.DEEP_NAVY, Pal.MIDNIGHT, 0.15)
-	draw_polygon(
-		PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([Pal.with_alpha(warm, 0.0), Pal.with_alpha(warm, 0.0), Pal.with_alpha(deep, 0.96), Pal.with_alpha(deep, 0.96)]))
-	# Soft fade into the calm bottom band (no hard edge).
-	var fade_top := h * 0.70
-	var c0 := Pal.with_alpha(deep, 0.0)
-	var c1 := Pal.with_alpha(deep, 0.97)
-	draw_polygon(
-		PackedVector2Array([Vector2(0, fade_top), Vector2(w, fade_top), Vector2(w, h * 0.93), Vector2(w, h), Vector2(0, h), Vector2(0, h * 0.93)]),
-		PackedColorArray([c0, c0, c1, c1, c1, c1]))
+	# The street-level haze that the rooftops' bases dissolve into.
+	var deep: Color = _pal.street
+	var top := horizon + h * 0.1
+	draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, h), Vector2(0, h)]),
+		PackedColorArray([Color(deep, 0.0), Color(deep, 0.0), Color(deep, 0.97), Color(deep, 0.97)]))
+	var glow: Color = _pal.lamp
+	draw_polygon(PackedVector2Array([Vector2(0, h * 0.84), Vector2(w, h * 0.84), Vector2(w, h), Vector2(0, h)]),
+		PackedColorArray([Color(glow, 0.0), Color(glow, 0.0), Color(glow, 0.05), Color(glow, 0.05)]))

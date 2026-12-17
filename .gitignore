@@ -23,3 +23,4 @@ builds/ios/
 /supabase/.temp/
 /supabase/functions/.env*
 /tools/backend/node_modules/
+docs/m55/wip/

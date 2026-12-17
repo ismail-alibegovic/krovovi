@@ -1,7 +1,7 @@
 PASS  menu_visible_at_start
 PASS  bonus_locked_on_fresh_install
 PASS  menu_brand_text
-PASS  language_switch_menu Play -> Igraj
+PASS  language_switch_menu Classic -> Klasično
 PASS  language_switch_back
 PASS  music_toggle_on
 PASS  music_toggle_off
@@ -53,7 +53,7 @@ PASS  best_persisted
 PASS  new_record_flagged
 PASS  run_counted_as_completed
 PASS  completion_replay_resets
-PASS  menu_shows_persisted_best
+PASS  menu_records_stay_separate
 PASS  bonus_unlock_survives_reload
 PASS  bonus_starts_with_independent_score
 PASS  bonus_route_completes

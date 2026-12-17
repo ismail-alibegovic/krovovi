@@ -250,11 +250,27 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
 	world.add_child(roof)
-	if city_id != "sarajevo":
-		roof.setup(geometry)
-		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
+	roof.setup(geometry)
+	roof.def = CollectionCatalog.dress_roof(geometry.def, city_id, geometry.step_index)
+	roof.lit_chance = Atmosphere.lit_chance()
+	roof.refresh_motion()
+	# Visual-only street and neighbours. Main routes know every roof up front;
+	# Endless reconciles older neighbours with each new roof.
+	var known: Array = []
+	if route_manager != null:
+		known.assign(route_manager.roofs)
 	else:
-		roof.setup(geometry)
+		for r in rooftops:
+			known.append(r.geometry)
+		known.append(geometry)
+		for r in rooftops:
+			if r.block != null:
+				r.block.reconcile(geometry)
+	roof.block = CityBlock.new()
+	roof.block.name = "Block"
+	roof.block.lit_chance = roof.lit_chance
+	roof.add_child(roof.block)
+	roof.block.setup(roof, known)
 	roof.z_index = 100 + (rooftops.size() - 2) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
 	rooftops.append(roof)
 	roof.set_jump_target(false)

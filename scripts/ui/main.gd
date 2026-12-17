@@ -12,6 +12,7 @@ const GAME_OVER_SCENE := preload("res://scenes/ui/game_over_screen.tscn")
 const COMPLETE_SCENE := preload("res://scenes/ui/completion_screen.tscn")
 
 var backdrop: Backdrop
+var weather: WeatherLayer
 var game: Game
 var hud: Hud
 var menu: MainMenu
@@ -46,6 +47,11 @@ func _ready() -> void:
 	game.name = "Game"
 	add_child(game)
 	game.visible = false
+
+	weather = WeatherLayer.new()
+	weather.name = "Weather"
+	weather.z_index = 1500
+	add_child(weather)
 
 	# The gameplay world uses z-indices (roofs ~100, cat 1000, FX 1100), so every
 	# UI layer sits above them in the same canvas.

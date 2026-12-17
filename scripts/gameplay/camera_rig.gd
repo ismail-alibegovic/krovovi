@@ -12,6 +12,7 @@ const MAX_ZOOM := 1.14
 const FOCUS_RATE := 3.6
 const ZOOM_RATE := 3.0
 const ARC_HEADROOM := 96.0
+const ANCHOR_Y := 0.42
 
 var view_size := Vector2(720.0, 1280.0)
 var safe_top := 200.0
@@ -75,7 +76,9 @@ func _frame(roofs: Array) -> Dictionary:
 	var avail_h := maxf(view_size.y - safe_top - safe_bottom, 200.0)
 	var z := minf(avail_w / maxf(bbox.size.x, 1.0), avail_h / maxf(bbox.size.y, 1.0))
 	z = clampf(z, MIN_ZOOM, MAX_ZOOM)
-	var anchor := Vector2(view_size.x * 0.5, safe_top + avail_h * 0.5)
+	# Sit the pair slightly above centre: the facades and streets below fill
+	# the lower screen instead of empty sky filling the top.
+	var anchor := Vector2(view_size.x * 0.5, safe_top + avail_h * ANCHOR_Y)
 	return {"focus": bbox.position + bbox.size * 0.5, "zoom": z, "anchor": anchor}
 
 

@@ -31,6 +31,8 @@ enum Style { TERRACOTTA, TOWNHOUSE, FLAT_CHIMNEY, GARDEN, SKYLIGHT, TOWER }
 @export var has_smoke: bool = false
 ## Cosmetic façade treatment; never consulted by the route geometry.
 var city_detail := ""
+## Building family index inside [CityStyle] for [member city_detail]. Visual only.
+var archetype := 0
 
 
 ## The full visual top surface in roof-local ground coordinates.
