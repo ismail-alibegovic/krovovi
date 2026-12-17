@@ -16,3 +16,5 @@ builds/*.tmp
 # Generated Xcode project is machine/signing specific; regenerate from the preset
 builds/ios/
 /tests/screenshots/tmp/
+
+/builds/android/

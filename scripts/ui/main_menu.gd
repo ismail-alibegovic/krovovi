@@ -7,6 +7,7 @@ extends Control
 signal play_pressed
 signal bonus_pressed
 signal endless_pressed
+signal collection_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -23,6 +24,7 @@ var _play_btn: SoftButton
 var _endless_btn: SoftButton
 var _bonus_btn: SoftButton
 var _bonus_note: Label
+var _collection_btn: SoftButton
 var safe_top := 52.0
 var safe_bottom := 36.0
 var _panel: MenuPanel
@@ -81,6 +83,13 @@ func _build_ui() -> void:
 	_subtitle = Typo.label("ROOFTOPS", Typo.with_spacing(Typo.ui_medium(), 11.0), 25, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
 	add_child(_subtitle)
 
+	_collection_btn = SoftButton.new()
+	_collection_btn.name = "Collection"
+	_collection_btn.kind = SoftButton.Kind.SECONDARY
+	_collection_btn.font_size = 23
+	_collection_btn.pressed.connect(func(): collection_pressed.emit())
+	add_child(_collection_btn)
+
 	_best_chip = BestChip.new()
 	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_best_chip)
@@ -128,7 +137,11 @@ func release_menu_focus() -> void:
 
 
 func refresh() -> void:
-	_overline.text = Loc.t("menu.overline")
+	_overline.text = Loc.t("collection.item." + Collection.selected("city")).to_upper() + " · " + Loc.t("collection.dusk")
+	_collection_btn.text = Loc.t("collection.menu", [Collection.balance()])
+	_cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
+	_roof.def = CollectionCatalog.dress_roof(_roof.geometry.def, Collection.selected("city"))
+	_roof.queue_redraw()
 	_subtitle.text = Loc.t("brand.subtitle")
 	_endless_btn.text = Loc.t("menu.endless")
 	_endless_btn.tooltip_text = Loc.t("menu.endless")
@@ -188,6 +201,8 @@ func _layout() -> void:
 	var chip_size := Vector2(318, 50)
 	_best_chip.size = chip_size
 	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
+	_collection_btn.size = Vector2(318, 48)
+	_collection_btn.position = Vector2(cx - 159.0, top + 282.0)
 
 	# Bottom block: Play, then the settings panel.
 	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - maxf(BOTTOM_MARGIN, safe_bottom - 12.0) - PANEL_SIZE.y)
@@ -205,7 +220,7 @@ func _layout() -> void:
 	_endless_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 88.0)
 
 	# Keep the showcase roof clear of the compact route control.
-	var title_bottom := top + 290.0
+	var title_bottom := top + 330.0
 	var stage_y := (title_bottom + _endless_btn.position.y) * 0.5 + 32.0
 	_stage.position = Vector2(cx, stage_y)
 	var s := clampf((w - 64.0) / 452.0, 0.86, 1.16)

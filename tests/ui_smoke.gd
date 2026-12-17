@@ -19,12 +19,32 @@ func _ready() -> void:
 func run() -> void:
 	Save.save_path = "user://krovovi_ui_smoke.cfg"
 	Save.reset_all()
+	Collection.ledger.path = "user://ui_smoke_m2"
+	for slot in [".0", ".1"]:
+		DirAccess.remove_absolute(Collection.ledger.path + slot)
+	Collection.ledger.read()
 	Loc.set_language("en")
 	var main := preload("res://scenes/main/main.tscn").instantiate() as Main
 	add_child(main)
 	await get_tree().process_frame
 	_check(main.menu._bonus_btn.disabled, "Bonus button must start locked")
 	_check(main.menu._bonus_note.text == Loc.t("menu.bonus_requirement"), "Show the unlock requirement")
+	main.menu.collection_pressed.emit()
+	var screen := main.collection_screen
+	_check(screen.is_open() and screen.current_item == "sarajevo", "Collection starts on free Sarajevo")
+	screen._move(1)
+	_check(screen.current_item == "istanbul" and screen._use.disabled, "Istanbul has a locked preview")
+	screen._move(1)
+	_check(screen.current_item == "paris" and screen._use.disabled, "Paris has a locked preview")
+	screen._select_group("cat")
+	screen._move(1)
+	_check(screen.current_item == "orange" and screen._cat_view.visible and screen._use.disabled, "Locked cat can be previewed")
+	Collection.ledger.settle(Collection.reserve_run(), 18)
+	screen.refresh_texts()
+	_check(not screen._use.disabled, "Enough coins enables purchase")
+	screen._on_action("use")
+	_check(Collection.selected("cat") == "orange" and Collection.balance() == 0, "Cat purchase debits and equips once")
+	screen.close_immediately()
 	await main._start_run()
 	_check(main.hud._progress_label.text == Loc.t("hud.progress", [0, 12]), "HUD must start from 0/12")
 	main.game.progress_changed.emit(4, 12, 2)

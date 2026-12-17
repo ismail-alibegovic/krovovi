@@ -11,6 +11,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/unit/test_score_manager.gd",
 	"res://tests/unit/test_route.gd",
 	"res://tests/unit/test_endless_course.gd",
+	"res://tests/unit/test_progression.gd",
 	"res://tests/unit/test_frame_rate.gd",
 	"res://tests/unit/test_save_data.gd",
 	"res://tests/unit/test_localization.gd",

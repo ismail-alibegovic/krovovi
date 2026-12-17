@@ -19,6 +19,8 @@ var _failure_reason := ""
 var _jumps := 0
 var _total := 12
 var _perfects := 0
+var _coins := 0
+var _coin_line: Label
 
 
 func _init() -> void:
@@ -62,13 +64,15 @@ func _build_content() -> void:
 	add_spacer(6)
 	_progress = Typo.label("", Typo.ui_medium(), 22, Pal.with_alpha(Pal.CREAM, 0.87))
 	content.add_child(_progress)
+	_coin_line = add_caption("")
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "") -> void:
+func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0) -> void:
+	_coins = coins_earned
 	_jumps = jumps
 	_total = total
 	_perfects = perfects
@@ -89,6 +93,8 @@ func refresh_texts() -> void:
 	_title.text = Loc.t("failure." + _failure_reason) if known_reason else Loc.t("gameover.title")
 	_subtitle.text = Loc.t("failure.hint." + _failure_reason) if known_reason else Loc.t("gameover.subtitle")
 	_progress.text = Loc.t("result.endless_progress", [_jumps, _perfects]) if _total == 0 else Loc.t("result.progress", [_jumps, _total, _perfects])
+	_coin_line.visible = _coins > 0
+	_coin_line.text = Loc.t("collection.result", [_coins])
 	_score_caption.text = Loc.t("gameover.score").to_upper()
 	_best_caption.text = Loc.t("gameover.best").to_upper()
 	_record_chip.set_text(Loc.t("gameover.new_record"))
