@@ -43,10 +43,11 @@ func _build_rows() -> void:
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		lbl.add_theme_font_override("font", _label_font)
 		lbl.add_theme_font_size_override("font_size", 25)
-		lbl.add_theme_color_override("font_color", Pal.with_alpha(Pal.CREAM, 0.9))
+		lbl.add_theme_color_override("font_color", UiDraw.PAPER_INK)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(lbl)
 		var btn := SoftButton.new()
+		btn.paper = true
 		btn.kind = SoftButton.Kind.OFF
 		btn.font_size = 22
 		btn.custom_minimum_size = Vector2(128, 48)

@@ -29,6 +29,7 @@ func _build_content() -> void:
 	content.add_child(row)
 	for id: String in CityStyle.ATMOSPHERES:
 		var chip := SoftButton.new()
+		chip.paper = true
 		chip.kind = SoftButton.Kind.CHIP
 		chip.font_size = 21
 		chip.custom_minimum_size = Vector2(0, 54)
@@ -42,7 +43,7 @@ func _build_content() -> void:
 	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(filler)
-	_footer = add_subtitle("", 19, Pal.LAVENDER)
+	_footer = add_subtitle("", 19, UiDraw.PAPER_MUTED)
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	action.connect(func(id: String) -> void:
 		if id == "close":

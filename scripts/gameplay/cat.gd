@@ -49,15 +49,12 @@ func set_costume(cat_id: String, scarf_id: String) -> void:
 ## for all cats. Collision and physics never look at the art.
 const SPRITE_HEIGHT := 100.0
 var _art: Dictionary = {}
-static var _sprite_textures: Dictionary = {}
 var _vy := 0.0
 var _last_y := 0.0
 
 
 static func _sprite_texture(path: String) -> Texture2D:
-	if not _sprite_textures.has(path):
-		_sprite_textures[path] = load(path)
-	return _sprite_textures[path]
+	return ArtBuilding.tex(path)
 
 
 func has_painted_art() -> bool:

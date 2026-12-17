@@ -66,12 +66,12 @@ func _build_content() -> void:
 	_friend.add_theme_font_override("font", Typo.ui_medium())
 	_friend.add_theme_font_size_override("font_size", 24)
 	_friend.custom_minimum_size.y = 58
-	_friend.add_theme_color_override("font_color", Pal.CREAM)
-	_friend.add_theme_color_override("font_placeholder_color", Pal.with_alpha(Pal.CREAM, 0.35))
+	_friend.add_theme_color_override("font_color", UiDraw.PAPER_INK)
+	_friend.add_theme_color_override("font_placeholder_color", Pal.with_alpha(UiDraw.PAPER_MUTED, 0.7))
 	for state in ["normal", "focus"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = Color(UiDraw.INK, 0.9)
-		box.border_color = Pal.with_alpha(Pal.AMBER, 0.6) if state == "focus" else UiDraw.HAIRLINE
+		box.bg_color = UiDraw.PAPER_CARD
+		box.border_color = UiDraw.CLAY if state == "focus" else UiDraw.PAPER_LINE
 		box.set_border_width_all(1 if state == "normal" else 2)
 		box.set_corner_radius_all(18)
 		box.content_margin_left = 18
@@ -113,7 +113,7 @@ func _build_content() -> void:
 		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(stack)
 		var title := _label(stack, 25, HORIZONTAL_ALIGNMENT_LEFT)
-		var detail := _label(stack, 19, HORIZONTAL_ALIGNMENT_LEFT, Pal.LAVENDER)
+		var detail := _label(stack, 19, HORIZONTAL_ALIGNMENT_LEFT, UiDraw.PAPER_MUTED)
 		_achievement_rows[e[0]] = [badge, title, detail]
 	_online_btn = add_button("", SoftButton.Kind.SECONDARY, "online", 57, 22)
 	action.connect(func(id):
@@ -128,7 +128,7 @@ func _build_content() -> void:
 ## An ink inset holding one challenge.
 func _card(host: Control) -> VBoxContainer:
 	var holder := SoftInset.new()
-	holder.tint = Color(UiDraw.INK_RAISED, 0.9)
+	holder.tint = UiDraw.PAPER_CARD
 	host.add_child(holder)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -145,6 +145,7 @@ func _card(host: Control) -> VBoxContainer:
 
 func _tab_button() -> SoftButton:
 	var b := SoftButton.new()
+	b.paper = true
 	b.font_size = 22
 	b.kind = SoftButton.Kind.SECONDARY
 	b.custom_minimum_size = Vector2(0, 61)
@@ -152,7 +153,7 @@ func _tab_button() -> SoftButton:
 	return b
 
 
-func _label(host: Control, size_px: int, align := HORIZONTAL_ALIGNMENT_CENTER, color: Color = Pal.CREAM) -> Label:
+func _label(host: Control, size_px: int, align := HORIZONTAL_ALIGNMENT_CENTER, color: Color = UiDraw.PAPER_INK) -> Label:
 	var l := Typo.label("", Typo.ui_medium(), size_px, color, align)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -267,7 +268,7 @@ class AchievementBadge:
 
 	func _draw() -> void:
 		var center := Vector2(29, 28)
-		var ink := Pal.AMBER if done else Pal.LAVENDER
+		var ink := UiDraw.CLAY if done else UiDraw.PAPER_MUTED
 		draw_circle(center, 24, Pal.with_alpha(ink, 0.15), true, -1.0, true)
 		draw_arc(center, 23, -PI, PI, 24, Pal.with_alpha(ink, 0.65), 1.4, true)
 		match glyph:

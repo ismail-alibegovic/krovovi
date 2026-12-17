@@ -45,7 +45,7 @@ func run() -> void:
 	_check(screen.current_item == "paris" and screen._use.disabled, "Paris has a locked preview")
 	screen._select_group("cat")
 	screen._move(1)
-	_check(screen.current_item == "orange" and screen._cat_view.visible and screen._use.disabled, "Locked cat can be previewed")
+	_check(screen.current_item == "orange" and screen._preview._item == "orange" and screen._use.disabled, "Locked cat can be previewed")
 	Collection.ledger.settle(Collection.reserve_run(), 18)
 	screen.refresh_texts()
 	_check(not screen._use.disabled, "Enough coins enables purchase")

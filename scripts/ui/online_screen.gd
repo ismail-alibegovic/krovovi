@@ -78,6 +78,7 @@ func _build_content() -> void:
 
 func _mini(row: Container, label: String, id: String) -> SoftButton:
 	var b := SoftButton.new()
+	b.paper = true
 	b.kind = SoftButton.Kind.PRIMARY
 	b.font_size = 20
 	b.custom_minimum_size = Vector2(0, 57)

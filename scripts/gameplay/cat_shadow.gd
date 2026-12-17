@@ -13,10 +13,6 @@ var foot_scale: float = 1.0:
 		queue_redraw()
 
 
-func _ready() -> void:
-	z_index = 2900
-
-
 func _draw() -> void:
 	if amount <= 0.01:
 		return

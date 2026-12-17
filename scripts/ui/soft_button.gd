@@ -20,6 +20,11 @@ var icon_name: String = "":
 		icon_name = v
 		queue_redraw()
 var font_size: int = 30
+## Draw for a cream paper page instead of the night ink.
+var paper := false:
+	set(v):
+		paper = v
+		queue_redraw()
 var sound: String = "ui_click"
 
 var _hover := 0.0
@@ -85,6 +90,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
+	if paper:
+		_draw_paper(r)
+		return
 	if kind == Kind.ICON:
 		_draw_icon_button(r)
 		return
@@ -190,6 +198,48 @@ func _draw_icon_button(r: Rect2) -> void:
 	if has_focus():
 		draw_style_box(_ring_box(int(side * 0.3) + 4, Pal.with_alpha(Pal.AMBER, 0.9)), body.grow(4.0))
 	UiDraw.icon(self, icon_name, body.get_center(), side * 0.46, Pal.CREAM, 2.6)
+
+
+## Matte paper look: flat terracotta primary, sand secondaries, text-only
+## ghosts and tabs (an underline marks the chosen one).
+func _draw_paper(r: Rect2) -> void:
+	var body := r.grow(-4.0)
+	body.position.y += 1.5 * _press
+	var radius := int(minf(20.0, body.size.y * 0.24))
+	var col := UiDraw.PAPER_INK
+	match kind:
+		Kind.PRIMARY:
+			var fill := UiDraw.CLAY.lerp(UiDraw.CLAY_DARK, 0.35 * _hover + 0.4 * _press)
+			UiDraw.round_rect(self, body, radius, fill if not disabled else UiDraw.PAPER_LINE)
+			col = UiDraw.PAPER if not disabled else UiDraw.PAPER_MUTED
+		Kind.SECONDARY, Kind.ICON:
+			UiDraw.round_rect(self, body, radius, UiDraw.PAPER_CARD.darkened(0.05 * _hover + 0.06 * _press))
+		Kind.GHOST:
+			col = UiDraw.PAPER_MUTED.lerp(UiDraw.PAPER_INK, _hover)
+		Kind.CHIP, Kind.CHIP_ON:
+			var on := kind == Kind.CHIP_ON
+			col = UiDraw.PAPER_INK if on else UiDraw.PAPER_MUTED.lerp(UiDraw.PAPER_INK, 0.6 * _hover)
+			if on:
+				draw_line(Vector2(body.get_center().x - 16.0, body.end.y - 2.0), Vector2(body.get_center().x + 16.0, body.end.y - 2.0), UiDraw.CLAY, 3.0, true)
+		Kind.ON, Kind.OFF:
+			var on := kind == Kind.ON
+			var track := Rect2(Vector2(r.end.x - 74.0, r.get_center().y - 17.0), Vector2(68.0, 34.0))
+			UiDraw.round_rect(self, track, 17, UiDraw.CLAY if on else UiDraw.PAPER_LINE)
+			draw_circle(Vector2(track.end.x - 17.0 if on else track.position.x + 17.0, track.get_center().y), 12.5, UiDraw.PAPER)
+			if has_focus():
+				draw_style_box(_ring_box(20, UiDraw.CLAY), track.grow(4.0))
+			return
+	if disabled and kind != Kind.PRIMARY:
+		col = Pal.with_alpha(col, 0.45)
+	if kind == Kind.ICON:
+		UiDraw.icon(self, icon_name, body.get_center(), minf(body.size.x, body.size.y) * 0.46, col, 2.4)
+	elif icon_name.is_empty():
+		var font: Font = Typo.ui_semibold() if kind in [Kind.PRIMARY, Kind.CHIP_ON, Kind.SECONDARY] else Typo.ui_medium()
+		draw_string(font, Vector2(body.position.x, Typo.baseline(font, font_size, body.size.y) + body.position.y), text, HORIZONTAL_ALIGNMENT_CENTER, body.size.x, font_size, col)
+	else:
+		_draw_content(body, col)
+	if has_focus():
+		draw_style_box(_ring_box(radius + 4, UiDraw.CLAY), body.grow(4.0))
 
 
 func _ring_box(radius: int, col: Color) -> StyleBoxFlat:

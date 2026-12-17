@@ -1,6 +1,6 @@
 class_name CardPanel
 extends Control
-## Rounded night-glass card with a soft shadow, an inner top highlight and a
+## Rounded matte paper card with a soft shadow, an inner top highlight and a
 ## thin warm accent that the modal overlays and the menu settings use.
 
 var accent: Color = Pal.AMBER
@@ -18,15 +18,9 @@ func _ready() -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	if flat:
-		draw_rect(r, UiDraw.INK)
-		# Warm glow from the top edge, like light spilling over the roofs.
-		var glow := Pal.with_alpha(accent, 0.07)
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 260), Vector2(0, 260)]),
-			PackedColorArray([glow, glow, Color(glow, 0.0), Color(glow, 0.0)]))
+		draw_rect(r, UiDraw.PAPER)
 		return
-	UiDraw.soft_shadow(self, r.grow(-10.0), radius, Color(0.02, 0.03, 0.07, 0.5), 26.0, 3)
-	UiDraw.round_rect(self, r, radius, Color(UiDraw.INK, 0.96), UiDraw.HAIRLINE, 1)
-	# A single amber roofline at the top edge: the KROVOVI mark.
-	var cx := size.x * 0.5
-	draw_line(Vector2(cx - 54.0, 0.5), Vector2(cx + 54.0, 0.5), Pal.with_alpha(accent, 0.75), 2.0, true)
-	UiDraw.roofline(self, Vector2(cx, 26.0), 30.0, Pal.with_alpha(accent, 0.9), 2.2)
+	UiDraw.soft_shadow(self, r.grow(-10.0), radius, Color(0.02, 0.03, 0.07, 0.35), 26.0, 3)
+	UiDraw.round_rect(self, r, radius, UiDraw.PAPER)
+	# A single terracotta roofline at the top edge: the KROVOVI mark.
+	UiDraw.roofline(self, Vector2(size.x * 0.5, 26.0), 30.0, Pal.with_alpha(UiDraw.CLAY, 0.85), 2.2)

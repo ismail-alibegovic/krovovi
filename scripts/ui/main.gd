@@ -41,6 +41,7 @@ var _js_visibility: Variant = null
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ArtBuilding.warm()
 
 	backdrop = Backdrop.new()
 	backdrop.name = "Backdrop"

@@ -70,6 +70,15 @@ static func paw(ci: CanvasItem, center: Vector2, r: float, col: Color) -> void:
 const INK := Color("111a2e")
 const INK_RAISED := Color("1a2540")
 const HAIRLINE := Color(0.957, 0.914, 0.843, 0.12)
+# Matte paper pages (menus): cream page, sand cards, ink text, terracotta action.
+const PAPER := Color("f3eee6")
+const PAPER_CARD := Color("e9e0d3")
+const PAPER_LINE := Color("d9cfc2")
+const PAPER_INK := Color("26221e")
+const PAPER_MUTED := Color("6f675f")
+const CLAY := Color("9c4636")
+const CLAY_DARK := Color("7f3729")
+const COIN_DOT := Color("b9864a")
 
 
 ## A calm ink plate: flat fill, hairline border, no gloss.

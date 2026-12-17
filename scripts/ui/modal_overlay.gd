@@ -135,9 +135,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var col := Pal.DEEP_NAVY
 	if _fullscreen:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.5 * _dim))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(UiDraw.PAPER, _dim))
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.72 * _dim))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.6 * _dim))
 	# Soft vignette at the top and bottom for depth.
 	var edge := Color(0.02, 0.03, 0.06, 0.35 * _dim)
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y * 0.22), Vector2(0, size.y * 0.22)]),
@@ -184,7 +184,7 @@ func add_spacer(h: float) -> void:
 	content.add_child(c)
 
 
-func add_title(text: String, font_size: int = 58, col: Color = Pal.CREAM) -> Label:
+func add_title(text: String, font_size: int = 58, col: Color = UiDraw.PAPER_INK) -> Label:
 	var l := Typo.label(text, Typo.heading(), font_size, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_constant_override("line_spacing", -6)
@@ -193,21 +193,21 @@ func add_title(text: String, font_size: int = 58, col: Color = Pal.CREAM) -> Lab
 	return l
 
 
-func add_subtitle(text: String, font_size: int = 24, col: Color = Pal.LAVENDER) -> Label:
-	var l := Typo.label(text, Typo.ui_regular(), font_size, col.lerp(Pal.CREAM, 0.25))
+func add_subtitle(text: String, font_size: int = 24, col: Color = UiDraw.PAPER_MUTED) -> Label:
+	var l := Typo.label(text, Typo.ui_regular(), font_size, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wrap_labels.append(l)
 	content.add_child(l)
 	return l
 
 
-func add_caption(text: String, font_size: int = 19, col: Color = Pal.AMBER) -> Label:
+func add_caption(text: String, font_size: int = 19, col: Color = UiDraw.CLAY) -> Label:
 	var l := Typo.label(text, Typo.ui_medium(), font_size, col)
 	content.add_child(l)
 	return l
 
 
-func add_big_number(text: String, font_size: int = 92, col: Color = Pal.CREAM) -> Label:
+func add_big_number(text: String, font_size: int = 92, col: Color = UiDraw.PAPER_INK) -> Label:
 	var l := Typo.label(text, Typo.ui_semibold(), font_size, col)
 	content.add_child(l)
 	return l
@@ -215,6 +215,7 @@ func add_big_number(text: String, font_size: int = 92, col: Color = Pal.CREAM) -
 
 func add_button(text: String, kind: SoftButton.Kind, action_name: String, height: float = 82.0, font_size: int = 29, sound: String = "ui_click") -> SoftButton:
 	var b := SoftButton.new()
+	b.paper = true
 	b.text = text
 	b.kind = kind
 	b.font_size = font_size
@@ -240,7 +241,7 @@ func pair_buttons(buttons: Array, height: float = 66.0) -> HBoxContainer:
 
 func add_separator(strength: float = 0.14) -> void:
 	var line := ColorRect.new()
-	line.color = Pal.with_alpha(Pal.CREAM, strength)
+	line.color = Color(UiDraw.PAPER_LINE, minf(1.0, strength * 7.0))
 	line.custom_minimum_size = Vector2(0, 1.5)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var wrap := MarginContainer.new()
@@ -260,17 +261,19 @@ func add_header(back_action: String = "close") -> SoftButton:
 	row.custom_minimum_size.y = 72
 	content.add_child(row)
 	var back := SoftButton.new()
+	back.paper = true
 	back.kind = SoftButton.Kind.ICON
 	back.icon_name = "back"
 	back.custom_minimum_size = Vector2(60, 60)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(func() -> void: _on_action(back_action))
 	row.add_child(back)
-	_header_title = Typo.label("", Typo.heading(), 44, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_header_title = Typo.label("", Typo.display(760.0, 144.0, 0.0, 0.0), 52, UiDraw.PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_header_title)
 	_header_coins = CoinChip.new()
+	_header_coins.paper = true
 	_header_coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_header_coins)
 	return back
@@ -285,7 +288,7 @@ func set_header(title: String) -> void:
 
 ## Small spaced caption above a group of controls on a page.
 func add_section(text: String = "") -> Label:
-	var l := Typo.label(text, Typo.with_spacing(Typo.ui_medium(), 3.0), 18, Pal.with_alpha(Pal.AMBER, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
+	var l := Typo.label(text, Typo.with_spacing(Typo.ui_semibold(), 2.0), 17, UiDraw.PAPER_MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 	l.custom_minimum_size.y = 34
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	content.add_child(l)
@@ -298,7 +301,7 @@ func _on_action(action_name: String) -> void:
 
 
 ## Adds a soft inset panel inside the content column; returns its VBox.
-func add_inset(color: Color = Color(0, 0, 0, 0.16)) -> VBoxContainer:
+func add_inset(color: Color = UiDraw.PAPER_CARD) -> VBoxContainer:
 	var holder := SoftInset.new()
 	holder.tint = color
 	content.add_child(holder)
@@ -326,4 +329,4 @@ class SoftInset:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		UiDraw.round_rect(self, Rect2(Vector2.ZERO, size), 24, tint, Pal.with_alpha(Pal.CREAM, 0.08), 1)
+		UiDraw.round_rect(self, Rect2(Vector2.ZERO, size), 24, tint)

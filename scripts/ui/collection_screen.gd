@@ -1,20 +1,18 @@
 class_name CollectionScreen
 extends ModalOverlay
-## Full-screen collection: a live preview of the cat on a dressed roof in the
-## chosen city, a card grid with owned / selected / locked states and honest
-## coin prices, a purchase confirmation and a small unlock celebration.
+## Full-screen collection on matte paper: a large preview card (the painted
+## portrait for cats, the cat on a painted building for worlds, a close-up
+## for wardrobe pieces), one full-width action, a card grid with Equipped /
+## Owned / price states, a purchase confirmation and a small celebration.
 ## Everything here is cosmetic: no item changes physics, collision or timing.
 
 const GROUPS := ["cat", "scarf", "city"]
-const PREVIEW_ROOF := preload("res://resources/rooftops/terracotta_small.tres")
 
 var group := "city"
 var current_item := ""
 var _tabs: Dictionary = {}
-var _preview: Control
-var _city_view: Backdrop
+var _preview: PreviewCard
 var _cat_view: Cat
-var _preview_roof: Rooftop
 var _burst: Burst
 var _item_name: Label
 var _item_note: Label
@@ -35,61 +33,47 @@ func _build_content() -> void:
 	content.add_theme_constant_override("separation", 12)
 	add_header()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 4)
 	content.add_child(row)
 	for g: String in GROUPS:
 		var tab := SoftButton.new()
+		tab.paper = true
 		tab.kind = SoftButton.Kind.CHIP
-		tab.font_size = 21
+		tab.font_size = 22
 		tab.custom_minimum_size = Vector2(0, 52)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.pressed.connect(func() -> void: _select_group(g))
 		row.add_child(tab)
 		_tabs[g] = tab
 
-	_preview = Control.new()
-	_preview.custom_minimum_size.y = 286
+	_preview = PreviewCard.new()
+	_preview.custom_minimum_size.y = 360
 	_preview.clip_contents = true
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(_preview)
-	_city_view = Backdrop.new()
-	_preview.add_child(_city_view)
-	_city_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_preview_roof = Rooftop.new()
-	_preview.add_child(_preview_roof)
-	_preview_roof.setup(RooftopGeometry.new(PREVIEW_ROOF))
-	_preview_roof.scale = Vector2.ONE * 1.05
-	_preview_roof.fade_facade = true
-	_preview_roof.set_jump_target(false)
 	_cat_view = Cat.new()
-	_cat_view.scale = Vector2.ONE * 1.55
 	_cat_view.set_state(Cat.State.RESTING)
+	_cat_view.facing = 1.0
 	_preview.add_child(_cat_view)
+	_preview.cat = _cat_view
+	_item_name = Typo.label("", Typo.display(760.0, 144.0, 0.0, 0.0), 54, UiDraw.PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_preview.add_child(_item_name)
+	_item_note = Typo.label("", Typo.ui_regular(), 20, UiDraw.PAPER_MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	_item_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview.add_child(_item_note)
 	_burst = Burst.new()
 	_burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_preview.add_child(_burst)
 	_preview.resized.connect(_layout_preview)
 
-	var info := HBoxContainer.new()
-	info.add_theme_constant_override("separation", 14)
-	content.add_child(info)
-	var copy := VBoxContainer.new()
-	copy.add_theme_constant_override("separation", 0)
-	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(copy)
-	_item_name = Typo.label("", Typo.heading_soft(), 36, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	copy.add_child(_item_name)
-	_item_note = Typo.label("", Typo.ui_regular(), 19, Pal.with_alpha(Pal.CREAM, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
-	_item_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	copy.add_child(_item_note)
 	_use = SoftButton.new()
-	_use.font_size = 23
-	_use.custom_minimum_size = Vector2(212, 64)
-	_use.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_use.paper = true
+	_use.font_size = 25
+	_use.custom_minimum_size = Vector2(0, 78)
 	_use.sound = "ui_confirm"
 	_use.pressed.connect(_on_use_pressed)
-	info.add_child(_use)
-	_status = Typo.label("", Typo.ui_medium(), 19, Pal.AMBER, HORIZONTAL_ALIGNMENT_LEFT)
+	content.add_child(_use)
+	_status = Typo.label("", Typo.ui_medium(), 19, UiDraw.CLAY, HORIZONTAL_ALIGNMENT_LEFT)
 	content.add_child(_status)
 	_status.hide()
 
@@ -112,9 +96,13 @@ func _build_content() -> void:
 
 
 func _layout_preview() -> void:
-	_preview_roof.position = _preview.size * Vector2(0.50, 0.6)
-	_cat_view.position = _preview_roof.position + Vector2(-10, -6)
-	_burst.origin = _cat_view.position + Vector2(0, -60)
+	var sz := _preview.size
+	_item_name.position = Vector2(28, sz.y - 128)
+	_item_name.size = Vector2(sz.x * 0.62, 70)
+	_item_note.position = Vector2(30, sz.y - 62)
+	_item_note.size = Vector2(sz.x * 0.6, 40)
+	_preview.queue_redraw()
+	_burst.origin = _cat_view.position + Vector2(0, -60) if _cat_view.visible else sz * Vector2(0.68, 0.45)
 
 
 func show_collection(start_group: String = "city") -> void:
@@ -209,16 +197,16 @@ func refresh_texts() -> void:
 	var ids := CollectionCatalog.entries(group).keys()
 	if not current_item in ids:
 		current_item = str(ids[0])
-	set_header(Loc.t("collection.title"))
+	set_header(Loc.t("collection.tab." + group))
 	for g: String in GROUPS:
 		var tab: SoftButton = _tabs[g]
 		tab.text = Loc.t("collection.tab." + g)
 		tab.kind = SoftButton.Kind.CHIP_ON if group == g else SoftButton.Kind.CHIP
 	_item_name.text = Loc.t("collection.item." + current_item)
+	_item_name.add_theme_font_size_override("font_size", 40 if group == "scarf" else 54)
 	var city := current_item if group == "city" else Collection.selected("city")
-	_city_view.set_city(city)
-	_preview_roof.def = CollectionCatalog.dress_roof(PREVIEW_ROOF, city, 1)
-	_preview_roof.queue_redraw()
+	_preview.set_item(group, current_item, city)
+	_cat_view.visible = group != "cat"
 	_cat_view.set_costume(current_item if group == "cat" else Collection.selected("cat"), current_item if group == "scarf" else Collection.selected("scarf"))
 	_layout_preview()
 	var selected := Collection.selected(group) == current_item
@@ -226,12 +214,19 @@ func refresh_texts() -> void:
 	var price := CollectionCatalog.price(group, current_item)
 	_use.disabled = selected or not Collection.ledger.available or (not owned and Collection.balance() < price)
 	_use.kind = SoftButton.Kind.SECONDARY if _use.disabled else SoftButton.Kind.PRIMARY
-	_use.icon_name = "check" if selected else ("" if owned else "lock")
-	_use.text = Loc.t("collection.selected") if selected else (Loc.t("collection.use") if owned else Loc.t("collection.unlock", [price]))
-	if not owned:
-		_item_note.text = Loc.t("collection.need", [price - Collection.balance()]) if price > Collection.balance() else Loc.t("collection.afford")
-	elif group == "city":
+	_use.icon_name = "check" if selected else ""
+	if selected:
+		_use.text = Loc.t("collection.selected")
+	elif owned:
+		_use.text = Loc.t("collection.use")
+	elif price > Collection.balance():
+		_use.text = Loc.t("collection.need", [price - Collection.balance()])
+	else:
+		_use.text = Loc.t("collection.unlock", [price])
+	if group == "city":
 		_item_note.text = Loc.t("collection.city." + current_item)
+	elif group == "cat" and Loc.has_key("collection.desc." + current_item):
+		_item_note.text = Loc.t("collection.desc." + current_item)
 	else:
 		_item_note.text = Loc.t("collection.cosmetic")
 	_status.visible = not _status.text.is_empty()
@@ -241,6 +236,7 @@ func refresh_texts() -> void:
 		card.focused = card.item == current_item
 		card.price = CollectionCatalog.price(group, card.item)
 		card.caption = Loc.t("collection.item." + card.item)
+		card.state_text = Loc.t("collection.selected") if card.selected else (Loc.t("collection.owned") if card.owned else Loc.t("collection.price", [card.price]))
 		card.refresh()
 	_queue_layout()
 
@@ -271,7 +267,7 @@ class Burst:
 			return
 		var k := _t / 1.6
 		var fade := 1.0 - k
-		draw_arc(origin, 30.0 + 120.0 * k, 0.0, TAU, 40, Pal.with_alpha(Pal.AMBER, 0.5 * fade), 3.0 * fade + 0.5, true)
+		draw_arc(origin, 30.0 + 120.0 * k, 0.0, TAU, 40, Pal.with_alpha(UiDraw.CLAY, 0.5 * fade), 3.0 * fade + 0.5, true)
 		for i in 14:
 			var a := TAU * float(i) / 14.0 + 0.3
 			var r := 26.0 + 150.0 * (1.0 - pow(1.0 - k, 2.0)) * (0.7 + 0.3 * float(i % 3) / 2.0)
@@ -279,15 +275,53 @@ class Burst:
 			if i % 3 == 0:
 				UiDraw.coin(self, p, 7.0 * fade + 2.0)
 			else:
-				UiDraw.sparkle(self, p, 9.0 * fade + 1.0, Pal.with_alpha(Pal.AMBER if i % 2 else Pal.CREAM, fade))
+				UiDraw.sparkle(self, p, 9.0 * fade + 1.0, Pal.with_alpha(UiDraw.CLAY if i % 2 else UiDraw.COIN_DOT, fade))
 
 
-## One collectible: a portrait, its name and a clear state.
+## The big sand card at the top: the painted portrait for cats, the cat on
+## a painted building of the city for worlds, a close-up for wardrobe.
+class PreviewCard:
+	extends Control
+	var cat: Cat
+	var _group := "cat"
+	var _item := ""
+	var _city := ""
+
+	func set_item(group_id: String, item: String, city: String) -> void:
+		_group = group_id
+		_item = item
+		_city = city
+		queue_redraw()
+
+	func _draw() -> void:
+		UiDraw.round_rect(self, Rect2(Vector2.ZERO, size), 28, UiDraw.PAPER_CARD)
+		match _group:
+			"cat":
+				var frame: Dictionary = CatArt.CATS.get(_item, {}).get("frames", {}).get("portrait", {})
+				if not frame.is_empty():
+					var tex: Texture2D = ArtBuilding.tex(str(frame.path))
+					var h := size.y - 24.0
+					var s := h / float(tex.get_height())
+					var w := float(tex.get_width()) * s
+					draw_texture_rect(tex, Rect2(Vector2(size.x - w - 8.0, 14.0), Vector2(w, h)), false)
+			"city":
+				var at := CollectionCards.draw_building(self, _city, Rect2(size.x * 0.42, 12.0, size.x * 0.56, size.y - 24.0))
+				if cat != null:
+					cat.position = at.roof
+					cat.scale = Vector2.ONE * at.scale * 0.62
+			_:
+				if cat != null:
+					cat.position = Vector2(size.x * 0.74, size.y * 0.8)
+					cat.scale = Vector2.ONE * 2.3
+
+
+## One collectible: picture, name and its state (Equipped, Owned or price).
 class ItemCard:
 	extends BaseButton
 	var group := "cat"
 	var item := ""
 	var caption := ""
+	var state_text := ""
 	var owned := false
 	var selected := false
 	var focused := false
@@ -295,15 +329,16 @@ class ItemCard:
 	var _cat: Cat
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(0, 208)
+		custom_minimum_size = Vector2(0, 236)
 		clip_contents = true
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		if group != "city":
+		if group == "scarf":
 			_cat = Cat.new()
 			# Wardrobe cards zoom in so small accessories read clearly.
-			_cat.scale = Vector2.ONE * (2.0 if group == "scarf" else 1.45)
+			_cat.scale = Vector2.ONE * 1.45
+			_cat.facing = 1.0
 			_cat.set_state(Cat.State.RESTING)
 			add_child(_cat)
 		resized.connect(_place)
@@ -311,83 +346,37 @@ class ItemCard:
 
 	func _place() -> void:
 		if _cat != null:
-			_cat.position = Vector2(size.x * 0.5 - (22.0 if group == "scarf" else 4.0), size.y * 0.62)
+			_cat.position = Vector2(size.x * 0.5 + 6.0, size.y - 96.0)
 
 	func refresh() -> void:
 		if _cat != null:
-			var coat := item if group == "cat" else Collection.selected("cat")
-			var wear := item if group == "scarf" else Collection.selected("scarf")
-			_cat.set_costume(coat, wear)
-			_cat.modulate = Color(1, 1, 1, 1.0 if owned else 0.72)
+			_cat.set_costume(Collection.selected("cat"), item)
 		_place()
 		queue_redraw()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		UiDraw.round_rect(self, r, 22, Color(UiDraw.INK_RAISED, 0.96), Pal.with_alpha(Pal.AMBER, 0.9) if selected else (Pal.with_alpha(Pal.CREAM, 0.34) if focused else UiDraw.HAIRLINE), 3 if selected else (2 if focused else 1))
-		if group == "city":
-			_draw_city(Rect2(10, 10, size.x - 20, size.y - 64))
-		else:
-			# A small roof ledge under the cat.
-			var y := size.y * 0.62 + 2.0
-			draw_colored_polygon(PackedVector2Array([Vector2(22, y + 8), Vector2(size.x * 0.5, y - 6), Vector2(size.x - 22, y + 8), Vector2(size.x * 0.5, y + 22)]), Pal.with_alpha(Pal.TERRACOTTA, 0.55))
-		var f := Typo.ui_medium()
-		draw_string(f, Vector2(0, size.y - 22), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 19, Pal.CREAM if owned else Pal.with_alpha(Pal.CREAM, 0.7))
-		# State badge, top right.
-		var b := Vector2(size.x - 26, 26)
-		if selected:
-			draw_circle(b, 15, Pal.AMBER)
-			UiDraw.icon(self, "check", b, 20, UiDraw.INK, 2.6)
-		elif owned:
-			draw_circle(b, 14, Pal.with_alpha(Pal.CREAM, 0.14))
-			UiDraw.icon(self, "check", b, 18, Pal.with_alpha(Pal.CREAM, 0.8), 2.2)
-		else:
-			var fs := Typo.ui_semibold()
-			var txt := str(price)
-			var tw := fs.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			var pill := Rect2(size.x - tw - 52, 10, tw + 42, 32)
-			UiDraw.round_rect(self, pill, 16, Color(UiDraw.INK, 0.9), UiDraw.HAIRLINE, 1)
-			UiDraw.coin(self, pill.position + Vector2(16, 16), 8.5)
-			draw_string(fs, pill.position + Vector2(30, Typo.baseline(fs, 18, 32)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Pal.AMBER if Collection.balance() >= price else Pal.with_alpha(Pal.CREAM, 0.6))
-			UiDraw.icon(self, "lock", Vector2(24, 26), 20, Pal.with_alpha(Pal.CREAM, 0.6), 2.0)
-
-	func _draw_city(r: Rect2) -> void:
-		var pal := CityStyle.palette(item)
-		var top: Color = pal.sky_top
-		var low: Color = pal.sky_low
-		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
-			PackedColorArray([top, top, low, low]))
-		draw_circle(r.position + r.size * Vector2(0.7, 0.55), r.size.x * 0.11, Pal.with_alpha(pal.sun, 0.9))
-		var ink: Color = pal.ink
-		var base := r.end.y
-		var x0 := r.position.x
-		var w := r.size.x
-		var pts := PackedVector2Array([Vector2(x0, base)])
-		var hs := [0.42, 0.55, 0.36, 0.6, 0.45, 0.5, 0.38]
-		for i in hs.size():
-			var xa := x0 + w * float(i) / hs.size()
-			var xb := x0 + w * float(i + 1) / hs.size()
-			var hy: float = base - r.size.y * float(hs[i]) * 0.55
-			pts.append(Vector2(xa, hy))
-			pts.append(Vector2((xa + xb) * 0.5, hy - 10.0))
-			pts.append(Vector2(xb, hy))
-		pts.append(Vector2(r.end.x, base))
-		draw_colored_polygon(pts, ink)
-		var cx := x0 + w * 0.3
-		match item:
-			"istanbul":
-				draw_circle(Vector2(cx + 20, base - r.size.y * 0.42), 22, ink)
-				draw_rect(Rect2(cx - 14, base - r.size.y * 0.86, 6, r.size.y * 0.6), ink)
-				draw_colored_polygon(PackedVector2Array([Vector2(cx - 15, base - r.size.y * 0.86), Vector2(cx - 11, base - r.size.y * 0.98), Vector2(cx - 7, base - r.size.y * 0.86)]), ink)
-			"paris":
-				draw_colored_polygon(PackedVector2Array([Vector2(cx - 18, base - 20), Vector2(cx - 3, base - r.size.y * 0.92), Vector2(cx + 3, base - r.size.y * 0.92), Vector2(cx + 18, base - 20)]), ink)
-			_:
-				draw_rect(Rect2(cx - 8, base - r.size.y * 0.78, 16, r.size.y * 0.6), ink)
-				draw_colored_polygon(PackedVector2Array([Vector2(cx - 11, base - r.size.y * 0.78), Vector2(cx, base - r.size.y * 0.92), Vector2(cx + 11, base - r.size.y * 0.78)]), ink)
-				draw_circle(Vector2(cx, base - r.size.y * 0.66), 4, Pal.with_alpha(pal.sun, 0.8))
-		for i in 7:
-			var wx := x0 + 14.0 + float(i * 37 % int(maxf(w - 28.0, 1.0)))
-			draw_rect(Rect2(wx, base - 14.0 - float(i % 3) * 9.0, 4, 5), Pal.with_alpha(pal.lamp, 0.85))
+		UiDraw.round_rect(self, r.grow(-1.0), 22, UiDraw.PAPER_CARD)
+		var pic := Rect2(10, 8, size.x - 20, size.y - 92)
+		match group:
+			"cat":
+				var frame: Dictionary = CatArt.CATS.get(item, {}).get("frames", {}).get("portrait", {})
+				if not frame.is_empty():
+					var tex: Texture2D = ArtBuilding.tex(str(frame.path))
+					var s := minf(pic.size.x / float(tex.get_width()), pic.size.y / float(tex.get_height()))
+					var sz := Vector2(tex.get_width(), tex.get_height()) * s
+					draw_texture_rect(tex, Rect2(pic.get_center() - sz * 0.5, sz), false, Color(1, 1, 1, 1.0 if owned else 0.82))
+			"city":
+				CollectionCards.draw_building(self, item, pic)
+		var f := Typo.ui_semibold()
+		draw_string(f, Vector2(18, size.y - 50), caption, HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 21, UiDraw.PAPER_INK)
+		var fr := Typo.ui_regular()
+		var col := UiDraw.CLAY if selected else UiDraw.PAPER_MUTED
+		draw_string(fr, Vector2(18, size.y - 20), state_text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 18, col)
+		if not owned:
+			UiDraw.icon(self, "lock", Vector2(size.x - 26, 26), 18, UiDraw.PAPER_MUTED, 2.0)
+		if focused or has_focus():
+			UiDraw.round_rect(self, r.grow(-2.0), 22, Color(0, 0, 0, 0), UiDraw.CLAY, 2)
 
 
 ## In-page purchase confirmation: honest price and remaining balance.
@@ -414,13 +403,14 @@ class ConfirmSheet:
 		box.offset_top = 52
 		box.offset_bottom = -26
 		_panel.add_child(box)
-		_title = Typo.label("", Typo.heading(), 38, Pal.CREAM)
+		_title = Typo.label("", Typo.display(760.0, 144.0, 0.0, 0.0), 40, UiDraw.PAPER_INK)
 		_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(_title)
-		_body = Typo.label("", Typo.ui_regular(), 21, Pal.with_alpha(Pal.CREAM, 0.74))
+		_body = Typo.label("", Typo.ui_regular(), 21, UiDraw.PAPER_MUTED)
 		_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(_body)
 		_yes = SoftButton.new()
+		_yes.paper = true
 		_yes.custom_minimum_size = Vector2(0, 70)
 		_yes.font_size = 25
 		_yes.sound = "ui_confirm"
@@ -429,6 +419,7 @@ class ConfirmSheet:
 			confirmed.emit())
 		box.add_child(_yes)
 		_no = SoftButton.new()
+		_no.paper = true
 		_no.kind = SoftButton.Kind.GHOST
 		_no.custom_minimum_size = Vector2(0, 58)
 		_no.font_size = 22
@@ -450,4 +441,20 @@ class ConfirmSheet:
 		_panel.position = (size - _panel.size) * 0.5
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(Pal.DEEP_NAVY, 0.7))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(UiDraw.PAPER_INK, 0.45))
+
+
+## Shared drawing for world pictures: one painted building of the city,
+## fitted into a rect; returns where its flat roof centre lands.
+class CollectionCards:
+	static func draw_building(ci: CanvasItem, city: String, r: Rect2) -> Dictionary:
+		var names := ArtBuilding.names_for(city)
+		if names.is_empty():
+			return {"roof": r.get_center(), "scale": 1.0}
+		var c := ArtBuilding.calibration(names[0], false)
+		var img: Vector2 = c.size
+		var s := minf(r.size.x / img.x, r.size.y / img.y)
+		var origin := r.position + (r.size - img * s) * 0.5
+		ci.draw_texture_rect(ArtBuilding.texture(names[0]), Rect2(origin, img * s), false)
+		var roof: Vector2 = (c.top + c.right + c.front + c.left) * 0.25
+		return {"roof": origin + roof * s + Vector2(0, 4.0 * s), "scale": s}

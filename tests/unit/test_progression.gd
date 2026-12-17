@@ -89,3 +89,32 @@ func test_city_and_costumes_do_not_change_jump_geometry() -> void:
 		check_eq(styled.top_rect_local(), roof.def.top_rect_local())
 		check_eq(styled.facade_depth, roof.def.facade_depth)
 		check(a.next(roof, t) != null, "route still generated")
+
+
+func test_unlock_at_exact_and_insufficient_balance_persists() -> void:
+	for pick: Array in [["cat", "tuxedo"], ["scarf", "beret"], ["city", "istanbul"]]:
+		setup()
+		var s := ledger()
+		var group: String = pick[0]
+		var item: String = pick[1]
+		var price := CollectionCatalog.price(group, item)
+		var poor := s.state.duplicate(true)
+		poor.coins = price - 1
+		check(s.commit(poor), "seed balance")
+		check(not s.choose(group, item, true), item + " refused one coin short")
+		check_eq(int(s.state.coins), price - 1)
+		check(not s.has_item(group, item), item + " stays locked")
+		var exact := s.state.duplicate(true)
+		exact.coins = price
+		check(s.commit(exact), "seed exact balance")
+		# Selecting can also complete an achievement; that bonus is the only coin change.
+		var expected := s.state.duplicate(true)
+		expected.coins = 0
+		expected.owned[group].append(item)
+		expected.selected[group] = item
+		var bonus := AchievementBook.award(expected)
+		check(s.choose(group, item, true), item + " unlocks at the exact price")
+		check_eq(int(s.state.coins), bonus)
+		s = ledger()  # relaunch: read the saved slots again
+		check(s.has_item(group, item) and s.chosen(group) == item, item + " owned and equipped after relaunch")
+		check_eq(int(s.state.coins), bonus)

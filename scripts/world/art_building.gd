@@ -21,9 +21,24 @@ static var _textures: Dictionary = {}
 
 
 static func texture(name: String) -> Texture2D:
-	if not _textures.has(name):
-		_textures[name] = load(DIR + name + ".png")
-	return _textures[name]
+	return tex(DIR + name + ".png")
+
+
+## Cached art texture. Call [method warm] before the first draw: a texture
+## first loaded inside _draw() renders as plain white in GL Compatibility.
+static func tex(path: String) -> Texture2D:
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
+
+
+## Loads every painted building, portrait and pose once, outside drawing.
+static func warm() -> void:
+	for name: String in ArtCalibration.BUILDINGS:
+		texture(name)
+	for id: String in CatArt.CATS:
+		for frame: Dictionary in CatArt.CATS[id].frames.values():
+			tex(str(frame.path))
 
 
 static func names_for(city: String) -> Array[String]:

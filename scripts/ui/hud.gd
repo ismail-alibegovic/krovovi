@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
-## In-game heads-up display. Deliberately minimal: current score, personal
-## best, a small pause button, temporary perfect feedback, and the first-run
+## In-game heads-up display. One compact ink plate at the top holds the
+## score, the roof count, the personal best and the pause button; below it, temporary perfect feedback, and the first-run
 ## tutorial text that disappears after the first successful jump.
 
 signal pause_pressed
@@ -42,14 +42,13 @@ const BANNER_FONT := preload("res://assets/fonts/Fraunces-Variable.ttf")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_score_caption = Typo.label("SCORE", Typo.with_spacing(Typo.ui_medium(), 3.0), 21, Pal.with_alpha(Pal.AMBER, 0.95), HORIZONTAL_ALIGNMENT_LEFT, true)
+	_score_caption = Typo.label("SCORE", Typo.with_spacing(Typo.ui_semibold(), 2.0), 15, Pal.with_alpha(Pal.CREAM, 0.72), HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_score_caption)
-	_score_value = Typo.label("0", Typo.ui_semibold(), 76, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
-	_score_value.add_theme_constant_override("shadow_outline_size", 12)
+	_score_value = Typo.label("0", Typo.display(760.0, 144.0, 0.0, 0.0), 58, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_score_value)
-	_best_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 22, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_RIGHT, true)
+	_best_label = Typo.label("", Typo.ui_regular(), 21, Pal.with_alpha(Pal.CREAM, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
 	add_child(_best_label)
-	_progress_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 21, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_progress_label = Typo.label("", Typo.ui_regular(), 21, Pal.with_alpha(Pal.CREAM, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_progress_label)
 	_rank_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 2), 18, Pal.AMBER, HORIZONTAL_ALIGNMENT_CENTER, true)
 	add_child(_rank_label)
@@ -103,23 +102,30 @@ func _layout() -> void:
 	var h := size.y
 	if w < 10.0 or _score_value == null:
 		return
-	_score_caption.position = Vector2(38, safe_top)
-	_score_caption.size = Vector2(300, 26)
-	_score_value.position = Vector2(34, safe_top + 16)
-	_score_value.size = Vector2(420, 92)
-	_score_value.pivot_offset = Vector2(60, 46)
+	var plate := _plate()
+	_score_caption.position = plate.position + Vector2(24, 12)
+	_score_caption.size = Vector2(200, 20)
+	_score_value.position = plate.position + Vector2(22, 26)
+	_score_value.size = Vector2(170, 66)
+	_score_value.pivot_offset = Vector2(30, 36)
 	_pause_btn.size = Vector2(66, 66)
 	_pause_btn.position = Vector2(w - 38 - 66, safe_top - 6)
-	_best_label.position = Vector2(w - 38 - 320, safe_top + 68)
-	_best_label.size = Vector2(320, 32)
-	_progress_label.position = Vector2((w - 220.0) * 0.5, safe_top + 2.0)
-	_progress_label.size = Vector2(220, 32)
-	_rank_label.position = Vector2((w-260.0)*0.5,safe_top+35.0)
-	_rank_label.size = Vector2(260,26)
+	_progress_label.position = Vector2(plate.position.x + 176, plate.get_center().y - 16)
+	_progress_label.size = Vector2(170, 32)
+	_best_label.position = Vector2(_pause_btn.position.x - 16 - 170, plate.get_center().y - 16)
+	_best_label.size = Vector2(170, 32)
+	_rank_label.position = Vector2((w - 260.0) * 0.5, plate.end.y + 8.0)
+	_rank_label.size = Vector2(260, 26)
+	queue_redraw()
 	_tutorial_label.position = Vector2(0, h - safe_bottom - 176)
 	_tutorial_label.size = Vector2(w, 62)
 	_hint_label.position = Vector2(0, h - safe_bottom - 100)
 	_hint_label.size = Vector2(w, 36)
+
+
+## The ink plate behind the top row; the pause button keeps its old centre.
+func _plate() -> Rect2:
+	return Rect2(22, safe_top - 22, size.x - 44, 98)
 
 
 func reset() -> void:
@@ -184,7 +190,7 @@ func _draw_streak() -> void:
 	if _streak <= 0 or _score_value == null:
 		return
 	var filled := (_streak - 1) % 3 + 1
-	var y := _score_value.position.y + 98.0
+	var y := _plate().end.y + 18.0
 	for i in 3:
 		var c := Vector2(48.0 + float(i) * 26.0, y)
 		var on := i < filled
@@ -216,6 +222,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	UiDraw.ink_plate(self, _plate(), 24, 0.9)
 	_draw_streak()
 	if _banner_t <= 0.0 or _banner_text == "":
 		return

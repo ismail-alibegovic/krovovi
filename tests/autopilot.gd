@@ -343,7 +343,7 @@ func _run_integration() -> void:
 	# Menu basics.
 	_check("menu_visible_at_start", main.menu.visible and not main.hud.visible and not main.game.visible)
 	_check("bonus_locked_on_fresh_install", main.menu._bonus_btn.disabled and not Save.bonus_unlocked())
-	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.classic"))
+	_check("menu_brand_text", main.menu._wordmark.text == "Krovovi" and main.menu._subtitle.text.begins_with(Loc.t("collection.item." + Collection.selected("city"))) and main.menu._play_btn.text == Loc.t("menu.classic"))
 
 	# Language switching updates the menu text immediately.
 	var en_play := main.menu._play_btn.text

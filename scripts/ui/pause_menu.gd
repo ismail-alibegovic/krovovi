@@ -28,7 +28,7 @@ func _build_content() -> void:
 	_menu_btn.icon_name = "home"
 	add_spacer(4)
 	add_separator()
-	var box := add_inset(Color(0.05, 0.07, 0.13, 0.42))
+	var box := add_inset()
 	_settings = SettingsPanel.new()
 	_settings.setup(["music_on", "sfx_on", "haptics_on", "language"])
 	box.add_child(_settings)
