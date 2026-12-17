@@ -49,6 +49,11 @@ ENDLESS_OUT="$(run_headless --fixed-fps 60 res://tests/endless_integration.tscn)
 echo "$ENDLESS_OUT" | grep -E "ENDLESS_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$ENDLESS_OUT" | grep -E -q "ENDLESS_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> Daily scene integration (fixed 60 FPS)"
+CHALLENGE_OUT="$(run_headless --fixed-fps 60 res://tests/challenge_integration.tscn)"
+echo "$CHALLENGE_OUT" | grep -E "CHALLENGE_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$CHALLENGE_OUT" | grep -E -q "CHALLENGE_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
 for arg in "$@"; do
 	case "$arg" in
 		--shots)

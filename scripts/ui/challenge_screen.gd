@@ -1,0 +1,244 @@
+class_name ChallengeScreen
+extends ModalOverlay
+
+signal play(mode: String, seed: int)
+var _which := "challenge"
+var _tabs: Array[SoftButton] = []
+var _challenge: VBoxContainer
+var _statistics: VBoxContainer
+var _achievement: VBoxContainer
+var _intro: Label
+var _daily: Label
+var _weekly: Label
+var _daily_button: SoftButton
+var _weekly_button: SoftButton
+var _friend: LineEdit
+var _friend_button: SoftButton
+var _back: SoftButton
+var _rows := {}
+var _achievement_rows: Dictionary = {}
+var _last_tick := -1
+
+
+func _init() -> void:
+	_max_width = 650
+	_pad_x = 31
+	_pad_top = 32
+	_pad_bottom = 28
+
+
+func _build_content() -> void:
+	_intro = add_caption("")
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 7)
+	content.add_child(tabs)
+	for id: String in ["challenge", "stats", "achievements"]:
+		var tab := _tab_button()
+		tab.pressed.connect(_set_tab.bind(id))
+		tabs.add_child(tab)
+		_tabs.append(tab)
+	_challenge = VBoxContainer.new()
+	_challenge.add_theme_constant_override("separation", 11)
+	content.add_child(_challenge)
+	_daily = _label(_challenge, 26)
+	_daily_button = _tab_button()
+	_daily_button.kind = SoftButton.Kind.PRIMARY
+	_daily_button.pressed.connect(func(): _play("daily", -1))
+	_challenge.add_child(_daily_button)
+	_weekly = _label(_challenge, 24)
+	_weekly_button = _tab_button()
+	_weekly_button.pressed.connect(func(): _play("weekly", -1))
+	_challenge.add_child(_weekly_button)
+	var friend_row := HBoxContainer.new()
+	friend_row.add_theme_constant_override("separation", 8)
+	_challenge.add_child(friend_row)
+	_friend = LineEdit.new()
+	_friend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_friend.max_length = 15
+	_friend.add_theme_font_override("font", Typo.ui_medium())
+	_friend.add_theme_font_size_override("font_size", 24)
+	_friend.text_changed.connect(func(_v): _refresh_friend())
+	friend_row.add_child(_friend)
+	_friend_button = _tab_button()
+	_friend_button.size_flags_horizontal = Control.SIZE_FILL
+	_friend_button.custom_minimum_size.x = 128
+	_friend_button.pressed.connect(func(): _play("friend", ChallengeRules.decode_friend_code(_friend.text)))
+	friend_row.add_child(_friend_button)
+
+	_statistics = VBoxContainer.new()
+	_statistics.add_theme_constant_override("separation", 8)
+	content.add_child(_statistics)
+	for id in ["runs", "roofs", "streak", "perfects", "mode_bests", "challenge_bests", "owned", "completed", "achievement_count"]:
+		_rows[id] = _label(_statistics, 24)
+	_achievement = VBoxContainer.new()
+	content.add_child(_achievement)
+	var scrolling := ScrollContainer.new()
+	scrolling.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scrolling.custom_minimum_size.y = 508
+	_achievement.add_child(scrolling)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 12)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scrolling.add_child(list)
+	for e: Array in AchievementBook.ENTRIES:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		list.add_child(row)
+		var badge := AchievementBadge.new()
+		badge.glyph = e[4]
+		row.add_child(badge)
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 1)
+		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(stack)
+		var title := _label(stack, 25, HORIZONTAL_ALIGNMENT_LEFT)
+		var detail := _label(stack, 19, HORIZONTAL_ALIGNMENT_LEFT, Pal.LAVENDER)
+		_achievement_rows[e[0]] = [badge, title, detail]
+	_back = add_button("", SoftButton.Kind.SECONDARY, "back", 65, 25)
+	action.connect(func(_id): close())
+
+
+func _tab_button() -> SoftButton:
+	var b := SoftButton.new()
+	b.font_size = 22
+	b.kind = SoftButton.Kind.SECONDARY
+	b.custom_minimum_size = Vector2(0, 61)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
+func _label(host: Control, size_px: int, align := HORIZONTAL_ALIGNMENT_CENTER, color: Color = Pal.CREAM) -> Label:
+	var l := Typo.label("", Typo.ui_medium(), size_px, color, align)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.add_child(l)
+	return l
+
+
+func _play(mode: String, seed: int) -> void:
+	if mode == "friend" and seed < 0:
+		return
+	close_immediately()
+	play.emit(mode, seed)
+
+
+func _refresh_friend() -> void:
+	if is_instance_valid(_friend_button):
+		_friend_button.disabled = ChallengeRules.decode_friend_code(_friend.text) < 0
+
+
+func _set_tab(id: String) -> void:
+	_which = id
+	refresh_texts()
+
+
+func show_panel() -> void:
+	get_viewport().gui_release_focus()
+	_which = "challenge"
+	open()
+
+
+func refresh_texts() -> void:
+	if not is_instance_valid(_intro):
+		return
+	var ids := ["challenge", "stats", "achievements"]
+	for i in ids.size():
+		_tabs[i].text = Loc.t("challenge.tab." + ids[i])
+		_tabs[i].kind = SoftButton.Kind.PRIMARY if ids[i] == _which else SoftButton.Kind.SECONDARY
+	_challenge.visible = _which == "challenge"
+	_statistics.visible = _which == "stats"
+	_achievement.visible = _which == "achievements"
+	_intro.text = Loc.t("challenge.local")
+	_daily_button.text = Loc.t("challenge.play_daily")
+	_friend.placeholder_text = "KRV1-00000000"
+	_friend_button.text = Loc.t("challenge.join")
+	_friend.tooltip_text = Loc.t("challenge.practice")
+	_back.text = Loc.t("collection.back")
+	_refresh_friend()
+	_refresh_periods(int(Time.get_unix_time_from_system()))
+	if _which == "stats":
+		_refresh_stats()
+	if _which == "achievements":
+		_refresh_achievements()
+	_queue_layout()
+
+
+func _refresh_periods(now: int) -> void:
+	var today := ChallengeRules.daily(now)
+	var week := ChallengeRules.weekly(now)
+	var local: Dictionary = Collection.ledger.state
+	var d_best := int(local.daily.best) if today.id == int(local.daily.period) else 0
+	var d_done: bool = today.id == int(local.daily.period) and bool(local.daily.awarded)
+	var w_progress := int(local.weekly.progress) if week.id == int(local.weekly.period) else 0
+	var w_done: bool = week.id == int(local.weekly.period) and bool(local.weekly.awarded)
+	_daily.text = Loc.t("challenge.daily_status", [d_best, ChallengeRules.remaining(today.ends, now), Loc.t("challenge.earned") if d_done else Loc.t("challenge.goal_daily", [ChallengeRules.DAILY_ROOFS, ChallengeRules.DAILY_REWARD])])
+	_weekly.text = Loc.t("challenge.weekly_status", [Loc.t("challenge.goal." + str(week.kind)), w_progress, week.target, ChallengeRules.remaining(week.ends, now), Loc.t("challenge.earned") if w_done else "+%d" % ChallengeRules.WEEKLY_REWARD])
+	_weekly_button.visible = week.kind == "route"
+	_weekly_button.text = Loc.t("challenge.play_weekly")
+
+
+func _refresh_stats() -> void:
+	var local: Dictionary = Collection.ledger.state
+	for id in ["runs", "roofs", "streak", "perfects"]:
+		_rows[id].text = Loc.t("challenge.stat." + id, [int(local.stats[id])])
+	_rows.mode_bests.text = Loc.t("challenge.stat.mode_bests", [Save.best_score(), Save.best_score("bonus"), Save.best_score("endless")])
+	_rows.challenge_bests.text = Loc.t("challenge.stat.challenge_bests", [int(local.stats.daily_best), int(local.stats.weekly_best)])
+	_rows.owned.text = Loc.t("challenge.stat.owned", [local.owned.city.size(), local.owned.cat.size()])
+	_rows.completed.text = Loc.t("challenge.stat.completed", [int(local.stats.dailies), int(local.stats.weeklies)])
+	_rows.achievement_count.text = Loc.t("challenge.stat.achievement_count", [local.achievements.size(), AchievementBook.ENTRIES.size()])
+
+
+func _refresh_achievements() -> void:
+	var local: Dictionary = Collection.ledger.state
+	for e: Array in AchievementBook.ENTRIES:
+		var row: Array = _achievement_rows[e[0]]
+		var progress := mini(AchievementBook.value(e[1], local), int(e[2]))
+		row[0].done = local.achievements.has(e[0])
+		row[0].queue_redraw()
+		row[1].text = Loc.t("achievement." + str(e[0]) + ".name") + "  %d/%d" % [progress, e[2]]
+		row[2].text = Loc.t("achievement." + str(e[0]) + ".desc") + ("  ·  +%d" % e[3] if e[3] else "")
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if is_open() and _which == "challenge":
+		var now := int(Time.get_unix_time_from_system())
+		if now != _last_tick:
+			_last_tick = now
+			_refresh_periods(now)
+
+
+class AchievementBadge:
+	extends Control
+	var glyph: int
+	var done := false
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(58, 56)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center := Vector2(29, 28)
+		var ink := Pal.AMBER if done else Pal.LAVENDER
+		draw_circle(center, 24, Pal.with_alpha(ink, 0.15), true, -1.0, true)
+		draw_arc(center, 23, -PI, PI, 24, Pal.with_alpha(ink, 0.65), 1.4, true)
+		match glyph:
+			2, 8, 9:
+				draw_arc(center, 10, 0.28, 5.2, 20, ink, 2.3, true)
+				UiDraw.sparkle(self, center + Vector2(8, -6), 5.0 + (glyph % 3) * 2, ink)
+			3, 6, 14:
+				draw_circle(center + Vector2(0, 5), 5 + glyph % 3, ink)
+				for i in range(-1, 2):
+					draw_circle(center + Vector2(i * 7, -4 - abs(i) * -2), 2.8, ink)
+			5, 7, 10:
+				draw_arc(center, 11, 0, TAU, 20, ink, 1.7, true)
+				draw_line(center - Vector2(10, 0), center + Vector2(10, 0), ink, 1.6, true)
+				draw_arc(center, 6 + glyph % 4, -PI / 2, PI / 2, 14, ink, 1.6, true)
+			4, 11, 13:
+				UiDraw.sparkle(self, center, 12.0, ink)
+				draw_circle(center + Vector2(8, -8), 1 + glyph % 3, ink)
+			15:
+				draw_polyline(PackedVector2Array([center + Vector2(-11,-7), center + Vector2(10,-7), center + Vector2(5,0), center + Vector2(7,10), center + Vector2(-2,10), center + Vector2(-4,0)]), ink, 2.2, true)
+			_:
+				var rise := 5 + glyph % 7
+				draw_polyline(PackedVector2Array([center + Vector2(-13,3), center + Vector2(0,-rise), center + Vector2(12,3), center + Vector2(8,3),center + Vector2(8,10), center + Vector2(-8,10), center + Vector2(-8,3)]), ink, 2.2, true)

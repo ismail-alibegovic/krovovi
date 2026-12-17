@@ -29,6 +29,8 @@ enum Style { TERRACOTTA, TOWNHOUSE, FLAT_CHIMNEY, GARDEN, SKYLIGHT, TOWER }
 @export var decor_seed: int = 1
 ## Emits occasional chimney smoke puffs.
 @export var has_smoke: bool = false
+## Cosmetic façade treatment; never consulted by the route geometry.
+var city_detail := ""
 
 
 ## The full visual top surface in roof-local ground coordinates.

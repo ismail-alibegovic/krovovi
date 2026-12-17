@@ -18,6 +18,10 @@ var _perfects: int = 0
 var _total: int = 12
 var _t: float = 0.0
 
+var _coin_line: Label
+var _share_btn: SoftButton
+var _coins := 0
+
 
 func _init() -> void:
 	_accent = Pal.AMBER
@@ -61,14 +65,19 @@ func _build_content() -> void:
 	content.add_child(_perfect_label)
 	_progress_label = Typo.label("", Typo.ui_medium(), 21, Pal.with_alpha(Pal.CREAM, 0.84))
 	content.add_child(_progress_label)
+	_coin_line = add_caption("")
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
+	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
+	_share_btn.hide()
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, perfects: int, total_jumps: int, new_record: bool, route_id: String = "main") -> void:
+func show_result(score: int, best: int, perfects: int, total_jumps: int, new_record: bool, route_id: String = "main", earned: int = 0, shareable: bool = false) -> void:
 	_route_id = route_id
+	_coins = earned
+	_share_btn.visible = shareable
 	_perfects = perfects
 	_total = total_jumps
 	_score_value.text = str(score)
@@ -81,7 +90,7 @@ func show_result(score: int, best: int, perfects: int, total_jumps: int, new_rec
 
 func refresh_texts() -> void:
 	_title.text = Loc.t("complete.title")
-	_subtitle.text = Loc.t("complete.bonus_subtitle" if _route_id == "bonus" else "complete.main_subtitle")
+	_subtitle.text = Loc.t("challenge.complete" if _route_id in ["daily", "weekly"] else ("complete.bonus_subtitle" if _route_id == "bonus" else "complete.main_subtitle"))
 	_progress_label.text = Loc.t("result.roofs", [_total, _total])
 	_score_caption.text = Loc.t("complete.score").to_upper()
 	_best_caption.text = Loc.t("complete.best").to_upper()
@@ -89,6 +98,9 @@ func refresh_texts() -> void:
 	_record_chip.set_text(Loc.t("complete.new_record"))
 	_again_btn.text = Loc.t("complete.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
+	_coin_line.visible = _coins > 0
+	_coin_line.text = Loc.t("collection.result", [_coins])
+	_share_btn.text = Loc.t("share.menu")
 	_menu_btn.text = Loc.t("complete.menu")
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
 	_layout_card.call_deferred()

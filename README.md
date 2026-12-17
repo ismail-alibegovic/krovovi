@@ -60,6 +60,12 @@ Preview three city themes, six cat coats and two scarves. Coins come from playin
 Sarajevo is free and remains the home of Classic. See
 [the M2 collection, save design and screenshot comparison](docs/COLLECTION.md).
 
+### Challenges and sharing
+
+Daily/weekly challenges work offline with UTC seeds. Share a local Endless or
+Daily score as a 9:16 or square PNG, or copy a code for unranked practice. See
+[the M3 challenge rules, screenshots, and verification](docs/CHALLENGES.md).
+
 ### Controls
 
 | Input | Action |

@@ -67,13 +67,14 @@ func _build_content() -> void:
 	navigation.add_child(copy)
 	_item_name = Typo.label("", Typo.heading_soft(), 37, Pal.CREAM)
 	copy.add_child(_item_name)
-	_index = Typo.label("", Typo.ui_medium(), 18, Pal.LAVENDER)
+	_index = Typo.label("", Typo.ui_medium(), 22, Pal.CREAM)
 	copy.add_child(_index)
 	_next = _small_button("›", func(): _move(1), false)
 	navigation.add_child(_next)
 	_item_note = add_subtitle("", 23, Pal.CREAM)
 	_use = add_button("", SoftButton.Kind.PRIMARY, "use", 72, 27)
-	_status = add_subtitle("", 18, Pal.AMBER)
+	_status = add_subtitle("", 21, Pal.AMBER)
+	_status.hide()
 	_back = add_button("", SoftButton.Kind.SECONDARY, "close", 65, 26)
 	action.connect(_on_action)
 
@@ -164,4 +165,5 @@ func refresh_texts() -> void:
 		_item_note.text = Loc.t("collection.city." + current_item)
 	else:
 		_item_note.text = Loc.t("collection.cosmetic")
+	_status.visible = not _status.text.is_empty()
 	_queue_layout()

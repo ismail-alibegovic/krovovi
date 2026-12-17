@@ -6,6 +6,10 @@ var ledger := ProgressionStore.new()
 
 func _ready() -> void:
 	ledger.read()
+	ledger.import_legacy(
+		int(Save.get_value("runs_played")) + int(Save.get_value("bonus_runs_played")) + int(Save.get_value("endless_runs_played")),
+		int(Save.get_value("route_completions")), int(Save.get_value("bonus_route_completions")))
+
 
 
 func selected(group: String) -> String:
@@ -32,3 +36,7 @@ func choose(group: String, item: String, purchase: bool = false) -> bool:
 		return false
 	changed.emit()
 	return true
+
+func finish(run: int, summary: Dictionary, now: int) -> Dictionary:
+	var result := ledger.finish(run, summary, now)
+	return result

@@ -197,6 +197,39 @@ func _draw_facade() -> void:
 	# Windows and per-style facade features.
 	_draw_facade_windows()
 	_draw_facade_details()
+	_draw_city_trim(L, B, R)
+
+
+func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
+	if def.city_detail.is_empty():
+		return
+	for side: Array in [[left, corner], [corner, right]]:
+		var a: Vector2 = side[0]
+		var b: Vector2 = side[1]
+		if def.city_detail == "istanbul":
+			# Projecting timber lattice on the upper façade, not the jump plane.
+			var rail := Vector2(0, 18)
+			var lower := Vector2(0, 35)
+			var timber := _a(def.wall_color.darkened(0.51), 0.72)
+			draw_line(a.lerp(b, 0.08) + rail, a.lerp(b, 0.92) + rail, timber, 3.8, true)
+			draw_line(a.lerp(b, 0.10) + lower, a.lerp(b, 0.90) + lower, timber, 2.5, true)
+			for n in range(1, 10):
+				var q := a.lerp(b, n / 10.0)
+				draw_line(q + rail, q + lower, timber, 1.8, true)
+				if n < 9:
+					draw_line(q + rail, a.lerp(b, (n + 1) / 10.0) + lower, timber, 1.05, true)
+		elif def.city_detail == "paris":
+			# Continuous limestone band and wrought-iron window balconies.
+			var stone := _a(def.wall_color.lightened(0.32), 0.85)
+			var iron := _a(Pal.DEEP_NAVY, 0.69)
+			draw_line(a + Vector2(0, 10), b + Vector2(0, 10), stone, 3.1, true)
+			draw_line(a + Vector2(0, 67), b + Vector2(0, 67), stone, 2.7, true)
+			for j in range(1, 4):
+				var q := a.lerp(b, j / 4.0) + Vector2(0, 49)
+				draw_line(q - Vector2(11, 2), q + Vector2(11, 2), iron, 2.0, true)
+				draw_line(q - Vector2(11, -7), q + Vector2(11, 11), iron, 1.5, true)
+				for x in [-8, -4, 0, 4, 8]:
+					draw_line(q + Vector2(x, x * 0.16), q + Vector2(x, 9 + x * 0.16), iron, 1.0, true)
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:

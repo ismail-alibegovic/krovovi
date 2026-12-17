@@ -8,6 +8,7 @@ signal play_pressed
 signal bonus_pressed
 signal endless_pressed
 signal collection_pressed
+signal challenges_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -25,6 +26,7 @@ var _endless_btn: SoftButton
 var _bonus_btn: SoftButton
 var _bonus_note: Label
 var _collection_btn: SoftButton
+var _challenge_btn: SoftButton
 var safe_top := 52.0
 var safe_bottom := 36.0
 var _panel: MenuPanel
@@ -85,10 +87,18 @@ func _build_ui() -> void:
 
 	_collection_btn = SoftButton.new()
 	_collection_btn.name = "Collection"
+	_collection_btn.custom_minimum_size = Vector2(210, 56)
 	_collection_btn.kind = SoftButton.Kind.SECONDARY
 	_collection_btn.font_size = 23
 	_collection_btn.pressed.connect(func(): collection_pressed.emit())
 	add_child(_collection_btn)
+	_challenge_btn = SoftButton.new()
+	_challenge_btn.name = "Challenges"
+	_challenge_btn.custom_minimum_size = Vector2(210, 56)
+	_challenge_btn.kind = SoftButton.Kind.SECONDARY
+	_challenge_btn.font_size = 23
+	_challenge_btn.pressed.connect(func(): challenges_pressed.emit())
+	add_child(_challenge_btn)
 
 	_best_chip = BestChip.new()
 	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -139,6 +149,7 @@ func release_menu_focus() -> void:
 func refresh() -> void:
 	_overline.text = Loc.t("collection.item." + Collection.selected("city")).to_upper() + " · " + Loc.t("collection.dusk")
 	_collection_btn.text = Loc.t("collection.menu", [Collection.balance()])
+	_challenge_btn.text = Loc.t("challenge.menu")
 	_cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
 	_roof.def = CollectionCatalog.dress_roof(_roof.geometry.def, Collection.selected("city"))
 	_roof.queue_redraw()
@@ -201,8 +212,10 @@ func _layout() -> void:
 	var chip_size := Vector2(318, 50)
 	_best_chip.size = chip_size
 	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
-	_collection_btn.size = Vector2(318, 48)
-	_collection_btn.position = Vector2(cx - 159.0, top + 282.0)
+	_collection_btn.size = Vector2(210, 56)
+	_collection_btn.position = Vector2(cx - 215.0, top + 280.0)
+	_challenge_btn.size = Vector2(210, 56)
+	_challenge_btn.position = Vector2(cx + 5.0, top + 280.0)
 
 	# Bottom block: Play, then the settings panel.
 	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - maxf(BOTTOM_MARGIN, safe_bottom - 12.0) - PANEL_SIZE.y)
