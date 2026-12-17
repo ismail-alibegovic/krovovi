@@ -20,7 +20,7 @@ returns jsonb language plpgsql security invoker set search_path='' as $$
 declare existing k4.purchase_qa;
 declare changed_count int;
 begin
- if not (select enabled from k4.ad_qa_flags) then return jsonb_build_object('error','disabled'); end if;
+ if not coalesce((select enabled from k4.ad_qa_flags), false) then return jsonb_build_object('error','disabled'); end if;
  if p_owner is null or p_provider is null or p_reference is null or p_product is null or p_event is null
     or p_provider not in ('apple_test','google_test') or p_reference !~ '^[a-f0-9]{32,64}$'
     or p_product not in ('remove_interstitial','cosmetic_pack','city_pack','theme_pack')
@@ -52,7 +52,7 @@ end $$;
 
 create function public.k5_restore_qa(p_owner uuid)
 returns jsonb language sql stable security invoker set search_path='' as $$
- select case when not (select enabled from k4.ad_qa_flags)
+ select case when not coalesce((select enabled from k4.ad_qa_flags), false)
    then jsonb_build_object('error','disabled')
    else jsonb_build_object('test_only',true,'entitlements',coalesce((select jsonb_agg(product order by product)
    from (select distinct product from k4.purchase_qa where owner=p_owner and not refunded) p),'[]'::jsonb)) end

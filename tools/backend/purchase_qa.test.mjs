@@ -24,7 +24,10 @@ test('sandbox-only purchase verification boundary, refund tombstones, ownership 
  try {
   await run(null,'update k4.ad_qa_flags set enabled=false');
   assert.equal((await receipt(ref,'verified')).error,'disabled');
-  await run(null,'update k4.ad_qa_flags set enabled=true');
+  await run(null,'delete from k4.ad_qa_flags');
+  assert.equal((await receipt(ref,'verified')).error,'disabled');
+  assert.equal((await restore(A)).error,'disabled');
+  await run(null,'insert into k4.ad_qa_flags(enabled) values(true)');
   await assert.rejects(receipt(ref,'verified',A,'city_pack','authenticated'),{code:'42501'});
   await assert.rejects(run('anon','select * from k4.purchase_qa'),{code:'42501'});
   const batch=await Promise.all(Array.from({length:6},()=>receipt(ref,'verified')));

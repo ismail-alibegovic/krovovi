@@ -29,7 +29,10 @@ test("sandbox SSV is signed, default off, atomic and never credits the wallet",a
  const req=randomUUID();
  assert.equal((await off.reserve(a,req,"revive",unit)).error,"disabled");
  assert.equal((await lab.reserve(a,req,"revive",unit)).error,"disabled");
- await pool.query("update k4.ad_qa_flags set enabled=true");
+ await pool.query("delete from k4.ad_qa_flags");
+ assert.equal((await lab.reserve(a,req,"revive",unit)).error,"disabled");
+ await pool.query("insert into k4.ad_qa_flags(enabled) values(true)");
+ assert.equal((await rpc("k5_reserve",{p_owner:a,p_request:req,p_slot:null,p_unit:unit})).error,"invalid");
  const first=await lab.reserve(a,req,"revive",unit);
  assert.equal((await lab.reserve(a,req,"revive",unit)).nonce,first.nonce);
  assert.equal((await lab.reserve(a,req,"cosmetic",unit)).error,"idempotency_conflict");
@@ -47,6 +50,8 @@ test("sandbox SSV is signed, default off, atomic and never credits the wallet",a
  assert(two.every(x=>x.accepted&&x.test_only));
  assert.equal(two.filter(x=>x.duplicate===false).length,1);
  assert.equal((await lab.accept(callback(second.nonce))).error,"receipt_reused");
+ assert.equal((await lab.accept(callback(second.nonce,tx.toUpperCase()))).error,"receipt_reused");
+ assert.equal((await rpc("k5_accept",{p_nonce:second.nonce,p_receipt:null,p_unit:unit,p_event_ms:Date.now()})).error,"invalid");
  assert.equal((await lab.accept(callback(first.nonce,"b".repeat(32)))).error,"already_consumed");
  assert.equal((await lab.accept(callback(second.nonce,"c".repeat(32),Date.now()-500000))).error,"unverified");
  assert.equal(Number((await pool.query("select count(*) from k4.commerce_events")).rows[0].count),1);

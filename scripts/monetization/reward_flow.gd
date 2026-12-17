@@ -48,7 +48,7 @@ func set_provider(next: KrovoviAdProvider) -> void:
 
 
 func can_offer(placement: String) -> bool:
-	return allowed and not busy and placement in PLACEMENTS and is_instance_valid(provider) and provider.permits_requests and provider.is_ready(placement)
+	return allowed and not busy and impressions < policy.max_ads and (placement == "interstitial" or policy.rewarded) and placement in PLACEMENTS and is_instance_valid(provider) and provider.permits_requests and provider.is_ready(placement)
 
 
 func can_interstitial(session_ms: int, rounds: int, natural_break: bool) -> bool:

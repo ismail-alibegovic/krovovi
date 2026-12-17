@@ -122,7 +122,7 @@ func _layout() -> void:
 
 
 func reset() -> void:
-	_rank_label.visible = ranked or assisted
+	refresh_texts()
 	_score_value.text = "0"
 	set_progress(0, 0)
 	_score_pop = 0.0

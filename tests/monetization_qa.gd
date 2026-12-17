@@ -83,6 +83,10 @@ func test_flow() -> void:
 	mock.ad_event.emit(9,"closed")
 	clock += flow.policy.cooldown_ms
 	check(not flow.can_interstitial(900000,8,true),"session cap enforced")
+	flow.policy.apply_test_flags({"max_ads": 0})
+	check(not flow.request("j","double"),"direct rewarded request respects global cap")
+	flow.policy.apply_test_flags({"max_ads": 5, "rewarded": false})
+	check(not flow.request("j","revive"),"direct request respects rewarded kill switch")
 	flow.queue_free()
 
 
@@ -151,6 +155,9 @@ func _run() -> void:
 	game.set_process(false)
 	drive(game,true)
 	check(game.index==1,"ordinary jump before any offer")
+	drive(game,true)
+	drive(game,true)
+	check(game.index==3,"three safe roofs earn a base reward")
 	drive(game,false)
 	check(main.game_over.is_open() and main.game_over._revive_btn.visible,"naturally lost local Endless offers test continue")
 	var original := Save.best_score("endless")
@@ -158,6 +165,18 @@ func _run() -> void:
 	var original_coins := Collection.balance()
 	var regular_runs := int(Collection.ledger.state.stats.runs)
 	var ctx := game.revive_context
+	main._on_result_action("ad_lab")
+	check(main.ad_lab.is_open() and Monetization.offer_allowed("double"),"actual loss opens isolated reward lab")
+	var base_reward := Monetization.base_coins
+	main._on_lab_offer("double")
+	var bonus_token := Monetization.flow._token
+	mock.ad_event.emit(bonus_token,"shown")
+	mock.ad_event.emit(bonus_token,"earned")
+	mock.ad_event.emit(bonus_token,"closed")
+	mock.ad_event.emit(bonus_token,"earned")
+	check(base_reward > 0 and Monetization.offers.coins == base_reward and Collection.balance() == original_coins,"double grants mock base coins exactly once")
+	check(not Monetization.take_offer("double"),"same result cannot claim base bonus twice")
+	main.ad_lab._choose("back")
 	main._on_result_action("revive")
 	check(Monetization.flow.busy and not game.is_running() and not main.game_over._again_btn.disabled,"only result card; free restart remains enabled")
 	var token := Monetization.flow._token
@@ -171,6 +190,10 @@ func _run() -> void:
 	check(Save.best_score("endless")==original and int(Save.get_value("assisted_best_score"))>original,"assisted best stored separately")
 	check(not main.game_over._revive_btn.visible and not main.game_over._share_btn.visible,"assisted round cannot repeat offer or share regular score")
 	check(Collection.balance()==original_coins and int(Collection.ledger.state.stats.runs)==regular_runs,"no double coins or standard stats")
+	main.hud.assisted = false
+	main.hud.ranked = true
+	main.hud.reset()
+	check(main.hud._rank_label.text == Loc.t("online.rank_hud"),"ranked HUD never inherits assisted label")
 	game.start_run("daily",77)
 	game.set_process(false)
 	drive(game,true)
@@ -186,6 +209,9 @@ func _run() -> void:
 	check(game.index==1,"online attempt first jump landed")
 	drive(game,false)
 	check(not main.game_over._revive_btn.visible,"no ranked revive")
+	main._break_wait = false
+	main._restart_from_result()
+	check(not game.is_running(), "stale deferred restart ignored after cancellation")
 	main.queue_free()
 	await get_tree().process_frame
 	print("MONETIZATION_QA: %d checks, %d failed" % [checks,failures])

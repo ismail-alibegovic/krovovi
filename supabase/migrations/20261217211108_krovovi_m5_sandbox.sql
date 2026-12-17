@@ -28,8 +28,8 @@ create function public.k5_reserve(p_owner uuid,p_request uuid,p_slot text,p_unit
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare out_row k4.ad_qa_reservations;
 begin
-  if not (select enabled from k4.ad_qa_flags) then return jsonb_build_object('error','disabled'); end if;
-  if p_slot not in ('revive','double','cosmetic') or p_unit not in ('5224354917','1712485313') then return jsonb_build_object('error','invalid'); end if;
+  if not coalesce((select enabled from k4.ad_qa_flags), false) then return jsonb_build_object('error','disabled'); end if;
+  if p_owner is null or p_request is null or p_slot is null or p_unit is null or p_slot not in ('revive','double','cosmetic') or p_unit not in ('5224354917','1712485313') then return jsonb_build_object('error','invalid'); end if;
   insert into k4.ad_qa_reservations(owner,request_id,slot,unit)
   values(p_owner,p_request,p_slot,p_unit) on conflict(owner,request_id) do nothing;
   select * into strict out_row from k4.ad_qa_reservations where owner=p_owner and request_id=p_request;
@@ -43,10 +43,12 @@ declare r k4.ad_qa_reservations;
 declare accepted text;
 declare provider_time timestamptz;
 begin
-  if not (select enabled from k4.ad_qa_flags) then return jsonb_build_object('error','disabled'); end if;
-  if p_nonce !~ '^[a-f0-9]{32}$' or p_receipt !~ '^[a-fA-F0-9]{16,80}$' or p_event_ms not between 1000000000000 and 4102444800000 then
+  if not coalesce((select enabled from k4.ad_qa_flags), false) then return jsonb_build_object('error','disabled'); end if;
+  if p_nonce is null or p_receipt is null or p_unit is null or p_event_ms is null or p_nonce !~ '^[a-f0-9]{32}$' or p_receipt !~ '^[a-fA-F0-9]{16,80}$' or p_event_ms not between 1000000000000 and 4102444800000 then
     return jsonb_build_object('error','invalid');
   end if;
+  -- Hex receipts have one canonical identity regardless of case.
+  p_receipt := lower(p_receipt);
   select * into r from k4.ad_qa_reservations where nonce=p_nonce for update;
   if not found or r.unit<>p_unit then return jsonb_build_object('error','not_found'); end if;
   if r.receipt is not null then

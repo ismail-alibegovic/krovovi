@@ -384,6 +384,9 @@ func _on_result_action(action_name: String) -> void:
 
 
 func _restart_from_result() -> void:
+	# A deferred ad callback must not restart after the player chose Menu.
+	if not _break_wait or _busy or not (game_over.is_open() or completion.is_open()):
+		return
 	_break_wait = false
 	ad_lab.close_immediately()
 	game_over.close_immediately()

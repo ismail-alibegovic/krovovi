@@ -30,37 +30,37 @@ run_headless() {
 STATUS=0
 
 echo "==> Unit tests"
-UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)"
+UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)" || STATUS=1
 echo "    $UNIT_OUT"
 echo "$UNIT_OUT" | grep -q "0 failed" || STATUS=1
 
 echo "==> UI smoke"
-UI_OUT="$(run_headless res://tests/ui_smoke.tscn | grep -E "^UI_SMOKE:" | tail -n 1)"
+UI_OUT="$(run_headless res://tests/ui_smoke.tscn | grep -E "^UI_SMOKE:" | tail -n 1)" || STATUS=1
 echo "    $UI_OUT"
 echo "$UI_OUT" | grep -q "0 failed" || STATUS=1
 
 echo "==> Integration autopilot (headless; takes a few minutes)"
-INTEG_OUT="$(run_headless --fixed-fps 60 res://tests/autopilot.tscn -- --mode=integration)"
+INTEG_OUT="$(run_headless --fixed-fps 60 res://tests/autopilot.tscn -- --mode=integration)" || STATUS=1
 echo "    $(echo "$INTEG_OUT" | grep -E "checks,|AUTOPILOT_DONE" | tr '\n' ' ')"
 echo "$INTEG_OUT" | grep -q "failures=0" || { STATUS=1; echo "$INTEG_OUT" | grep -E "FAIL|SCRIPT ERROR" | head -20; }
 
 echo "==> Endless seeded integration (fixed 60 FPS)"
-ENDLESS_OUT="$(run_headless --fixed-fps 60 res://tests/endless_integration.tscn)"
+ENDLESS_OUT="$(run_headless --fixed-fps 60 res://tests/endless_integration.tscn)" || STATUS=1
 echo "$ENDLESS_OUT" | grep -E "ENDLESS_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$ENDLESS_OUT" | grep -E -q "ENDLESS_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
 echo "==> Daily scene integration (fixed 60 FPS)"
-CHALLENGE_OUT="$(run_headless --fixed-fps 60 res://tests/challenge_integration.tscn)"
+CHALLENGE_OUT="$(run_headless --fixed-fps 60 res://tests/challenge_integration.tscn)" || STATUS=1
 echo "$CHALLENGE_OUT" | grep -E "CHALLENGE_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$CHALLENGE_OUT" | grep -E -q "CHALLENGE_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
 echo "==> Ranked replay parity"
-RANKED_OUT="$(run_headless --fixed-fps 60 res://tests/ranked_integration.tscn)"
+RANKED_OUT="$(run_headless --fixed-fps 60 res://tests/ranked_integration.tscn)" || STATUS=1
 echo "$RANKED_OUT" | grep -E "RANKED_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$RANKED_OUT" | grep -E -q "RANKED_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
 echo "==> Monetization offline mock"
-MONETIZATION_OUT="$(run_headless --fixed-fps 60 res://tests/monetization_qa.tscn)"
+MONETIZATION_OUT="$(run_headless --fixed-fps 60 res://tests/monetization_qa.tscn)" || STATUS=1
 echo "$MONETIZATION_OUT" | grep -E "MONETIZATION_QA|SCRIPT ERROR|ERROR:"
 echo "$MONETIZATION_OUT" | grep -E -q "MONETIZATION_QA: [0-9]+ checks, 0 failed" || STATUS=1
 
