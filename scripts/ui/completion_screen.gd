@@ -19,6 +19,8 @@ var _total: int = 12
 var _t: float = 0.0
 
 var _coin_line: Label
+## Set by Main: a cosmetic the player can now afford, or "".
+var unlock_hint := ""
 var _share_btn: SoftButton
 var _coins := 0
 
@@ -71,6 +73,12 @@ func _build_content() -> void:
 	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
 	_share_btn.hide()
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
+	_again_btn.icon_name = "restart"
+	_share_btn.icon_name = "share"
+	_menu_btn.icon_name = "home"
+	_share_btn.font_size = 24
+	_menu_btn.font_size = 24
+	pair_buttons([_menu_btn, _share_btn])
 	add_spacer(6)
 
 
@@ -98,8 +106,13 @@ func refresh_texts() -> void:
 	_record_chip.set_text(Loc.t("complete.new_record"))
 	_again_btn.text = Loc.t("complete.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
-	_coin_line.visible = _coins > 0
-	_coin_line.text = Loc.t("collection.result", [_coins])
+	var parts: Array[String] = []
+	if _coins > 0:
+		parts.append(Loc.t("collection.result", [_coins]))
+	if not unlock_hint.is_empty():
+		parts.append(unlock_hint)
+	_coin_line.visible = not parts.is_empty()
+	_coin_line.text = "  ·  ".join(parts)
 	_share_btn.text = Loc.t("share.menu")
 	_menu_btn.text = Loc.t("complete.menu")
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")

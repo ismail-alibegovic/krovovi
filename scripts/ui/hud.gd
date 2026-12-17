@@ -27,6 +27,8 @@ var _t: float = 0.0
 var _score_pop: float = 0.0
 var _tutorial_on: bool = false
 var _hint_text: String = ""
+## Perfect landings in a row; every third one earns the streak bonus.
+var _streak := 0
 
 # Perfect feedback banner.
 var _banner_text: String = ""
@@ -131,6 +133,7 @@ func reset() -> void:
 	_score_value.modulate = Color(1, 1, 1, 1)
 	_tutorial_on = false
 	_hint_text = ""
+	_streak = 0
 	queue_redraw()
 
 
@@ -152,6 +155,11 @@ func set_best(value: int) -> void:
 	_best_label.text = "%s  %d" % [Loc.t("hud.best"), value]
 
 
+func set_streak(count: int) -> void:
+	_streak = maxi(0, count)
+	queue_redraw()
+
+
 func show_banner(text: String, kind: int = 0) -> void:
 	_banner_text = text
 	_banner_kind = kind
@@ -169,6 +177,18 @@ func set_hint(text: String) -> void:
 	_hint_text = text
 	if text != "":
 		_hint_label.text = text
+
+
+## Three small roof marks under the score fill with each perfect landing.
+func _draw_streak() -> void:
+	if _streak <= 0 or _score_value == null:
+		return
+	var filled := (_streak - 1) % 3 + 1
+	var y := _score_value.position.y + 98.0
+	for i in 3:
+		var c := Vector2(48.0 + float(i) * 26.0, y)
+		var on := i < filled
+		UiDraw.roofline(self, c, 18.0, Pal.with_alpha(Pal.AMBER if on else Pal.CREAM, 0.95 if on else 0.3), 3.0 if on else 2.0)
 
 
 func _process(delta: float) -> void:
@@ -196,6 +216,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	_draw_streak()
 	if _banner_t <= 0.0 or _banner_text == "":
 		return
 	var k := 1.0 - _banner_t / _banner_dur

@@ -23,6 +23,9 @@ func _build_content() -> void:
 	_resume_btn = add_button("Resume", SoftButton.Kind.PRIMARY, "resume", 84.0, 31, "ui_confirm")
 	_restart_btn = add_button("Restart", SoftButton.Kind.SECONDARY, "restart", 78.0, 28)
 	_menu_btn = add_button("Main menu", SoftButton.Kind.GHOST, "menu", 68.0, 27)
+	_resume_btn.icon_name = "play"
+	_restart_btn.icon_name = "restart"
+	_menu_btn.icon_name = "home"
 	add_spacer(4)
 	add_separator()
 	var box := add_inset(Color(0.05, 0.07, 0.13, 0.42))

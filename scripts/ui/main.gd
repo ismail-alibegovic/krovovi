@@ -27,6 +27,8 @@ var online_screen: OnlineScreen
 var _next_ranked: Dictionary = {}
 var _share_result: Dictionary = {}
 var _friend_seed := -1
+var _run_start_best := 0
+var _record_cheered := false
 var fade: ColorRect
 
 var _route_id: String = "main"
@@ -317,6 +319,8 @@ func _start_run(instant: bool = false) -> void:
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
 	hud.set_best(Save.best_score(_route_id))
+	_run_start_best = Save.best_score(_route_id)
+	_record_cheered = false
 	game.visible = true
 	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
 	_next_ranked = {}
@@ -409,6 +413,11 @@ func _on_result_action(action_name: String) -> void:
 func _on_score_changed(score: int, best: int) -> void:
 	hud.set_score(score, true)
 	hud.set_best(best)
+	# Cheer once, the moment a run passes an existing personal best.
+	if not _record_cheered and _run_start_best > 0 and score > _run_start_best:
+		_record_cheered = true
+		hud.show_banner(Loc.t("gameover.new_record"), 3)
+		Audio.play_sfx("new_best")
 
 
 func _on_progress_changed(jumps: int, total_jumps: int, _perfects: int) -> void:
@@ -416,6 +425,7 @@ func _on_progress_changed(jumps: int, total_jumps: int, _perfects: int) -> void:
 
 
 func _on_perfect_feedback(streak_count: int, bonus: int) -> void:
+	hud.set_streak(streak_count)
 	if streak_count <= 0:
 		return
 	var text := Loc.t("feedback.perfect")
@@ -443,10 +453,25 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	_share_result = summary.duplicate(true) if _route_id in ["endless", "daily"] and summary.has("seed") else {}
 	var shareable := not _share_result.is_empty()
 	var coins := int(summary.get("coins_earned", 0))
+	game_over.unlock_hint = _ready_to_unlock()
+	completion.unlock_hint = game_over.unlock_hint
 	if kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
 	else:
 		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable)
+
+
+## Name of the cheapest locked cosmetic the player can now afford, or "".
+func _ready_to_unlock() -> String:
+	var best_id := ""
+	var best_price := 1 << 30
+	for group in ["cat", "scarf", "city"]:
+		for id: String in CollectionCatalog.entries(group):
+			var price := CollectionCatalog.price(group, id)
+			if not Collection.ledger.has_item(group, id) and price <= Collection.balance() and price < best_price:
+				best_id = id
+				best_price = price
+	return "" if best_id.is_empty() else Loc.t("result.unlock_ready", [Loc.t("collection.item." + best_id)])
 
 
 func _process(_delta: float) -> void:

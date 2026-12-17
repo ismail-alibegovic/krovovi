@@ -146,6 +146,14 @@ func _blend_pose(delta: float) -> void:
 	squint = _blend(squint, t["squint"], 15.0, delta)
 	mouth = _blend(mouth, t["mouth"], 15.0, delta)
 	tail_up = _blend(tail_up, t["tail_up"], 11.0, delta)
+	if state == State.IDLE or state == State.RESTING:
+		# Life while waiting: an ear flick every few seconds, a tail lift now and then.
+		var ph := fmod(_t, 4.7)
+		if ph < 0.28:
+			ears = maxf(ears, 0.55 * sin(ph / 0.28 * PI))
+		var tail_ph := fmod(_t + 1.9, 7.3)
+		if tail_ph < 0.9:
+			tail_up = maxf(tail_up, 0.4 * sin(tail_ph / 0.9 * PI))
 
 
 func _blend(current: float, target: float, rate: float, delta: float) -> float:

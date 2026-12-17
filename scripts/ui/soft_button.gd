@@ -107,7 +107,6 @@ func _draw() -> void:
 			if disabled:
 				fill = Color("5e6480")
 			UiDraw.round_rect(self, face, radius, fill)
-			UiDraw.roofline(self, Vector2(face.get_center().x, face.position.y + 9.0), 22.0, Color(0.35, 0.2, 0.1, 0.35), 1.6)
 			body = face
 		Kind.SECONDARY:
 			body.position.y += 2.0 * _press

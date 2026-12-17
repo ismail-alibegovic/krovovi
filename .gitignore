@@ -24,3 +24,4 @@ builds/ios/
 /supabase/functions/.env*
 /tools/backend/node_modules/
 docs/m55/wip/
+/tools/webtest/package*.json

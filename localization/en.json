@@ -243,5 +243,6 @@
 	"collection.item.flower": "Ear flower",
 	"collection.item.bandana": "Bandana",
 	"collection.item.bowtie": "Bow tie",
-	"collection.item.beret": "Beret"
+	"collection.item.beret": "Beret",
+	"result.unlock_ready": "%s ready to unlock"
 }

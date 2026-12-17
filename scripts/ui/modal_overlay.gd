@@ -225,6 +225,19 @@ func add_button(text: String, kind: SoftButton.Kind, action_name: String, height
 	return b
 
 
+## Puts already-added buttons side by side in one row (secondary actions).
+func pair_buttons(buttons: Array, height: float = 66.0) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	content.add_child(row)
+	for b: SoftButton in buttons:
+		content.remove_child(b)
+		row.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = height
+	return row
+
+
 func add_separator(strength: float = 0.14) -> void:
 	var line := ColorRect.new()
 	line.color = Pal.with_alpha(Pal.CREAM, strength)
