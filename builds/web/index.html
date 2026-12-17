@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+		<meta name="theme-color" content="#18243b">
+		<meta name="color-scheme" content="dark">
+		<meta name="description" content="KROVOVI (ROOFTOPS) - a tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="apple-mobile-web-app-title" content="KROVOVI">
+		<meta name="format-detection" content="telephone=no">
+		<title>KROVOVI — ROOFTOPS</title>
+		<style>
+:root {
+	--midnight: #18243b;
+	--deep: #0f1829;
+	--twilight: #344563;
+	--terracotta: #b86c52;
+	--amber: #f4c77d;
+	--cream: #f4e9d7;
+	--lavender: #777994;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+	margin: 0;
+	padding: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	background: var(--midnight);
+	overscroll-behavior: none;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: none;
+	position: fixed;
+	inset: 0;
+}
+
+body {
+	color: var(--cream);
+	font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#canvas {
+	display: block;
+	position: absolute;
+	top: 0;
+	left: 0;
+	outline: none;
+	touch-action: none;
+	background: var(--midnight);
+}
+
+#canvas:focus { outline: none; }
+
+/* ---------------------------------------------------------------- loader */
+#status {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+	background:
+		radial-gradient(120% 70% at 67% 96%, rgba(244, 199, 125, 0.30) 0%, rgba(184, 108, 82, 0.16) 32%, rgba(24, 36, 59, 0) 62%),
+		radial-gradient(90% 60% at 50% 8%, #22314f 0%, var(--midnight) 62%, var(--deep) 100%);
+	visibility: hidden;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+#status::before {
+	order: 1;
+	content: "KROVOVI";
+	font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+	font-weight: 700;
+	letter-spacing: 0.045em;
+	font-size: clamp(46px, 14.5vw, 108px);
+	line-height: 1;
+	color: var(--cream);
+	text-shadow: 0 6px 0 rgba(15, 24, 41, 0.45), 0 0 34px rgba(244, 199, 125, 0.18);
+	animation: krovovi-rise 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+#status::after {
+	order: 2;
+	content: "R O O F T O P S";
+	margin-top: 14px;
+	font-size: clamp(11px, 2.9vw, 16px);
+	letter-spacing: 0.34em;
+	text-indent: 0.34em;
+	color: rgba(244, 233, 215, 0.72);
+	animation: krovovi-rise 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+#status-splash { display: none !important; }
+
+#status-progress {
+	order: 3;
+	display: none;
+	position: relative;
+	margin-top: clamp(28px, 6vh, 44px);
+	width: min(230px, 46vw);
+	height: 4px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba(244, 233, 215, 0.14);
+	overflow: hidden;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+#status-progress::-webkit-progress-bar { background: rgba(244, 233, 215, 0.14); border-radius: 999px; }
+#status-progress::-webkit-progress-value { background: linear-gradient(90deg, var(--terracotta), var(--amber)); border-radius: 999px; }
+#status-progress::-moz-progress-bar { background: linear-gradient(90deg, var(--terracotta), var(--amber)); border-radius: 999px; }
+
+#status-notice {
+	order: 4;
+	display: none;
+	position: relative;
+	max-width: min(440px, 86vw);
+	margin-top: 26px;
+	padding: 16px 20px;
+	border-radius: 16px;
+	border: 1px solid rgba(184, 108, 82, 0.7);
+	background: rgba(15, 24, 41, 0.82);
+	color: var(--cream);
+	font-size: 14px;
+	line-height: 1.45;
+	text-align: center;
+	white-space: pre-line;
+}
+
+@keyframes krovovi-rise {
+	from { opacity: 0.4; transform: translateY(10px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#status::before, #status::after { animation: none; }
+}
+
+/* Landscape phones: keep the loader compact. */
+@media (max-height: 480px) {
+	#status::before { font-size: clamp(36px, 9vh, 64px); }
+	#status::after { margin-top: 8px; }
+	#status-progress { margin-top: 18px; }
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--false use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1804276,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+

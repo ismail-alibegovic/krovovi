@@ -1,0 +1,71 @@
+screenshot web_iphone_00_loading.png
+[iPhone 13] viewport 390x844 scale=0.542 design=720x1558
+PASS  web_iphone: css_touch_action_none "none"
+PASS  web_iphone: css_overscroll_and_select_blocked 
+PASS  web_iphone: viewport_meta_cover_no_zoom 
+screenshot web_iphone_01_menu.png
+PASS  web_iphone: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+screenshot web_iphone_02_gameplay.png
+PASS  web_iphone: tap_play_enters_gameplay diff=30.7%
+PASS  web_iphone: no_modal_in_gameplay 
+screenshot web_iphone_03_auto_paused.png
+PASS  web_iphone: visibility_hidden_pauses diff=64.4%
+PASS  web_iphone: pause_card_has_resume_button {"x":194.89936567497543,"y":357.5,"h":39,"w":232,"dpr":3}
+PASS  web_iphone: tap_outside_pause_card_does_nothing 
+screenshot web_iphone_04_resumed.png
+PASS  web_iphone: tap_resume_returns_to_game 
+screenshot web_iphone_05_after_jump1.png
+PASS  web_iphone: hold_release_lands_and_keeps_playing null
+PASS  web_iphone: score_region_changed_after_jump diff=3.6%
+screenshot web_iphone_06_charging.png
+screenshot web_iphone_07_game_over.png
+PASS  web_iphone: overcharged_jump_ends_in_game_over {"x":194.86494092383091,"y":511.1666666666667,"h":39,"w":241,"dpr":3}
+screenshot web_iphone_08_play_again.png
+PASS  web_iphone: tap_play_again_restarts 
+PASS  web_iphone: no_console_errors 
+PASS  web_iphone: no_failed_requests 
+screenshot web_android_00_loading.png
+[Pixel 5] viewport 393x851 scale=0.546 design=720x1559
+PASS  web_android: css_touch_action_none "none"
+PASS  web_android: css_overscroll_and_select_blocked 
+PASS  web_android: viewport_meta_cover_no_zoom 
+screenshot web_android_01_menu.png
+PASS  web_android: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+screenshot web_android_02_gameplay.png
+PASS  web_android: tap_play_enters_gameplay diff=30.8%
+PASS  web_android: no_modal_in_gameplay 
+screenshot web_android_03_auto_paused.png
+PASS  web_android: visibility_hidden_pauses diff=64.0%
+PASS  web_android: pause_card_has_resume_button {"x":195.84563750123002,"y":343.9204440333025,"h":39,"w":233,"dpr":2.7506361323155217}
+PASS  web_android: tap_outside_pause_card_does_nothing 
+screenshot web_android_04_resumed.png
+PASS  web_android: tap_resume_returns_to_game 
+screenshot web_android_05_after_jump1.png
+PASS  web_android: hold_release_lands_and_keeps_playing null
+PASS  web_android: score_region_changed_after_jump diff=3.7%
+screenshot web_android_06_charging.png
+screenshot web_android_07_game_over.png
+PASS  web_android: overcharged_jump_ends_in_game_over {"x":195.7980324452839,"y":514.6082331174838,"h":39,"w":243,"dpr":2.7506361323155217}
+screenshot web_android_08_play_again.png
+PASS  web_android: tap_play_again_restarts 
+PASS  web_android: no_console_errors 
+PASS  web_android: no_failed_requests 
+[desktop] viewport 1280x800 scale=0.625 design=2048x1280
+screenshot web_desktop_01_menu.png
+screenshot web_desktop_02_gameplay.png
+PASS  desktop: click_play_enters_gameplay 
+PASS  desktop: no_modal_in_gameplay 
+screenshot web_desktop_03_after_space_jump.png
+PASS  desktop: space_hold_release_jumps_and_keeps_playing 
+PASS  desktop: score_region_changed_after_space_jump diff=4.0%
+screenshot web_desktop_04_pause.png
+PASS  desktop: hud_pause_button_opens_pause diff=86.3% btn={"x":639.5842465111923,"y":325.5,"h":44,"w":266,"dpr":1}
+screenshot web_desktop_05_resumed.png
+PASS  desktop: click_resume_returns_to_game 
+screenshot web_desktop_06_charging_space.png
+screenshot web_desktop_07_after_second_jump.png
+screenshot web_desktop_08_resized_900x1200.png
+PASS  desktop: no_console_errors 
+PASS  desktop: no_failed_requests 
+
+40 checks, 0 failed

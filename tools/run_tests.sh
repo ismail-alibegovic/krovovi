@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Run the KROVOVI automated suites and print their summaries.
+#
+#   tools/run_tests.sh            # unit tests + integration autopilot
+#   tools/run_tests.sh --web      # also run the Playwright web end-to-end test
+#   tools/run_tests.sh --shots    # also regenerate the 720x1280 screenshots
+#
+# Override the Godot binary with GODOT_BIN=/path/to/godot if needed.
+# The web suite needs Node with Playwright and Chromium; see tools/webtest.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+GODOT_BIN="${GODOT_BIN:-$HOME/Documents/tools/godot/Godot.app/Contents/MacOS/Godot}"
+if [ ! -x "$GODOT_BIN" ]; then
+	GODOT_BIN="$(command -v godot || true)"
+fi
+if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
+	echo "error: Godot binary not found. Set GODOT_BIN." >&2
+	exit 1
+fi
+
+# Headless Godot 4.8 prints harmless "Stack underflow!" shutdown noise; drop it.
+run_headless() {
+	"$GODOT_BIN" --headless --path . "$@" 2>&1 \
+		| grep -v -e "Stack underflow" -e "exit_function" -e "resources still in use" -e "ObjectDB instances"
+}
+
+STATUS=0
+
+echo "==> Unit tests"
+UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)"
+echo "    $UNIT_OUT"
+echo "$UNIT_OUT" | grep -q "0 failed" || STATUS=1
+
+echo "==> Integration autopilot (headless; takes a few minutes)"
+INTEG_OUT="$(run_headless res://tests/autopilot.tscn -- --mode=integration)"
+echo "    $(echo "$INTEG_OUT" | grep -E "checks,|AUTOPILOT_DONE" | tr '\n' ' ')"
+echo "$INTEG_OUT" | grep -q "failures=0" || { STATUS=1; echo "$INTEG_OUT" | grep -E "FAIL|SCRIPT ERROR" | head -20; }
+
+for arg in "$@"; do
+	case "$arg" in
+		--shots)
+			echo "==> Screenshot suite (windowed 720x1280)"
+			"$GODOT_BIN" --path . --resolution 720x1280 --position 40,20 res://tests/autopilot.tscn -- --mode=shots 2>&1 \
+				| grep -E "screenshot |touch auto|AUTOPILOT_DONE|SCRIPT ERROR" || true
+			;;
+		--web)
+			echo "==> Web end-to-end (Playwright + Chromium)"
+			if [ ! -f builds/web/index.html ]; then
+				echo "    builds/web/index.html missing - run tools/build_web.sh first" >&2
+				STATUS=1
+			else
+				NODE_BIN="$(command -v node || true)"
+				if [ -n "${NODE_BIN_OVERRIDE:-}" ]; then NODE_BIN="$NODE_BIN_OVERRIDE"; fi
+				if [ -z "$NODE_BIN" ]; then
+					echo "    node not found; skipping web suite" >&2
+					STATUS=1
+				else
+					NODE_PATH="${NODE_PATH:-$HOME/Documents/tools/webtest/node_modules}" "$NODE_BIN" tools/webtest/web_test.js > /tmp/krovovi_web_test.log 2>&1
+					WEB_STATUS=$?
+					grep -E "FAIL|FATAL|checks," /tmp/krovovi_web_test.log | tail -n 10
+					echo "    report: tests/reports/web_test_report.txt"
+					[ "$WEB_STATUS" -eq 0 ] || STATUS=1
+				fi
+			fi
+			;;
+	esac
+done
+
+if [ "$STATUS" -eq 0 ]; then
+	echo "All requested suites passed."
+else
+	echo "One or more suites failed." >&2
+fi
+exit "$STATUS"
