@@ -244,10 +244,14 @@ func stop_gameplay_loops() -> void:
 # ---------------------------------------------------------------------------
 # Optional haptics (Android / native mobile; silently ignored elsewhere)
 # ---------------------------------------------------------------------------
+# Haptics exist on native mobile and Android browsers (navigator.vibrate);
+# iOS Safari and desktop browsers ignore them, so the option is hidden there.
+func haptics_supported() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android")
+
+
 func haptic(kind: String) -> void:
-	if not haptics_enabled():
-		return
-	if not (OS.has_feature("mobile") or OS.has_feature("web_android")):
+	if not haptics_enabled() or not haptics_supported():
 		return
 	var ms := 10
 	match kind:

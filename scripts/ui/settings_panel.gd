@@ -1,7 +1,8 @@
 class_name SettingsPanel
 extends VBoxContainer
 ## Compact rows that toggle music, sound effects, haptics and language. Shared
-## by the main menu (music, effects, language) and the pause menu (all four).
+## by the main menu (music, effects, language) and the pause menu (which also
+## offers haptics where the platform supports vibration).
 
 var keys: Array[String] = []
 
@@ -30,6 +31,8 @@ func _build_rows() -> void:
 		c.queue_free()
 	_rows.clear()
 	for key in keys:
+		if key == "haptics_on" and not Audio.haptics_supported():
+			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		row.custom_minimum_size = Vector2(0, 54)

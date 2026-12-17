@@ -133,11 +133,12 @@ func _input(event: InputEvent) -> void:
 func _setup_web_focus() -> void:
 	if not OS.has_feature("web"):
 		return
-	var window: Variant = JavaScriptBridge.get_interface("window")
-	if window == null:
+	var doc: Variant = JavaScriptBridge.get_interface("document")
+	if doc == null:
 		return
+	# `visibilitychange` is dispatched at the document (and bubbles to window).
 	_js_visibility = JavaScriptBridge.create_callback(_on_web_visibility)
-	window.addEventListener("visibilitychange", _js_visibility)
+	doc.addEventListener("visibilitychange", _js_visibility)
 
 
 func _on_web_visibility(_args: Array) -> void:
