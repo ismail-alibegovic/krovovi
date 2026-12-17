@@ -1,0 +1,16 @@
+# Godot 4 generated files
+.godot/
+*.translation
+
+# Local tooling / test artefacts
+.DS_Store
+/tools/webtest/node_modules/
+/tools/webtest/test-results/
+/tools/webtest/.playwright/
+__pycache__/
+*.pyc
+
+# Build intermediates (the final web build in builds/web IS versioned)
+builds/tmp/
+builds/*.tmp
+/tests/screenshots/tmp/

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RooftopDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/rooftop_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"flat_chimney"
+display_name = "Flat roof with chimney"
+style = 2
+width = 3.6
+depth = 3.4
+facade_depth = 2.6
+landing_inset_u = 0.8
+landing_inset_v = 0.8
+roof_color = Color(0.705882, 0.611765, 0.52549, 1)
+roof_color_alt = Color(0.592157, 0.505882, 0.435294, 1)
+wall_color = Color(0.52549, 0.411765, 0.352941, 1)
+accent_color = Color(0.956863, 0.780392, 0.490196, 1)
+decor_seed = 5
+has_smoke = true

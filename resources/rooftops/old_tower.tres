@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RooftopDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/rooftop_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"old_tower"
+display_name = "Old-town tower"
+style = 5
+width = 3.0
+depth = 3.0
+facade_depth = 4.2
+landing_inset_u = 0.3
+landing_inset_v = 0.3
+roof_color = Color(0.788235, 0.717647, 0.619608, 1)
+roof_color_alt = Color(0.619608, 0.54902, 0.470588, 1)
+wall_color = Color(0.521569, 0.45098, 0.388235, 1)
+accent_color = Color(0.956863, 0.780392, 0.490196, 1)
+decor_seed = 23
+has_smoke = false

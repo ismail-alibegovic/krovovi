@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="RouteDef" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/route_def.gd" id="1_route"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_step.gd" id="2_step"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_wide.tres" id="3_wide"]
+[ext_resource type="Resource" path="res://resources/rooftops/flat_chimney.tres" id="4_flat"]
+[ext_resource type="Resource" path="res://resources/rooftops/garden.tres" id="5_garden"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_small.tres" id="6_small"]
+[ext_resource type="Resource" path="res://resources/rooftops/skylight_hall.tres" id="7_sky"]
+[ext_resource type="Resource" path="res://resources/rooftops/townhouse.tres" id="8_town"]
+[ext_resource type="Resource" path="res://resources/rooftops/old_tower.tres" id="9_tower"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("2_step")
+rooftop = ExtResource("3_wide")
+direction = Vector2i(1, 0)
+gap = 0.0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2_step")
+rooftop = ExtResource("3_wide")
+direction = Vector2i(1, 0)
+gap = 1.6
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2_step")
+rooftop = ExtResource("4_flat")
+direction = Vector2i(0, 1)
+gap = 0.7
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2_step")
+rooftop = ExtResource("5_garden")
+direction = Vector2i(1, 0)
+gap = 1.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("2_step")
+rooftop = ExtResource("6_small")
+direction = Vector2i(0, 1)
+gap = 3.0
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("2_step")
+rooftop = ExtResource("7_sky")
+direction = Vector2i(-1, 0)
+gap = 1.2
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("2_step")
+rooftop = ExtResource("8_town")
+direction = Vector2i(0, 1)
+gap = 2.2
+
+[sub_resource type="Resource" id="s7"]
+script = ExtResource("2_step")
+rooftop = ExtResource("4_flat")
+direction = Vector2i(1, 0)
+gap = 3.0
+
+[sub_resource type="Resource" id="s8"]
+script = ExtResource("2_step")
+rooftop = ExtResource("9_tower")
+direction = Vector2i(0, 1)
+gap = 3.2
+
+[sub_resource type="Resource" id="s9"]
+script = ExtResource("2_step")
+rooftop = ExtResource("5_garden")
+direction = Vector2i(-1, 0)
+gap = 2.2
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("2_step")
+rooftop = ExtResource("6_small")
+direction = Vector2i(0, 1)
+gap = 3.4
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("2_step")
+rooftop = ExtResource("8_town")
+direction = Vector2i(-1, 0)
+gap = 1.6
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("2_step")
+rooftop = ExtResource("9_tower")
+direction = Vector2i(0, 1)
+gap = 3.3
+
+[resource]
+script = ExtResource("1_route")
+id = &"dusk_route"
+display_name = "Dusk over the old town"
+steps = Array[ExtResource("2_step")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7"), SubResource("s8"), SubResource("s9"), SubResource("s10"), SubResource("s11"), SubResource("s12")])
