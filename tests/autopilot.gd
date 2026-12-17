@@ -301,6 +301,14 @@ func _run_shots() -> void:
 	await _wait(0.7)
 	await _shot("10_route_complete")
 	_log.append("touch auto-play landed=%d completed=%s score=%d" % [landed, main.completion.is_open(), game.score.score])
+	if main.completion.is_open():
+		await _click(_center(main.completion._menu_btn))
+		await _wait_until(func() -> bool: return main.menu.visible and not main._busy, 5.0)
+		await _shot("11_bonus_unlocked")
+		await _click(_center(main.menu._bonus_btn))
+		await _wait_until(func() -> bool: return main._route_id == "bonus" and main.game.is_running() and not main._busy, 5.0)
+		await _wait(0.45)
+		await _shot("12_bonus_start")
 	_finish()
 
 
@@ -310,10 +318,10 @@ func _run_shots() -> void:
 func _check(name: String, cond: bool, detail: String = "") -> void:
 	_checks += 1
 	if cond:
-		_log.append("PASS  %s %s" % [name, detail])
+		_log.append(("PASS  %s %s" % [name, detail]).strip_edges())
 	else:
 		_failures += 1
-		_log.append("FAIL  %s %s" % [name, detail])
+		_log.append(("FAIL  %s %s" % [name, detail]).strip_edges())
 	if mode == "integration":
 		_flush_log()
 
@@ -327,6 +335,7 @@ func _run_integration() -> void:
 
 	# Menu basics.
 	_check("menu_visible_at_start", main.menu.visible and not main.hud.visible and not main.game.visible)
+	_check("bonus_locked_on_fresh_install", main.menu._bonus_btn.disabled and not Save.bonus_unlocked())
 	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.play"))
 
 	# Language switching updates the menu text immediately.
@@ -364,6 +373,8 @@ func _run_integration() -> void:
 	_check("rapid_tap_launches_short_jump", game.state == Game.State.AIRBORNE and game._flight_dist < 1.9, "state=%d dist=%.2f" % [game.state, game._flight_dist])
 	await _wait_until(func() -> bool: return main.game_over.is_open(), 6.0)
 	_check("short_jump_ends_in_game_over", main.game_over.is_open())
+	_check("short_message_matches_failed_jump", main.game_over._title.text == Loc.t("failure.too_short"))
+	_check("zero_roofs_on_first_failure", main.game_over._progress.text == Loc.t("result.progress", [0, 12, 0]))
 	_check("game_over_score_zero", main.game_over._score_value.text == "0")
 	_check("tutorial_not_marked_after_failure", not Save.is_tutorial_done())
 
@@ -396,6 +407,7 @@ func _run_integration() -> void:
 	await _frames(2)
 	_check("space_jump_lands_perfect", ok1 and game.state == Game.State.PERFECT and game.score.score == 2, "state=%d score=%d" % [game.state, game.score.score])
 	_check("tutorial_done_after_first_success", Save.is_tutorial_done() and not main.hud._tutorial_on and main.hud._tutorial_label.modulate.a < 1.0)
+	_check("hud_roof_progress", main.hud._progress_jumps == 1 and main.hud._progress_total == 12)
 	_check("hud_score_updated", main.hud._score_value.text == "2")
 	_check("hud_best_live", main.hud._best_label.text.ends_with("2"))
 	_check("perfect_hint_on_second_jump", main.game._hint == "hint.perfect")
@@ -440,7 +452,8 @@ func _run_integration() -> void:
 	_check("resume_after_focus_loss", not main.pause_menu.is_open() and game.process_mode == Node.PROCESS_MODE_INHERIT)
 
 	# Losing focus while charging cancels the charge cleanly (no stuck pointer).
-	await _wait_until(func() -> bool: return game.state == Game.State.IDLE, 3.0)
+	# The fading pause overlay still intercepts clicks until it hides.
+	await _wait_until(func() -> bool: return game.state == Game.State.IDLE and not main.pause_menu.visible, 3.0)
 	var index_before := game.index
 	_mouse(_field_pos(), true)
 	await _frames(12)
@@ -494,7 +507,12 @@ func _run_integration() -> void:
 	var expected_streak := 0
 	var jump_log: Array[String] = []
 	for j in total_jumps:
+		var is_last := j == total_jumps - 1
+		# Regression: clearing the last roof with a normal landing also finishes.
 		var target := _target_ratio_for_perfect()
+		if is_last:
+			var normal_distance := game._next_center_distance() - 0.90
+			target = game.tuning.charge_time_for_distance(normal_distance) / game.tuning.max_charge_time
 		_key(true)
 		await get_tree().process_frame
 		var guard := 0
@@ -506,12 +524,17 @@ func _run_integration() -> void:
 		_key(false)
 		await get_tree().process_frame
 		var landed_state := await _wait_until(func() -> bool: return game.state == Game.State.PERFECT or game.state == Game.State.LANDING or game.state == Game.State.TEETER or game.state == Game.State.FALLING, 3.0)
-		expected_streak += 1
-		var bonus := 0
-		if expected_streak >= 3:
-			bonus = 3
+		if is_last:
+			expected_score += 1
 			expected_streak = 0
-		expected_score += 2 + bonus
+			_check("final_main_landing_is_normal", game.state == Game.State.LANDING)
+		else:
+			expected_streak += 1
+			var bonus := 0
+			if expected_streak >= 3:
+				bonus = 3
+				expected_streak = 0
+			expected_score += 2 + bonus
 		jump_log.append("j%d:%s(s=%d)" % [j + 1, "P" if game.state == Game.State.PERFECT else ("N" if game.state == Game.State.LANDING else "X"), game.score.score])
 		if not landed_state or (game.state != Game.State.PERFECT and game.state != Game.State.LANDING):
 			break
@@ -519,9 +542,9 @@ func _run_integration() -> void:
 			await _wait_until(func() -> bool: return game.state == Game.State.IDLE, 3.0)
 	await _wait_until(func() -> bool: return main.completion.is_open(), 6.0)
 	_check("full_route_completes", main.completion.is_open(), " ".join(jump_log))
-	_check("full_route_score_math", game.score.score == expected_score and game.score.perfects == total_jumps and game.score.streak == expected_streak, "score=%d expected=%d perfects=%d streak=%d" % [game.score.score, expected_score, game.score.perfects, game.score.streak])
+	_check("full_route_score_math", game.score.score == expected_score and game.score.perfects == total_jumps - 1 and game.score.streak == expected_streak, "score=%d expected=%d perfects=%d streak=%d" % [game.score.score, expected_score, game.score.perfects, game.score.streak])
 	_check("completion_shows_score", main.completion._score_value.text == str(expected_score))
-	_check("completion_perfect_count", main.completion._perfect_label.text == Loc.t("complete.perfects", [total_jumps, total_jumps]))
+	_check("completion_perfect_count", main.completion._perfect_label.text == Loc.t("complete.perfects", [total_jumps - 1, total_jumps]))
 	_check("best_persisted", Save.best_score() == expected_score)
 	_check("new_record_flagged", main.completion.is_open() and main.completion._record_chip.visible)
 	_check("run_counted_as_completed", int(Save.get_value("route_completions")) == 1)
@@ -539,6 +562,29 @@ func _run_integration() -> void:
 	await _click(_center(main.pause_menu._menu_btn))
 	await _wait_until(func() -> bool: return main.menu.visible and not main.game.visible and not main._busy, 5.0)
 	_check("menu_shows_persisted_best", main.menu._best_chip.value == expected_score)
+
+	# Complete the bonus course through the actual menu and jump input, with an
+	# independent record and persisted unlock.
+	Save.load_data()
+	main.menu.refresh()
+	_check("bonus_unlock_survives_reload", Save.bonus_unlocked() and not main.menu._bonus_btn.disabled)
+	await _click(_center(main.menu._bonus_btn))
+	var bonus_started := await _wait_until(func() -> bool: return main._route_id == "bonus" and game.is_running() and not main._busy, 5.0)
+	var bonus_total := game.route_manager.jump_count()
+	_check("bonus_starts_with_independent_score", bonus_started and bonus_total > 0 and bonus_total < total_jumps and game.score.score == 0 and Save.best_score("bonus") == 0)
+	if bonus_started:
+		for j in bonus_total:
+			if not await _auto_jump(true):
+				break
+		await _wait_until(func() -> bool: return main.completion.is_open(), 6.0)
+		_check("bonus_route_completes", main.completion.is_open() and game.index == bonus_total)
+		_check("bonus_perfects_and_score", game.score.perfects == bonus_total and game.score.score == 2 * bonus_total + 3 * floori(float(bonus_total) / 3.0))
+		var bonus_score := game.score.score
+		Save.load_data()
+		_check("separate_records_survive_reload", Save.best_score() == expected_score and Save.best_score("bonus") == bonus_score and bonus_score > 0)
+		await _wait(0.45)
+		await _click(_center(main.completion._menu_btn))
+		await _wait_until(func() -> bool: return main.menu.visible and not main._busy, 5.0)
 
 	# Repeated restart stability (10 quick cycles).
 	for i in 10:

@@ -36,6 +36,18 @@ Any static host works (Vercel, Netlify, GitHub Pages, S3…). For deployment on
 Vercel either drag `builds/web` into the dashboard, or — after `vercel login` —
 run `vercel deploy builds/web --prod`.
 
+### Routes and records
+
+**Main route:** 12 jumps. Only the next target pulses; the first two jumps have
+a slightly wider safe landing zone without enlarging the perfect zone.
+**Bonus route:** six new jumps with real elevation changes. The bonus unlocks
+after any successful main-route finish, including a normal final landing.
+Its score and local best are separate from the main route. Existing records
+are preserved, and existing main completions also unlock the bonus.
+
+Both routes report short, long or edge misses from landing geometry, and show
+jump count and perfect landings alongside the score at the end of a run.
+
 ### Controls
 
 | Input | Action |
@@ -153,18 +165,22 @@ One-time setup:
    Templates).
 2. In Xcode → Settings → Accounts, add your Apple ID. This creates a Personal
    Team with a 10-character Team ID.
-3. In `export_presets.cfg`, replace `YOURTEAMID` in the iOS preset with that
-   Team ID. Adjust `application/bundle_identifier` if you want a different app
-   ID (reverse-DNS, unique).
+3. Use the existing iOS preset in `export_presets.cfg`. It already contains a
+   Team ID and the bundle identifier `com.ismailalibegovic.krovovi`.
+   If testing with a different account, use your Personal Team and a unique
+   bundle ID in Xcode; keep account-specific changes local.
 4. Export from Godot:
 
    ```bash
+   mkdir -p builds/ios
+   godot --headless --path . --editor --import
    godot --headless --path . --export-debug "iOS" builds/ios/Krovovi.xcodeproj
    ```
 
 5. Open `builds/ios/Krovovi.xcodeproj` in Xcode, select your iPhone (USB),
-   choose your Personal Team under *Signing*, and press Run. The project uses
-   the Compatibility renderer, so the iOS Simulator works too.
+   choose your Personal Team under *Signing & Capabilities*, turn on
+   *Automatically manage signing*, and press Run. Accept device trust and turn
+   on Developer Mode if prompted. See [the physical-device checklist](docs/IOS-PLAYTEST.md).
 
 `builds/ios/` is ignored by Git because the generated Xcode project contains
 machine-specific signing state. See [docs/TESTING.md](docs/TESTING.md) for what
@@ -320,21 +336,20 @@ export NODE_PATH="$HOME/Documents/tools/webtest/node_modules"
 - **Accessibility:** buttons have tooltips (used as accessible names/descriptions
   in the UI) and generous hit targets, but there is no full screen-reader or
   remapping support; the game is intentionally single-input.
-- **Content scope:** one handcrafted 12-jump route; no daily challenges,
-  accounts, leaderboards, ads, IAP or backend (by design for this MVP).
+- **Content scope:** a 12-jump main route plus one unlockable six-jump bonus
+  route with separate local records. No daily challenges, accounts,
+  leaderboards, ads, purchases or backend.
 
 ## Next steps
 
 1. Test the web build on real iOS Safari and Android Chrome devices; measure
    frame rate and touch latency on low-end hardware; verify the audio mix by ear.
-2. Set your Apple Team ID in the iOS preset and test on a device; add an Android
-   export preset and a native haptics pass.
-3. Add optional reduced-motion and colour-blind checks, and a high-contrast
-   landing mark option.
-4. Expand content with additional handcrafted routes and dusk/night/dawn
-   palettes using the existing `RouteDef` / `RooftopDef` resources.
-5. Deploy `builds/web/` to Vercel (or any static host) after logging in, and
-   add a CI job that runs `tools/run_tests.sh` plus the Playwright suite.
+2. Run the iOS build on a physical phone with the existing preset; use the
+   checklist to measure input, haptics, launch, memory and sustained FPS.
+3. Observe a small first playtest without explaining the controls. Note first
+   successful jump, most common failure and unprompted replay.
+4. If hosting the web build, serve compressed WASM/PCK and verify the
+   response headers on the actual host. See [playtest notes](docs/PLAYTEST.md).
 
 ---
 

@@ -15,7 +15,9 @@ PASS  test_jump_calculator.gd :: test_required_jump_zero_length_is_safe
 PASS  test_jump_calculator.gd :: test_vertical_speed_sign
 PASS  test_landing_evaluator.gd :: test_center_is_perfect
 PASS  test_landing_evaluator.gd :: test_decor_strip_is_not_landable
+PASS  test_landing_evaluator.gd :: test_early_assist_is_only_inside_playable_roof_and_preserves_perfect_radius
 PASS  test_landing_evaluator.gd :: test_every_route_landing_at_centre_is_perfect
+PASS  test_landing_evaluator.gd :: test_failure_messages_follow_landing_geometry
 PASS  test_landing_evaluator.gd :: test_far_miss_falls
 PASS  test_landing_evaluator.gd :: test_landing_rect_boundaries
 PASS  test_landing_evaluator.gd :: test_lateral_miss_falls
@@ -35,6 +37,7 @@ PASS  test_score_manager.gd :: test_six_perfects_with_bonus_is_18
 PASS  test_score_manager.gd :: test_three_consecutive_perfects_give_bonus_and_reset_streak
 PASS  test_score_manager.gd :: test_worst_case_run_scores_twelve
 PASS  test_route.gd :: test_at_least_six_distinct_rooftop_styles_and_many_designs
+PASS  test_route.gd :: test_bonus_route_reachable_and_has_varied_elevations
 PASS  test_route.gd :: test_consecutive_rooftops_do_not_overlap
 PASS  test_route.gd :: test_every_jump_can_be_perfected_from_the_previous_centre
 PASS  test_route.gd :: test_first_three_jumps_are_the_most_forgiving
@@ -52,6 +55,7 @@ PASS  test_frame_rate.gd :: test_jump_distance_across_frame_rates
 PASS  test_frame_rate.gd :: test_landing_result_is_identical_across_frame_rates
 PASS  test_frame_rate.gd :: test_measured_hold_matches_real_time_within_one_frame
 PASS  test_save_data.gd :: test_best_score_persists_across_reload
+PASS  test_save_data.gd :: test_bonus_unlock_and_independent_records_survive_reload
 PASS  test_save_data.gd :: test_corrupt_values_fall_back_to_defaults
 PASS  test_save_data.gd :: test_defaults_on_fresh_save
 PASS  test_save_data.gd :: test_first_scoring_run_sets_a_record
@@ -59,6 +63,7 @@ PASS  test_save_data.gd :: test_record_requires_strictly_higher_score
 PASS  test_save_data.gd :: test_reset_all_restores_defaults
 PASS  test_save_data.gd :: test_run_counters
 PASS  test_save_data.gd :: test_settings_persist_and_emit_signal
+PASS  test_save_data.gd :: test_v1_completed_save_unlocks_bonus_without_resetting_record
 PASS  test_localization.gd :: test_auto_detection_maps_regional_locales_to_bosnian
 PASS  test_localization.gd :: test_bosnian_diacritics_and_key_strings
 PASS  test_localization.gd :: test_both_tables_have_the_same_keys_and_no_empty_strings
@@ -70,4 +75,4 @@ PASS  test_localization.gd :: test_supported_languages
 PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
 
-71 tests, 71 passed, 0 failed, 1046 assertions, 34 ms
+76 tests, 76 passed, 0 failed, 1157 assertions, 184 ms

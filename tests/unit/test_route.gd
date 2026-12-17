@@ -138,3 +138,22 @@ func test_hold_past_max_overshoots() -> void:
 		var req := JumpCalculator.required_jump(a.landing_center, b.landing_center)
 		var need: float = req["distance"]
 		check(tuning.max_distance > need + tuning.perfect_radius + 0.5, "jump %d: max charge clearly overshoots" % (i + 1))
+
+
+func test_bonus_route_reachable_and_has_varied_elevations() -> void:
+	var bonus_route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH)
+	var bonus := RouteManager.new(bonus_route)
+	check_eq(bonus.jump_count(), 6)
+	var warnings := bonus.validate(tuning)
+	check(warnings.is_empty(), str(warnings))
+	var ascending := false
+	var descending := false
+	for i in bonus.jump_count():
+		var a := bonus.roofs[i]
+		var b := bonus.roofs[i + 1]
+		var rise := b.elevation - a.elevation
+		ascending = ascending or rise > 0.1
+		descending = descending or rise < -0.1
+		check(absf(rise) < tuning.apex_for_distance(bonus.center_distance(i)), "elevation within the jump arc")
+		check(not Rect2(a.center + a.def.top_rect_local().position, a.def.top_rect_local().size).intersects(Rect2(b.center + b.def.top_rect_local().position, b.def.top_rect_local().size)), "roofs do not overlap")
+	check(ascending and descending, "includes uphill and downhill jumps")
