@@ -30,6 +30,7 @@ config/windows_native_icon=""
 Save="*res://scripts/systems/save_data.gd"
 Loc="*res://scripts/systems/localization_manager.gd"
 Collection="*res://scripts/meta/collection.gd"
+Online="*res://scripts/online/online_client.gd"
 Audio="*res://scripts/systems/audio_manager.gd"
 
 [display]

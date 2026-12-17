@@ -18,3 +18,8 @@ builds/ios/
 /tests/screenshots/tmp/
 
 /builds/android/
+
+/krovovi-online.cfg
+/supabase/.temp/
+/supabase/functions/.env*
+/tools/backend/node_modules/

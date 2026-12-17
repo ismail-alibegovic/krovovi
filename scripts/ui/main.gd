@@ -21,6 +21,8 @@ var completion: CompletionScreen
 var collection_screen: CollectionScreen
 var challenge_screen: ChallengeScreen
 var share_screen: ShareScreen
+var online_screen: OnlineScreen
+var _next_ranked: Dictionary = {}
 var _share_result: Dictionary = {}
 var _friend_seed := -1
 var fade: ColorRect
@@ -75,6 +77,12 @@ func _ready() -> void:
 	challenge_screen.z_index = OVERLAY_Z
 	add_child(challenge_screen)
 	menu.challenges_pressed.connect(challenge_screen.show_panel)
+	online_screen = OnlineScreen.new()
+	online_screen.name = "OnlineScreen"
+	online_screen.z_index = OVERLAY_Z
+	add_child(online_screen)
+	challenge_screen.online_requested.connect(online_screen.show_online)
+	online_screen.ranked_start.connect(_start_ranked)
 	challenge_screen.play.connect(_start_challenge)
 	Collection.changed.connect(_refresh_collection)
 	_refresh_collection()
@@ -229,6 +237,13 @@ func _start_endless() -> void:
 		_start_run()
 
 
+func _start_ranked(ticket: Dictionary) -> void:
+	if not _busy:
+		_next_ranked = ticket
+		_route_id = str(ticket.get("mode","endless"))
+		_start_run()
+
+
 func _start_challenge(mode: String, seed: int) -> void:
 	if _busy:
 		return
@@ -254,12 +269,14 @@ func _start_run(instant: bool = false) -> void:
 	menu.visible = false
 	hud.visible = true
 	hud.endless = _route_id in ["endless", "friend", "weekly"]
+	hud.ranked = not _next_ranked.is_empty()
 	hud.reset()
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
 	hud.set_best(Save.best_score(_route_id))
 	game.visible = true
-	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1)
+	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
+	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
 	if not instant:

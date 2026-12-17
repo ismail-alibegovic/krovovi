@@ -32,6 +32,10 @@ var _start_week := -1
 var _run_started_at := 0
 var _run_cat := "black"
 var _run_scarf := "dusk"
+var ranked_ticket: Dictionary = {}
+var ranked_inputs: Array = []
+var _rank_started_ms := 0
+var _rank_press := -1
 var city_id := "sarajevo"
 var _failure_reason: String = ""
 const ROOF_SCENE := preload("res://scenes/rooftops/rooftop.tscn")
@@ -153,7 +157,7 @@ func _camera_roofs() -> Array:
 # ---------------------------------------------------------------------------
 # Run lifecycle
 # ---------------------------------------------------------------------------
-func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1) -> void:
+func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1, ticket: Dictionary = {}) -> void:
 	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
 	_run_started_at = now_override if now_override >= 0 else int(Time.get_unix_time_from_system())
 	var weekly := ChallengeRules.weekly(_run_started_at)
@@ -161,8 +165,18 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_start_week = int(weekly.id)
 	_challenge_id = int(daily.id) if route_id == "daily" else (int(weekly.id) if route_id == "weekly" else -1)
 	_challenge_total = ChallengeRules.DAILY_ROOFS if route_id == "daily" else (int(weekly.target) if route_id == "weekly" and weekly.kind == "route" else 0)
+	ranked_ticket = ticket.duplicate(true)
+	ranked_inputs = []
+	_rank_started_ms = Time.get_ticks_msec()
+	_rank_press = -1
+	if not ranked_ticket.is_empty():
+		_challenge_id = int(ranked_ticket.get("board_period",-1))
+		_challenge_total = int(ranked_ticket.get("target",0))
+		if _challenge_total == 0:
+			_challenge_total = RankedReplay.MAX_INPUTS
+
 	_failure_reason = ""
-	city_id = Collection.selected("city") if route_id == "endless" else "sarajevo"
+	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.selected("city") if route_id == "endless" else "sarajevo")
 	_run_cat = Collection.selected("cat")
 	_run_scarf = Collection.selected("scarf")
 	cat.set_costume(_run_cat, _run_scarf)
@@ -192,6 +206,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
 		if route_id == "daily" or route_id == "weekly":
 			chosen_seed = int(daily.seed) if route_id == "daily" else int(weekly.seed)
+		if not ranked_ticket.is_empty():
+			chosen_seed = int(ranked_ticket.seed)
 		course = EndlessCourse.new(chosen_seed)
 		route_manager = null
 		_add_roof(course.first())
@@ -347,6 +363,8 @@ func _on_pressed() -> void:
 	if not _active or state != State.IDLE:
 		return
 	state = State.CHARGING
+	if not ranked_ticket.is_empty():
+		_rank_press = Time.get_ticks_msec() - _rank_started_ms
 	state_time = 0.0
 	_hold = 0.0
 	_charge_ratio = 0.0
@@ -359,6 +377,11 @@ func _on_pressed() -> void:
 
 func _on_released() -> void:
 	if state == State.CHARGING:
+		if not ranked_ticket.is_empty() and _rank_press >= 0:
+			var released := Time.get_ticks_msec() - _rank_started_ms
+			_hold = minf((released - _rank_press) / 1000.0, tuning.max_charge_time)
+			ranked_inputs.append([_rank_press, released])
+			_rank_press = -1
 		_launch_jump()
 
 
@@ -370,6 +393,7 @@ func _on_cancelled() -> void:
 
 
 func _abort_charge() -> void:
+	_rank_press = -1
 	Audio.stop_charge()
 	_hold = 0.0
 	_charge_ratio = 0.0
@@ -715,6 +739,8 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	}, int(Time.get_unix_time_from_system()))
 	summary["coins_earned"] = int(grants.total)
 	summary["grants"] = grants
+	if not ranked_ticket.is_empty() and kind in ["fall","complete"]:
+		Online.submit_replay(ranked_ticket, ranked_inputs)
 	if emit_signal:
 		_refresh_hints()
 		run_ended.emit(kind, summary)
