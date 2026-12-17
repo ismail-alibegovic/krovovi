@@ -12,6 +12,10 @@ var safe_bottom := 24.0
 var _score_caption: Label
 var _score_value: Label
 var _best_label: Label
+var _best_score := 0
+var _progress_label: Label
+var _progress_jumps := 0
+var _progress_total := 0
 var _pause_btn: SoftButton
 var _tutorial_label: Label
 var _hint_label: Label
@@ -40,6 +44,8 @@ func _ready() -> void:
 	add_child(_score_value)
 	_best_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 22, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_RIGHT, true)
 	add_child(_best_label)
+	_progress_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 21, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_progress_label)
 	_pause_btn = SoftButton.new()
 	_pause_btn.kind = SoftButton.Kind.ICON
 	_pause_btn.icon_name = "pause"
@@ -71,10 +77,16 @@ func set_pause_enabled(enabled: bool) -> void:
 func refresh_texts() -> void:
 	_score_caption.text = Loc.t("hud.score").to_upper()
 	_pause_btn.tooltip_text = Loc.t("a11y.pause")
+	set_progress(_progress_jumps, _progress_total)
+	set_best(_best_score)
 
 
 func _on_language_changed(_lang: String) -> void:
 	refresh_texts()
+
+
+func refresh_layout() -> void:
+	_layout()
 
 
 func _layout() -> void:
@@ -91,6 +103,8 @@ func _layout() -> void:
 	_pause_btn.position = Vector2(w - 38 - 66, safe_top - 6)
 	_best_label.position = Vector2(w - 38 - 320, safe_top + 68)
 	_best_label.size = Vector2(320, 32)
+	_progress_label.position = Vector2((w - 220.0) * 0.5, safe_top + 2.0)
+	_progress_label.size = Vector2(220, 32)
 	_tutorial_label.position = Vector2(0, h - safe_bottom - 176)
 	_tutorial_label.size = Vector2(w, 62)
 	_hint_label.position = Vector2(0, h - safe_bottom - 100)
@@ -99,6 +113,7 @@ func _layout() -> void:
 
 func reset() -> void:
 	_score_value.text = "0"
+	set_progress(0, 0)
 	_score_pop = 0.0
 	_banner_t = 0.0
 	_banner_text = ""
@@ -115,7 +130,15 @@ func set_score(value: int, pop: bool = false) -> void:
 		_score_pop = 1.0
 
 
+func set_progress(jumps: int, total: int) -> void:
+	_progress_jumps = jumps
+	_progress_total = total
+	if _progress_label != null:
+		_progress_label.text = Loc.t("hud.progress", [jumps, total]) if total > 0 else ""
+
+
 func set_best(value: int) -> void:
+	_best_score = value
 	_best_label.text = "%s  %d" % [Loc.t("hud.best"), value]
 
 

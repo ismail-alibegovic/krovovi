@@ -9,6 +9,8 @@ var _score_value: Label
 var _best_caption: Label
 var _best_value: Label
 var _perfect_label: Label
+var _progress_label: Label
+var _route_id := "main"
 var _record_chip: RecordChip
 var _again_btn: SoftButton
 var _menu_btn: SoftButton
@@ -57,13 +59,16 @@ func _build_content() -> void:
 	add_spacer(6)
 	_perfect_label = Typo.label("", Typo.ui_medium(), 24, Pal.with_alpha(Pal.CREAM, 0.9))
 	content.add_child(_perfect_label)
+	_progress_label = Typo.label("", Typo.ui_medium(), 21, Pal.with_alpha(Pal.CREAM, 0.84))
+	content.add_child(_progress_label)
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, perfects: int, total_jumps: int, new_record: bool) -> void:
+func show_result(score: int, best: int, perfects: int, total_jumps: int, new_record: bool, route_id: String = "main") -> void:
+	_route_id = route_id
 	_perfects = perfects
 	_total = total_jumps
 	_score_value.text = str(score)
@@ -76,7 +81,8 @@ func show_result(score: int, best: int, perfects: int, total_jumps: int, new_rec
 
 func refresh_texts() -> void:
 	_title.text = Loc.t("complete.title")
-	_subtitle.text = Loc.t("complete.subtitle")
+	_subtitle.text = Loc.t("complete.bonus_subtitle" if _route_id == "bonus" else "complete.main_subtitle")
+	_progress_label.text = Loc.t("result.roofs", [_total, _total])
 	_score_caption.text = Loc.t("complete.score").to_upper()
 	_best_caption.text = Loc.t("complete.best").to_upper()
 	_perfect_label.text = Loc.t("complete.perfects", [_perfects, _total])

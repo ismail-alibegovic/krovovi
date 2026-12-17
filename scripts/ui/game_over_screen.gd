@@ -14,6 +14,11 @@ var _menu_btn: SoftButton
 var _score: int = 0
 var _best: int = 0
 var _new_record: bool = false
+var _progress: Label
+var _failure_reason := ""
+var _jumps := 0
+var _total := 12
+var _perfects := 0
 
 
 func _init() -> void:
@@ -54,13 +59,20 @@ func _build_content() -> void:
 	right.add_child(_best_caption)
 	_best_value = Typo.label("0", Typo.ui_semibold(), 54, Pal.AMBER)
 	right.add_child(_best_value)
-	add_spacer(8)
+	add_spacer(6)
+	_progress = Typo.label("", Typo.ui_medium(), 22, Pal.with_alpha(Pal.CREAM, 0.87))
+	content.add_child(_progress)
+	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, new_record: bool) -> void:
+func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "") -> void:
+	_jumps = jumps
+	_total = total
+	_perfects = perfects
+	_failure_reason = failure_reason
 	_score = score
 	_best = best
 	_new_record = new_record
@@ -73,8 +85,10 @@ func show_result(score: int, best: int, new_record: bool) -> void:
 
 
 func refresh_texts() -> void:
-	_title.text = Loc.t("gameover.title")
-	_subtitle.text = Loc.t("gameover.subtitle")
+	var known_reason := _failure_reason in ["too_short", "too_far", "missed_edge"]
+	_title.text = Loc.t("failure." + _failure_reason) if known_reason else Loc.t("gameover.title")
+	_subtitle.text = Loc.t("failure.hint." + _failure_reason) if known_reason else Loc.t("gameover.subtitle")
+	_progress.text = Loc.t("result.progress", [_jumps, _total, _perfects])
 	_score_caption.text = Loc.t("gameover.score").to_upper()
 	_best_caption.text = Loc.t("gameover.best").to_upper()
 	_record_chip.set_text(Loc.t("gameover.new_record"))

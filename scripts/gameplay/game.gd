@@ -9,6 +9,7 @@ extends Node2D
 ## HUD and the modal overlays.
 
 signal score_changed(score: int, best: int)
+signal progress_changed(jumps: int, total_jumps: int, perfects: int)
 signal perfect_feedback(streak_count: int, bonus: int)
 signal hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: String)
 signal run_ended(kind: String, summary: Dictionary)
@@ -17,6 +18,9 @@ enum State { IDLE, CHARGING, AIRBORNE, LANDING, PERFECT, TEETER, FALLING, CELEBR
 
 const TUNING_PATH := "res://resources/tuning/jump_tuning.tres"
 const ROUTE_PATH := "res://resources/routes/dusk_route.tres"
+const EARLY_EDGE_RELIEF := 0.14
+var route_id: String = "main"
+var _failure_reason: String = ""
 const ROOF_SCENE := preload("res://scenes/rooftops/rooftop.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 
@@ -55,6 +59,8 @@ var _flight_from: Vector2 = Vector2.ZERO
 var _flight_dir: Vector2 = Vector2.RIGHT
 var _flight_dist: float = 0.0
 var _flight_apex: float = 2.0
+var _flight_from_elevation: float = 0.0
+var _flight_to_elevation: float = 0.0
 var _flight_time: float = 0.5
 var _flight_t: float = 0.0
 var _landing_ground: Vector2 = Vector2.ZERO
@@ -134,7 +140,9 @@ func _camera_roofs() -> Array:
 # ---------------------------------------------------------------------------
 # Run lifecycle
 # ---------------------------------------------------------------------------
-func start_run() -> void:
+func start_run(p_route_id: String = "main") -> void:
+	route_id = "bonus" if p_route_id == "bonus" and Save.bonus_unlocked() else "main"
+	_failure_reason = ""
 	_clear_world()
 	score.reset()
 	index = 0
@@ -146,13 +154,13 @@ func start_run() -> void:
 	_flight_t = 0.0
 	_fall_t = 0.0
 	_cam_pending = -1.0
-	_best_at_start = Save.best_score()
+	_best_at_start = Save.best_score(route_id)
 	_best_announced = false
 	_tutorial = not Save.is_tutorial_done()
 	_first_run = _tutorial
 	_hint = ""
 
-	var route: RouteDef = load(ROUTE_PATH) as RouteDef
+	var route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
 	route_manager = RouteManager.new(route)
 	for i in route_manager.roofs.size():
 		var geometry: RooftopGeometry = route_manager.roofs[i]
@@ -162,6 +170,7 @@ func start_run() -> void:
 		roof.setup(geometry)
 		roof.z_index = 100 + int((geometry.center.x + geometry.center.y) * 18.0)
 		rooftops.append(roof)
+		roof.set_jump_target(i == 1)
 
 	current_ground = route_manager.roofs[0].landing_center
 	cat.rotation = 0.0
@@ -321,6 +330,8 @@ func _launch_jump() -> void:
 	if absf(screen_dir.x) > 2.0:
 		cat.facing = 1.0 if screen_dir.x > 0.0 else -1.0
 
+	_flight_from_elevation = _current_elevation()
+	_flight_to_elevation = next.elevation if next != null else _flight_from_elevation
 	_flight_from = from
 	_flight_dir = dir
 	_flight_dist = distance
@@ -345,11 +356,12 @@ func _update_airborne(delta: float) -> void:
 	var arc := JumpCalculator.arc_point(_flight_from, _flight_dir, _flight_dist, _flight_apex, k)
 	var ground: Vector2 = arc["ground"]
 	var z: float = arc["z"]
-	cat.position = Iso.project(ground, z)
+	var surface := lerpf(_flight_from_elevation, _flight_to_elevation, k)
+	cat.position = Iso.project(ground, surface + z)
 	# Subtle tilt: nose up on the way up, nose down on the way down.
 	var slope := (0.5 - k) * 0.42
 	cat.rotation = slope * cat.facing * -1.0
-	shadow.position = Iso.project(ground, 0.0)
+	shadow.position = Iso.project(ground, surface)
 	shadow.amount = clampf(1.0 - z / (_flight_apex * 1.9), 0.22, 1.0)
 	shadow.foot_scale = clampf(1.0 - z * 0.16, 0.5, 1.0)
 	if cat.state == Cat.State.TAKEOFF and _flight_t > 0.08:
@@ -362,11 +374,13 @@ func _resolve_landing() -> void:
 	var next := _next_roof()
 	if next == null:
 		return
-	var result: LandingEvaluator.LandingResult = LandingEvaluator.evaluate(_landing_ground, next, tuning, _flight_dir)
+	var relief := EARLY_EDGE_RELIEF if route_id == "main" and index < 2 else 0.0
+	var result := LandingEvaluator.evaluate(_landing_ground, next, tuning, _flight_dir, relief)
+	_failure_reason = result.failure_key()
 	Audio.stop_air()
 	cat.rotation = 0.0
-	cat.position = Iso.project(_landing_ground, 0.0)
-	shadow.position = Iso.project(_landing_ground, 0.0)
+	cat.position = Iso.project(_landing_ground, _flight_to_elevation)
+	shadow.position = Iso.project(_landing_ground, _flight_to_elevation)
 	shadow.amount = 1.0
 	shadow.foot_scale = 1.0
 	_charge_ratio = 0.0
@@ -385,10 +399,13 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var ground := result.resolved_ground
 	current_ground = ground
 	index += 1
+	rooftops[index].set_jump_target(false)
+	if index + 1 < rooftops.size():
+		rooftops[index + 1].set_jump_target(true)
 	state_time = 0.0
-	cat.position = Iso.project(ground, 0.0)
-	shadow.position = Iso.project(ground, 0.0)
-	var feet := Iso.project(ground, 0.0)
+	cat.position = Iso.project(ground, _current_elevation())
+	shadow.position = Iso.project(ground, _current_elevation())
+	var feet := Iso.project(ground, _current_elevation())
 	var gained := 0
 	var bonus := 0
 	var streak_count := 0
@@ -454,13 +471,13 @@ func _land_teeter(result: LandingEvaluator.LandingResult) -> void:
 	state = State.TEETER
 	state_time = 0.0
 	_charge_ratio = 0.0
-	cat.position = Iso.project(result.resolved_ground, 0.0)
-	shadow.position = Iso.project(result.resolved_ground, 0.0)
+	cat.position = Iso.project(result.resolved_ground, _flight_to_elevation)
+	shadow.position = Iso.project(result.resolved_ground, _flight_to_elevation)
 	cat.set_state(Cat.State.TEETER)
 	Audio.play_sfx("teeter", 0.04, -2.0)
 	Audio.haptic("landing")
 	camera.bump(0.8)
-	fx.teeter(Iso.project(result.resolved_ground, 0.0))
+	fx.teeter(Iso.project(result.resolved_ground, _flight_to_elevation))
 	_teeter_ground = result.resolved_ground
 	_teeter_out = result.radial_dir
 	_refresh_hints()
@@ -472,8 +489,8 @@ func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
 	_fall_t = 0.0
 	_fall_ground = ground - drift_dir * 0.2
 	_fall_dir = radial if radial.length() > 0.01 else drift_dir
-	cat.position = Iso.project(_fall_ground, 0.0)
-	shadow.position = Iso.project(_fall_ground, 0.0)
+	cat.position = Iso.project(_fall_ground, _flight_to_elevation)
+	shadow.position = Iso.project(_fall_ground, _flight_to_elevation)
 	cat.set_state(Cat.State.FALLING)
 	Audio.stop_air()
 	Audio.play_sfx("fall", 0.05, -2.0)
@@ -504,7 +521,10 @@ func _process(delta: float) -> void:
 			_update_airborne(delta)
 		State.LANDING:
 			if state_time >= LANDING_HOLD:
-				_enter_idle()
+				if index >= rooftops.size() - 1:
+					_start_celebration()
+				else:
+					_enter_idle()
 		State.PERFECT:
 			if state_time >= PERFECT_HOLD:
 				if index >= rooftops.size() - 1:
@@ -515,7 +535,7 @@ func _process(delta: float) -> void:
 			# Wobble on the rim, then slip off.
 			var wob := sin(state_time * 19.0) * 0.085 * clampf(1.0 - state_time / 1.6, 0.2, 1.0)
 			cat.rotation = wob * cat.facing
-			cat.position = Iso.project(_teeter_ground, 0.0)
+			cat.position = Iso.project(_teeter_ground, _flight_to_elevation)
 			if state_time >= TEETER_TIME:
 				cat.rotation = 0.0
 				_start_fall(_teeter_ground, _teeter_out, _teeter_out)
@@ -554,7 +574,7 @@ func _start_celebration() -> void:
 	cat.set_state(Cat.State.CELEBRATE)
 	camera.pulse(1.0)
 	Audio.play_sfx("complete", 0.0, -1.0)
-	fx.bonus_confetti(Iso.project(current_ground, 0.0) + Vector2(0.0, -30.0))
+	fx.bonus_confetti(Iso.project(current_ground, _current_elevation()) + Vector2(0.0, -30.0))
 	Audio.haptic("perfect")
 	_refresh_hints()
 
@@ -565,10 +585,10 @@ func _update_falling(delta: float) -> void:
 	var z := -8.4 * t * t
 	var drift := minf(t * 1.5, 1.4)
 	var ground := _fall_ground + _fall_dir * drift
-	cat.position = Iso.project(ground, z)
+	cat.position = Iso.project(ground, _flight_to_elevation + z)
 	cat.rotation = cat.facing * minf(t * 1.15, 0.85)
 	shadow.amount = clampf(1.0 - t * 2.2, 0.0, 1.0)
-	shadow.position = Iso.project(ground, 0.0)
+	shadow.position = Iso.project(ground, _flight_to_elevation)
 	if t >= FALL_TIME:
 		_finish_run("fall", true)
 
@@ -581,7 +601,9 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
 	var completed := kind == "complete"
-	var summary := Save.submit_run(score.score, score.perfects, completed)
+	var summary := Save.submit_run(score.score, score.perfects, completed, route_id)
+	summary["route_id"] = route_id
+	summary["failure_reason"] = _failure_reason if kind == "fall" else ""
 	summary["perfects"] = score.perfects
 	summary["normals"] = score.normals
 	summary["jumps"] = mini(index, maxi(rooftops.size() - 1, 0))
@@ -595,14 +617,20 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+func _current_elevation() -> float:
+	return route_manager.roofs[index].elevation if route_manager != null and index < route_manager.roofs.size() else 0.0
+
+
 func _set_cat_ground(ground: Vector2, z: float) -> void:
-	cat.position = Iso.project(ground, z)
-	shadow.position = Iso.project(ground, 0.0)
+	var surface := _current_elevation()
+	cat.position = Iso.project(ground, surface + z)
+	shadow.position = Iso.project(ground, surface)
 
 
 func _emit_score() -> void:
 	var best := maxi(_best_at_start, score.score)
 	score_changed.emit(score.score, best)
+	progress_changed.emit(index, maxi(0, rooftops.size() - 1), score.perfects)
 
 
 func _refresh_hints() -> void:

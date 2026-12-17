@@ -62,11 +62,11 @@ func _frame(roofs: Array) -> Dictionary:
 			continue
 		var rect := g.def.top_rect_local()
 		for corner in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
-			var p := Iso.project(g.center + corner)
+			var p := Iso.project(g.center + corner, g.elevation)
 			min_p = Vector2(minf(min_p.x, p.x), minf(min_p.y, p.y))
 			max_p = Vector2(maxf(max_p.x, p.x), maxf(max_p.y, p.y))
 		# Weight the lower facade so buildings feel grounded in the frame.
-		var base := Iso.project(g.center) + Vector2(0.0, g.def.facade_depth * Iso.Z_SCALE * 0.42)
+		var base := Iso.project(g.center, g.elevation) + Vector2(0.0, g.def.facade_depth * Iso.Z_SCALE * 0.42)
 		max_p.y = maxf(max_p.y, base.y)
 	# Headroom for the jump arc and the cat's ears.
 	min_p.y -= ARC_HEADROOM

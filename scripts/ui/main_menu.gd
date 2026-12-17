@@ -5,6 +5,7 @@ extends Control
 ## language settings.
 
 signal play_pressed
+signal bonus_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -18,6 +19,10 @@ var _wordmark: Label
 var _subtitle: Label
 var _best_chip: BestChip
 var _play_btn: SoftButton
+var _bonus_btn: SoftButton
+var _bonus_note: Label
+var safe_top := 52.0
+var safe_bottom := 36.0
 var _panel: MenuPanel
 var _settings: SettingsPanel
 var _t: float = 0.0
@@ -87,6 +92,16 @@ func _build_ui() -> void:
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
 	add_child(_play_btn)
 
+	_bonus_btn = SoftButton.new()
+	_bonus_btn.name = "BonusRoute"
+	_bonus_btn.kind = SoftButton.Kind.SECONDARY
+	_bonus_btn.font_size = 25
+	_bonus_btn.custom_minimum_size = Vector2(404, 58)
+	_bonus_btn.pressed.connect(func() -> void: bonus_pressed.emit())
+	add_child(_bonus_btn)
+	_bonus_note = Typo.label("", Typo.ui_medium(), 19, Pal.with_alpha(Pal.CREAM, 0.79), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_bonus_note)
+
 	_panel = MenuPanel.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_panel)
@@ -108,6 +123,11 @@ func refresh() -> void:
 	_subtitle.text = Loc.t("brand.subtitle")
 	_play_btn.text = Loc.t("menu.play")
 	_play_btn.tooltip_text = Loc.t("a11y.play")
+	var unlocked := Save.bonus_unlocked()
+	_bonus_btn.disabled = not unlocked
+	_bonus_btn.text = Loc.t("menu.bonus" if unlocked else "menu.bonus_locked")
+	_bonus_btn.tooltip_text = Loc.t("menu.bonus" if unlocked else "menu.bonus_requirement")
+	_bonus_note.text = Loc.t("menu.bonus_record", [Save.best_score("bonus")]) if unlocked else Loc.t("menu.bonus_requirement")
 	_best_chip.caption = Loc.t("menu.best").to_upper()
 	_best_chip.value = Save.best_score()
 	_best_chip.queue_redraw()
@@ -138,7 +158,8 @@ func _layout() -> void:
 	if w < 10.0 or h < 10.0 or _wordmark == null:
 		return
 	var cx := w * 0.5
-	_overline.position = Vector2(0, TOP_TITLE)
+	var top := maxf(TOP_TITLE, safe_top + 20.0)
+	_overline.position = Vector2(0, top)
 	_overline.size = Vector2(w, 28)
 	var wm_h := 148.0
 	# Fit the wordmark to the screen width (it stays on one line on every phone).
@@ -149,16 +170,16 @@ func _layout() -> void:
 		wm_size = int(floor(float(wm_size) * max_wm_w / measured))
 	if _wordmark.get_theme_font_size("font_size") != wm_size:
 		_wordmark.add_theme_font_size_override("font_size", wm_size)
-	_wordmark.position = Vector2(0, TOP_TITLE + 18.0)
+	_wordmark.position = Vector2(0, top + 18.0)
 	_wordmark.size = Vector2(w, wm_h)
-	_subtitle.position = Vector2(0, TOP_TITLE + 172.0)
+	_subtitle.position = Vector2(0, top + 172.0)
 	_subtitle.size = Vector2(w, 34)
 	var chip_size := Vector2(258, 50)
 	_best_chip.size = chip_size
-	_best_chip.position = Vector2(cx - chip_size.x * 0.5, TOP_TITLE + 222.0)
+	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
 
 	# Bottom block: Play, then the settings panel.
-	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - BOTTOM_MARGIN - PANEL_SIZE.y)
+	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - maxf(BOTTOM_MARGIN, safe_bottom - 12.0) - PANEL_SIZE.y)
 	_panel.position = panel_pos
 	_panel.size = PANEL_SIZE
 	_settings.position = Vector2(18, 12)
@@ -166,9 +187,14 @@ func _layout() -> void:
 	_play_btn.size = PLAY_SIZE
 	_play_btn.position = Vector2(cx - PLAY_SIZE.x * 0.5, panel_pos.y - 18.0 - PLAY_SIZE.y)
 
-	# Stage sits between the title block and the Play button.
-	var title_bottom := TOP_TITLE + 290.0
-	var stage_y := (title_bottom + _play_btn.position.y) * 0.5 + 22.0
+	_bonus_btn.size = Vector2(404, 58)
+	_bonus_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 72.0)
+	_bonus_note.size = Vector2(w - 32.0, 32.0)
+	_bonus_note.position = Vector2(16.0, _bonus_btn.position.y - 36.0)
+
+	# Keep the showcase roof clear of the compact route control.
+	var title_bottom := top + 290.0
+	var stage_y := (title_bottom + _bonus_note.position.y) * 0.5 + 32.0
 	_stage.position = Vector2(cx, stage_y)
 	var s := clampf((w - 64.0) / 452.0, 0.86, 1.16)
 	_stage.scale = Vector2(s, s)

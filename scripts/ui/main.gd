@@ -20,7 +20,9 @@ var game_over: GameOverScreen
 var completion: CompletionScreen
 var fade: ColorRect
 
+var _route_id: String = "main"
 var _busy: bool = false
+var _pause_after_transition := false
 var _gesture_done: bool = false
 var _js_visibility: Variant = null
 
@@ -55,7 +57,8 @@ func _ready() -> void:
 	menu.name = "MainMenu"
 	menu.z_index = UI_Z
 	add_child(menu)
-	menu.play_pressed.connect(_start_run)
+	menu.play_pressed.connect(_start_main)
+	menu.bonus_pressed.connect(_start_bonus)
 
 	pause_menu = PAUSE_SCENE.instantiate() as PauseMenu
 	pause_menu.name = "PauseMenu"
@@ -84,6 +87,7 @@ func _ready() -> void:
 	add_child(fade)
 
 	game.score_changed.connect(_on_score_changed)
+	game.progress_changed.connect(_on_progress_changed)
 	game.perfect_feedback.connect(_on_perfect_feedback)
 	game.hints_changed.connect(_on_hints_changed)
 	game.run_ended.connect(_on_run_ended)
@@ -105,13 +109,28 @@ func _layout() -> void:
 	fade.position = Vector2.ZERO
 	hud.safe_top = maxf(52.0, view.y * 0.055)
 	hud.safe_bottom = maxf(36.0, view.y * 0.04)
+	# Web already applies CSS safe-area insets to its canvas.
+	if OS.has_feature("ios") or OS.has_feature("android"):
+		var window_px := DisplayServer.window_get_size()
+		if window_px.y > 0:
+			var safe_area := DisplayServer.get_display_safe_area()
+			if safe_area.size.y > 0:
+				var window_top := DisplayServer.window_get_position().y
+				var scale_y := view.y / float(window_px.y)
+				hud.safe_top = maxf(hud.safe_top, (safe_area.position.y - window_top) * scale_y + 12.0)
+				hud.safe_bottom = maxf(hud.safe_bottom, (window_top + window_px.y - safe_area.end.y) * scale_y + 12.0)
+	hud.refresh_layout()
+	menu.safe_top = hud.safe_top
+	menu.safe_bottom = hud.safe_bottom
 	game.set_view_size(view)
 	menu.refresh()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_auto_pause()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_layout.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
@@ -150,7 +169,10 @@ func _on_web_visibility(_args: Array) -> void:
 
 
 func _auto_pause() -> void:
-	if _busy or game == null or not game.is_running():
+	if _busy:
+		_pause_after_transition = true
+		return
+	if game == null or not game.is_running():
 		return
 	if pause_menu.is_open() or game_over.is_open() or completion.is_open():
 		return
@@ -160,6 +182,18 @@ func _auto_pause() -> void:
 # ---------------------------------------------------------------------------
 # Flow
 # ---------------------------------------------------------------------------
+func _start_main() -> void:
+	if not _busy:
+		_route_id = "main"
+		_start_run()
+
+
+func _start_bonus() -> void:
+	if not _busy and Save.bonus_unlocked():
+		_route_id = "bonus"
+		_start_run()
+
+
 func _start_run() -> void:
 	if _busy:
 		return
@@ -178,12 +212,15 @@ func _start_run() -> void:
 	hud.reset()
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
-	hud.set_best(Save.best_score())
+	hud.set_best(Save.best_score(_route_id))
 	game.visible = true
-	game.start_run()
+	game.start_run(_route_id)
 	backdrop.set_pan(Vector2.ZERO)
 	await _fade_to(0.0, 0.36)
 	_busy = false
+	if _pause_after_transition:
+		_pause_after_transition = false
+		_auto_pause()
 
 
 func _show_menu() -> void:
@@ -203,6 +240,7 @@ func _show_menu() -> void:
 	backdrop.set_pan(Vector2.ZERO)
 	await _fade_to(0.0, 0.4)
 	_busy = false
+	_pause_after_transition = false
 
 
 func _fade_to(alpha: float, duration: float) -> void:
@@ -263,6 +301,10 @@ func _on_score_changed(score: int, best: int) -> void:
 	hud.set_best(best)
 
 
+func _on_progress_changed(jumps: int, total_jumps: int, _perfects: int) -> void:
+	hud.set_progress(jumps, total_jumps)
+
+
 func _on_perfect_feedback(streak_count: int, bonus: int) -> void:
 	if streak_count <= 0:
 		return
@@ -285,13 +327,13 @@ func _on_hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text:
 func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	hud.set_pause_enabled(false)
 	hud.set_hint("")
-	var best := int(summary.get("best", Save.best_score()))
+	var best := int(summary.get("best", Save.best_score(_route_id)))
 	var score := int(summary.get("score", 0))
 	var record := bool(summary.get("new_record", false))
 	if kind == "complete":
-		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record)
+		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id)
 	else:
-		game_over.show_result(score, best, record)
+		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")))
 
 
 func _process(_delta: float) -> void:

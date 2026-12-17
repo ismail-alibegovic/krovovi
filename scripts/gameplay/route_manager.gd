@@ -3,6 +3,8 @@ extends RefCounted
 ## Places the rooftops of a [RouteDef] on the ground plane and exposes the
 ## ordered geometry list used by the game, camera and tests.
 
+const BONUS_ROUTE_PATH := "res://resources/routes/bonus_route.tres"
+
 var route: RouteDef
 var roofs: Array[RooftopGeometry] = []
 
@@ -29,7 +31,7 @@ func build(p_route: RouteDef) -> void:
 			var prev_def: RooftopDef = route.steps[i - 1].rooftop
 			var dir := Vector2(step.direction)
 			cursor += dir * (prev_def.half_extent(step.direction) + step.gap + step.rooftop.half_extent(step.direction))
-		roofs.append(RooftopGeometry.new(step.rooftop, cursor, i))
+		roofs.append(RooftopGeometry.new(step.rooftop, cursor, i, step.elevation))
 
 
 func jump_count() -> int:
