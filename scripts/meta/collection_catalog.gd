@@ -40,4 +40,5 @@ static func dress_roof(source: RooftopDef, city: String) -> RooftopDef:
 	copy.roof_color = source.roof_color.lerp(profile.roof, 0.76)
 	copy.roof_color_alt = source.roof_color_alt.lerp(profile.roof.darkened(0.18), 0.7)
 	copy.wall_color = source.wall_color.lerp(profile.wall, 0.52)
+	copy.city_detail = city
 	return copy

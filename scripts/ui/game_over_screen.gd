@@ -21,6 +21,7 @@ var _total := 12
 var _perfects := 0
 var _coins := 0
 var _coin_line: Label
+var _share_btn: SoftButton
 
 
 func _init() -> void:
@@ -67,12 +68,15 @@ func _build_content() -> void:
 	_coin_line = add_caption("")
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
+	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
+	_share_btn.hide()
 	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
 	add_spacer(6)
 
 
-func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0) -> void:
+func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0, shareable: bool = false) -> void:
 	_coins = coins_earned
+	_share_btn.visible = shareable
 	_jumps = jumps
 	_total = total
 	_perfects = perfects
@@ -100,6 +104,7 @@ func refresh_texts() -> void:
 	_record_chip.set_text(Loc.t("gameover.new_record"))
 	_again_btn.text = Loc.t("gameover.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
+	_share_btn.text = Loc.t("share.menu")
 	_menu_btn.text = Loc.t("gameover.menu")
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
 	_layout_card.call_deferred()

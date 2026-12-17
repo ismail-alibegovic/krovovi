@@ -5,9 +5,14 @@ extends RefCounted
 const DEFAULT_PATH := "user://collection-v1"
 const LIMIT := 1000000000
 const DEFAULTS := {
-	"version": 1, "revision": 0, "coins": 0, "last_run": 0, "settled_run": 0,
+	"version": 2, "revision": 0, "coins": 0, "last_run": 0, "settled_run": 0,
 	"owned": {"city": ["sarajevo"], "cat": ["black"], "scarf": ["dusk"]},
 	"selected": {"city": "sarajevo", "cat": "black", "scarf": "dusk"},
+	"daily": {"period": -1, "best": 0, "played": 0, "awarded": false},
+	"weekly": {"period": -1, "progress": 0, "awarded": false},
+	"stats": {"runs": 0, "roofs": 0, "streak": 0, "perfects": 0, "sarajevo": 0, "endless": 0, "classic": 0, "bonus": 0, "dailies": 0, "weeklies": 0, "daily_best": 0, "weekly_best": 0},
+	"achievements": [],
+	"legacy_imported": false,
 }
 var path := DEFAULT_PATH
 var state := DEFAULTS.duplicate(true)
@@ -37,7 +42,7 @@ func _read_slot(slot: int) -> Dictionary:
 	if payload.sha256_text() != envelope.get("checksum"):
 		return {}
 	var candidate: Variant = JSON.parse_string(payload)
-	if not candidate is Dictionary or candidate.get("version") != 1:
+	if not candidate is Dictionary or int(candidate.get("version", -1)) not in [1, 2]:
 		return {}
 	for k in ["revision", "coins", "last_run", "settled_run"]:
 		var v: Variant = candidate.get(k)
@@ -51,7 +56,92 @@ func _read_slot(slot: int) -> Dictionary:
 		var owned: Variant = candidate.owned.get(group)
 		if not owned is Array or not owned.has(DEFAULTS.selected[group]) or not owned.has(candidate.selected.get(group)):
 			return {}
+	if candidate.version == 1:
+		for key in ["daily", "weekly", "stats", "achievements", "legacy_imported"]:
+			candidate[key] = DEFAULTS.duplicate(true)[key]
+		candidate.version = 2
+	else:
+		for section in ["daily", "weekly", "stats"]:
+			if not candidate.get(section) is Dictionary:
+				return {}
+			for key in DEFAULTS[section]:
+				var default_value: Variant = DEFAULTS[section][key]
+				var saved: Variant = candidate[section].get(key)
+				if default_value is bool:
+					if not saved is bool:
+						return {}
+				elif not (saved is float or saved is int) or saved < int(default_value) or saved > LIMIT or saved != floorf(saved):
+					return {}
+		if not candidate.get("achievements") is Array or candidate.achievements.size() > AchievementBook.ENTRIES.size() or not candidate.get("legacy_imported") is bool:
+			return {}
 	return candidate
+
+
+func import_legacy(run_count: int, classic_wins: int, bonus_wins: int) -> void:
+	if bool(state.legacy_imported):
+		return
+	var next := state.duplicate(true)
+	next.legacy_imported = true
+	next.stats.runs = clampi(run_count, 0, LIMIT)
+	next.stats.classic = clampi(classic_wins, 0, LIMIT)
+	next.stats.bonus = clampi(bonus_wins, 0, LIMIT)
+	next.coins = mini(LIMIT, int(next.coins) + AchievementBook.award(next))
+	commit(next)
+
+
+func finish(run: int, outcome: Dictionary, now: int) -> Dictionary:
+	var amounts := {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0}
+	if run <= 0 or run != int(state.last_run) or run <= int(state.settled_run):
+		return amounts
+	var next := state.duplicate(true)
+	next.settled_run = run
+	var mode := str(outcome.get("mode", ""))
+	var roofs := clampi(int(outcome.get("roofs", 0)), 0, LIMIT)
+	var perfects := clampi(int(outcome.get("perfects", 0)), 0, roofs)
+	var streak := clampi(int(outcome.get("streak", 0)), 0, perfects)
+	var score := clampi(int(outcome.get("score", 0)), 0, LIMIT)
+	var period := int(outcome.get("period", -1))
+	var ended := str(outcome.get("ended", ""))
+	if mode != "friend":
+		next.stats.runs = mini(LIMIT, int(next.stats.runs) + 1)
+		next.stats.roofs = mini(LIMIT, int(next.stats.roofs) + roofs)
+		next.stats.perfects = mini(LIMIT, int(next.stats.perfects) + perfects)
+		next.stats.streak = maxi(int(next.stats.streak), streak)
+		if outcome.get("city") == "sarajevo":
+			next.stats.sarajevo = mini(LIMIT, int(next.stats.sarajevo) + roofs)
+		if mode == "endless":
+			next.stats.endless = maxi(int(next.stats.endless), roofs)
+		if ended == "complete" and mode in ["main", "bonus"]:
+			var stat_key := "classic" if mode == "main" else "bonus"
+			next.stats[stat_key] = mini(LIMIT, int(next.stats[stat_key]) + 1)
+	if mode == "endless" and ended == "fall":
+		amounts.base = reward(roofs, int(outcome.get("combos", 0)))
+	var today := ChallengeRules.daily(now)
+	if mode == "daily" and period == today.id and period >= int(next.daily.period) and ended != "quit":
+		if period > int(next.daily.period):
+			next.daily = {"period": period, "best": 0, "played": 0, "awarded": false}
+		next.daily.best = maxi(int(next.daily.best), score)
+		next.daily.played = mini(LIMIT, int(next.daily.played) + 1)
+		next.stats.daily_best = maxi(int(next.stats.daily_best), score)
+		if not bool(next.daily.awarded) and ended == "complete" and roofs >= ChallengeRules.DAILY_ROOFS:
+			next.daily.awarded = true
+			next.stats.dailies = mini(LIMIT, int(next.stats.dailies) + 1)
+			amounts.daily = ChallengeRules.DAILY_REWARD
+	var this_week := ChallengeRules.weekly(now)
+	if mode in ["daily", "weekly", "endless"] and ended != "quit" and int(outcome.get("week", -1)) == this_week.id and this_week.id >= int(next.weekly.period):
+		if this_week.id > int(next.weekly.period):
+			next.weekly = {"period": this_week.id, "progress": 0, "awarded": false}
+		if mode == "weekly" and period == this_week.id:
+			next.stats.weekly_best = maxi(int(next.stats.weekly_best), score)
+		next.weekly.progress = mini(int(this_week.target), ChallengeRules.weekly_progress(int(next.weekly.progress), this_week.kind, outcome, int(amounts.base), int(this_week.id)))
+		if not bool(next.weekly.awarded) and int(next.weekly.progress) >= int(this_week.target):
+			next.weekly.awarded = true
+			next.stats.weeklies = mini(LIMIT, int(next.stats.weeklies) + 1)
+			amounts.weekly = ChallengeRules.WEEKLY_REWARD
+	amounts.achievements = AchievementBook.award(next)
+	amounts.total = mini(LIMIT - int(next.coins), int(amounts.base) + int(amounts.daily) + int(amounts.weekly) + int(amounts.achievements))
+	next.coins = int(next.coins) + int(amounts.total)
+	return amounts if commit(next) else {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0}
 
 
 func commit(next: Dictionary) -> bool:
@@ -112,6 +202,7 @@ func choose(group: String, item: String, purchase: bool = false) -> bool:
 		next.coins = int(next.coins) - price
 		next.owned[group].append(item)
 	next.selected[group] = item
+	next.coins = mini(LIMIT, int(next.coins) + AchievementBook.award(next))
 	return commit(next)
 
 

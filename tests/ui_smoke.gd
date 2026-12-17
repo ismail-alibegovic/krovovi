@@ -28,6 +28,13 @@ func run() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	_check(main.menu._bonus_btn.disabled, "Bonus button must start locked")
+	main.menu.challenges_pressed.emit()
+	_check(main.challenge_screen.is_open(), "Challenges opens")
+	main.challenge_screen._set_tab("stats")
+	_check(main.challenge_screen._rows.runs.text == Loc.t("challenge.stat.runs", [0]), "Local stats bind to inventory")
+	main.challenge_screen._set_tab("achievements")
+	_check(main.challenge_screen._achievement_rows.size() == 16, "Achievement list renders each entry")
+	main.challenge_screen.close_immediately()
 	_check(main.menu._bonus_note.text == Loc.t("menu.bonus_requirement"), "Show the unlock requirement")
 	main.menu.collection_pressed.emit()
 	var screen := main.collection_screen

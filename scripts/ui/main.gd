@@ -19,6 +19,10 @@ var pause_menu: PauseMenu
 var game_over: GameOverScreen
 var completion: CompletionScreen
 var collection_screen: CollectionScreen
+var challenge_screen: ChallengeScreen
+var share_screen: ShareScreen
+var _share_result: Dictionary = {}
+var _friend_seed := -1
 var fade: ColorRect
 
 var _route_id: String = "main"
@@ -66,6 +70,12 @@ func _ready() -> void:
 	collection_screen.z_index = OVERLAY_Z
 	add_child(collection_screen)
 	menu.collection_pressed.connect(collection_screen.show_collection)
+	challenge_screen = ChallengeScreen.new()
+	challenge_screen.name = "ChallengesScreen"
+	challenge_screen.z_index = OVERLAY_Z
+	add_child(challenge_screen)
+	menu.challenges_pressed.connect(challenge_screen.show_panel)
+	challenge_screen.play.connect(_start_challenge)
 	Collection.changed.connect(_refresh_collection)
 	_refresh_collection()
 
@@ -86,6 +96,10 @@ func _ready() -> void:
 	completion.z_index = OVERLAY_Z
 	add_child(completion)
 	completion.action.connect(_on_result_action)
+	share_screen = ShareScreen.new()
+	share_screen.name = "ShareResult"
+	share_screen.z_index = OVERLAY_Z + 1
+	add_child(share_screen)
 
 	fade = ColorRect.new()
 	fade.name = "Fade"
@@ -215,6 +229,14 @@ func _start_endless() -> void:
 		_start_run()
 
 
+func _start_challenge(mode: String, seed: int) -> void:
+	if _busy:
+		return
+	_route_id = mode
+	_friend_seed = seed
+	_start_run()
+
+
 func _start_run(instant: bool = false) -> void:
 	if _busy:
 		return
@@ -231,13 +253,13 @@ func _start_run(instant: bool = false) -> void:
 	pause_menu.close_immediately()
 	menu.visible = false
 	hud.visible = true
-	hud.endless = _route_id == "endless"
+	hud.endless = _route_id in ["endless", "friend", "weekly"]
 	hud.reset()
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
 	hud.set_best(Save.best_score(_route_id))
 	game.visible = true
-	game.start_run(_route_id)
+	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1)
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
 	if not instant:
@@ -316,6 +338,9 @@ func _on_result_action(action_name: String) -> void:
 			_start_run(_route_id == "endless")
 		"menu":
 			_show_menu()
+		"share":
+			if not _share_result.is_empty():
+				share_screen.show_card(_share_result)
 
 
 # ---------------------------------------------------------------------------
@@ -355,10 +380,13 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var best := int(summary.get("best", Save.best_score(_route_id)))
 	var score := int(summary.get("score", 0))
 	var record := bool(summary.get("new_record", false))
+	_share_result = summary.duplicate(true) if _route_id in ["endless", "daily"] and summary.has("seed") else {}
+	var shareable := not _share_result.is_empty()
+	var coins := int(summary.get("coins_earned", 0))
 	if kind == "complete":
-		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id)
+		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
 	else:
-		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), int(summary.get("coins_earned", 0)))
+		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable)
 
 
 func _process(_delta: float) -> void:

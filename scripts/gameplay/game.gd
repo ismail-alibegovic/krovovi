@@ -26,6 +26,12 @@ const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
 var _collection_run := 0
+var _challenge_id := -1
+var _challenge_total := 0
+var _start_week := -1
+var _run_started_at := 0
+var _run_cat := "black"
+var _run_scarf := "dusk"
 var city_id := "sarajevo"
 var _failure_reason: String = ""
 const ROOF_SCENE := preload("res://scenes/rooftops/rooftop.tscn")
@@ -147,12 +153,20 @@ func _camera_roofs() -> Array:
 # ---------------------------------------------------------------------------
 # Run lifecycle
 # ---------------------------------------------------------------------------
-func start_run(p_route_id: String = "main", seed_override: int = -1) -> void:
-	route_id = p_route_id if p_route_id == "endless" or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
+func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1) -> void:
+	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
+	_run_started_at = now_override if now_override >= 0 else int(Time.get_unix_time_from_system())
+	var weekly := ChallengeRules.weekly(_run_started_at)
+	var daily := ChallengeRules.daily(_run_started_at)
+	_start_week = int(weekly.id)
+	_challenge_id = int(daily.id) if route_id == "daily" else (int(weekly.id) if route_id == "weekly" else -1)
+	_challenge_total = ChallengeRules.DAILY_ROOFS if route_id == "daily" else (int(weekly.target) if route_id == "weekly" and weekly.kind == "route" else 0)
 	_failure_reason = ""
 	city_id = Collection.selected("city") if route_id == "endless" else "sarajevo"
-	cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
-	_collection_run = Collection.reserve_run() if route_id == "endless" else 0
+	_run_cat = Collection.selected("cat")
+	_run_scarf = Collection.selected("scarf")
+	cat.set_costume(_run_cat, _run_scarf)
+	_collection_run = Collection.reserve_run() if route_id != "friend" else 0
 	_clear_world()
 	score.reset()
 	index = 0
@@ -164,16 +178,21 @@ func start_run(p_route_id: String = "main", seed_override: int = -1) -> void:
 	_flight_t = 0.0
 	_fall_t = 0.0
 	_cam_pending = -1.0
-	_best_at_start = Save.best_score(route_id)
+	_best_at_start = Save.best_score(route_id) if route_id in ["main", "bonus", "endless"] else 0
+	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
+		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
-	_tutorial = not Save.is_tutorial_done()
+	_tutorial = not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend"]
 	_first_run = _tutorial
 	_hint = ""
 
 	_first_roof = 0
 	course = null
-	if route_id == "endless":
-		course = EndlessCourse.new(seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK))
+	if route_id in ["endless", "daily", "weekly", "friend"]:
+		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
+		if route_id == "daily" or route_id == "weekly":
+			chosen_seed = int(daily.seed) if route_id == "daily" else int(weekly.seed)
+		course = EndlessCourse.new(chosen_seed)
 		route_manager = null
 		_add_roof(course.first())
 		if not _extend_endless() and rooftops.size() < 2:
@@ -226,7 +245,8 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 
 
 func _extend_endless() -> bool:
-	while index + ENDLESS_AHEAD >= _first_roof + rooftops.size():
+	var target := mini(index + ENDLESS_AHEAD, _challenge_total) if _challenge_total > 0 else index + ENDLESS_AHEAD
+	while target >= _first_roof + rooftops.size():
 		var geometry := course.next(rooftops.back().geometry, tuning)
 		if geometry == null:
 			return false
@@ -257,11 +277,11 @@ func _advance_endless() -> bool:
 
 
 func _total_jumps() -> int:
-	return 0 if course != null else maxi(0, rooftops.size() - 1)
+	return _challenge_total if course != null else maxi(0, rooftops.size() - 1)
 
 
 func _at_route_end() -> bool:
-	return course == null and index >= _total_jumps()
+	return _total_jumps() > 0 and index >= _total_jumps()
 
 
 func stop_run() -> void:
@@ -519,7 +539,7 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		Audio.play_sfx("new_best", 0.02, -2.0)
 
 	# Tutorial completion and gentle hints for the first jumps.
-	if index == 1 and not Save.is_tutorial_done():
+	if index == 1 and _tutorial and not Save.is_tutorial_done():
 		Save.mark_tutorial_done()
 		_tutorial = false
 	if _first_run and index == 1:
@@ -676,19 +696,25 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
 	var completed := kind == "complete"
-	var summary := Save.submit_run(score.score, score.perfects, completed, route_id)
-	summary["route_id"] = route_id
-	summary["failure_reason"] = _failure_reason if kind == "fall" else ""
-	summary["perfects"] = score.perfects
-	summary["normals"] = score.normals
-	summary["jumps"] = index
-	summary["total_jumps"] = _total_jumps()
+	var is_legacy_mode := route_id in ["main", "bonus", "endless"]
+	var summary := Save.submit_run(score.score, score.perfects, completed, route_id) if is_legacy_mode else {
+		"score": score.score, "previous_best": _best_at_start, "best": maxi(_best_at_start, score.score), "new_record": score.score > _best_at_start,
+	}
+	summary.merge({
+		"route_id": route_id, "failure_reason": _failure_reason if kind == "fall" else "",
+		"perfects": score.perfects, "normals": score.normals, "jumps": index, "total_jumps": _total_jumps(), "kind": kind,
+		"city": city_id, "cat": _run_cat, "scarf": _run_scarf,
+	})
 	if course != null:
-		if kind == "fall":
-			summary["coins_earned"] = Collection.settle(_collection_run, index, score.combos)
 		summary["seed"] = course.seed_value
 		summary["ruleset"] = EndlessCourse.RULESET
-	summary["kind"] = kind
+		summary["period"] = _challenge_id
+	var grants := Collection.finish(_collection_run, {
+		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
+		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
+	}, int(Time.get_unix_time_from_system()))
+	summary["coins_earned"] = int(grants.total)
+	summary["grants"] = grants
 	if emit_signal:
 		_refresh_hints()
 		run_ended.emit(kind, summary)
