@@ -66,11 +66,15 @@ func setup(p_geometry: RooftopGeometry) -> void:
 
 
 func _ready() -> void:
+	# The painted cutouts are drawn scaled; mipmaps keep them calm in motion.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_ensure_motion()
 
 
 func _ensure_motion() -> void:
 	if def == null or _motion != null and is_instance_valid(_motion):
+		return
+	if uses_art():
 		return
 	if def.style == RooftopDef.Style.FLAT_CHIMNEY or def.style == RooftopDef.Style.GARDEN or def.has_smoke:
 		_motion = RooftopMotion.new()
@@ -163,6 +167,9 @@ func _draw() -> void:
 	if def == null:
 		return
 	_rng.seed = 7919 + def.decor_seed * 104729 + int(def.id.hash() % 9973)
+	if uses_art():
+		_draw_art()
+		return
 	if def.city_detail.is_empty():
 		_draw_facade()
 	else:
@@ -187,6 +194,35 @@ func _draw() -> void:
 		RooftopDef.Style.TOWER:
 			_draw_tower()
 	_draw_rim()
+
+
+# ---------------------------------------------------------------------------
+# Painted building art
+# ---------------------------------------------------------------------------
+## Dressed city roofs use the painted building cutouts.
+func uses_art() -> bool:
+	return def != null and not def.city_detail.is_empty() and not ArtBuilding.names_for(def.city_detail).is_empty()
+
+
+## The cutout chosen for this roof: {name, flip}. Visual seed only.
+func art_choice() -> Dictionary:
+	return ArtBuilding.pick(def.city_detail, def.landing_rect_local(), def.decor_seed * 7 + def.archetype * 3 + (geometry.step_index if geometry != null else 0))
+
+
+func landing_corners() -> Dictionary:
+	var lr := def.landing_rect_local()
+	return {"top": _w(lr.position.x, lr.position.y), "right": _w(lr.end.x, lr.position.y),
+		"front": _w(lr.end.x, lr.end.y), "left": _w(lr.position.x, lr.end.y)}
+
+
+func _draw_art() -> void:
+	var choice := art_choice()
+	var lr := def.landing_rect_local()
+	var street_y := _w(lr.end.x, lr.end.y, -facade_drop()).y
+	var haze: Color = CityStyle.palette(def.city_detail).street
+	if fade_facade:
+		haze = Color(haze, 0.0)
+	ArtBuilding.draw(self, choice.name, choice.flip, landing_corners(), street_y, Atmosphere.art_tint(), haze, 0.55)
 
 
 # ---------------------------------------------------------------------------

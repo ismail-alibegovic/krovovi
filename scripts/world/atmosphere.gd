@@ -24,3 +24,15 @@ static func lit_chance(mode: String = "") -> float:
 
 static func is_night(mode: String = "") -> bool:
 	return (mode if not mode.is_empty() else current()) != "dusk"
+
+
+## Light on the painted building art: warm at dusk, cooler after dark.
+static func art_tint(mode: String = "") -> Color:
+	match mode if not mode.is_empty() else current():
+		"night":
+			return Color(0.74, 0.76, 0.9)
+		"rain":
+			return Color(0.84, 0.86, 0.94)
+		"snow":
+			return Color(0.92, 0.94, 1.0)
+	return Color(0.97, 0.94, 0.94)

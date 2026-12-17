@@ -132,7 +132,7 @@ func test_atmosphere_is_visual_and_defaults_to_dusk() -> void:
 func test_cosmetics_are_complete_and_localized() -> void:
 	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/en.json"))
 	var bs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/bs.json"))
-	check(CollectionCatalog.CATS.size() >= 10, "ten cats")
+	check(CollectionCatalog.CATS.size() >= 9, "nine painted cats")
 	check(CollectionCatalog.SCARVES.size() >= 8, "eight wardrobe pieces")
 	for id: String in CollectionCatalog.CATS:
 		check_eq(CollectionCatalog.CATS[id].colors.size(), 4, id + " has a full coat")
@@ -149,3 +149,32 @@ func test_cosmetics_are_complete_and_localized() -> void:
 
 func test_menu_mode_is_a_known_save_key() -> void:
 	check_eq(str(Save.DEFAULTS.get("menu_mode", "")), "endless", "home screen defaults to Endless")
+
+
+func test_painted_roofs_fit_landing_corners_exactly() -> void:
+	var g := {"top": Vector2(0, -40), "right": Vector2(70, -20), "front": Vector2(10, 15), "left": Vector2(-60, -5)}
+	for city in CityStyle.CITIES:
+		var names := ArtBuilding.names_for(city)
+		check(names.size() >= 3, "%s has three painted building families" % city)
+		for name in names:
+			for flip in [false, true]:
+				var c := ArtBuilding.calibration(name, flip)
+				var roof_l := ArtBuilding._affine(c.top, c.left, c.front, g.top, g.left, g.front)
+				var roof_r := ArtBuilding._affine(c.top, c.right, c.front, g.top, g.right, g.front)
+				check(((roof_l * (c.left as Vector2)) - g.left).length() < 0.01, name + " left corner lands on the roof")
+				check(((roof_r * (c.right as Vector2)) - g.right).length() < 0.01, name + " right corner lands on the roof")
+				check(((roof_l * (c.top as Vector2)) - g.top).length() < 0.01, name + " top corner lands on the roof")
+				check(((roof_r * (c.front as Vector2)) - g.front).length() < 0.01, name + " front corner lands on the roof")
+				check(ArtBuilding.texture(name) != null, name + " texture loads")
+		var a := ArtBuilding.pick(city, Rect2(0, 0, 3, 2), 11)
+		check_eq(a, ArtBuilding.pick(city, Rect2(0, 0, 3, 2), 11), city + " pick is deterministic")
+
+
+func test_every_cat_has_painted_art() -> void:
+	for id: String in CollectionCatalog.CATS:
+		check(CatArt.CATS.has(id), id + " maps to a painted character")
+		var frames: Dictionary = CatArt.CATS[id].frames
+		check(ResourceLoader.exists(str(frames.portrait.path)), id + " portrait exists")
+		if CatArt.CATS[id].posed:
+			for pose in CatArt.POSES:
+				check(frames.has(pose) and ResourceLoader.exists(str(frames[pose].path)), id + " has pose " + pose)

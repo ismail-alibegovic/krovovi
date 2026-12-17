@@ -16,7 +16,6 @@ const CATS := {
 	"tuxedo": {"cost": 130, "colors": [Color("23232b"), Color("17171e"), Color("f1ead9"), Color("4a4b60")]},
 	"smoke": {"cost": 150, "colors": [Color("6f7890"), Color("4c5368"), Color("aab1c4"), Color("c3c9d8")]},
 	"sand": {"cost": 175, "colors": [Color("c9a26f"), Color("8a6440"), Color("ead2a8"), Color("f1dcb6")]},
-	"spotted": {"cost": 200, "colors": [Color("d6b07a"), Color("4b3527"), Color("f0dcb8"), Color("f3e2c2")]},
 }
 ## Wardrobe. The save group keeps its historical "scarf" id so existing
 ## saves, ownership and selections stay valid; "kind" decides the drawing.

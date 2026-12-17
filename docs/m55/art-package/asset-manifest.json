@@ -1,0 +1,290 @@
+[
+  {
+    "file": "assets/buildings/istanbul-arched.png",
+    "width": 384,
+    "height": 340,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/istanbul-rose.png",
+    "width": 333,
+    "height": 339,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/istanbul-timber.png",
+    "width": 356,
+    "height": 323,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/paris-corner.png",
+    "width": 402,
+    "height": 345,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/paris-haussmann.png",
+    "width": 416,
+    "height": 350,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/paris-slate.png",
+    "width": 271,
+    "height": 345,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/sarajevo-bascarsija.png",
+    "width": 420,
+    "height": 311,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/sarajevo-mahala.png",
+    "width": 380,
+    "height": 316,
+    "alpha": true
+  },
+  {
+    "file": "assets/buildings/sarajevo-townhouse.png",
+    "width": 317,
+    "height": 324,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/ginger.png",
+    "width": 321,
+    "height": 313,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/luna.png",
+    "width": 338,
+    "height": 312,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/midnight.png",
+    "width": 331,
+    "height": 310,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/milo.png",
+    "width": 332,
+    "height": 317,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/oreo.png",
+    "width": 336,
+    "height": 314,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/pasha.png",
+    "width": 367,
+    "height": 324,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/smokey.png",
+    "width": 347,
+    "height": 313,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/snow.png",
+    "width": 346,
+    "height": 315,
+    "alpha": true
+  },
+  {
+    "file": "assets/cats/sultan.png",
+    "width": 329,
+    "height": 322,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/01-idle.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/02-charge.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/03-takeoff.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/04-airborne.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/05-descend.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/06-land.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/07-perfect.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/ginger/08-fall.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/01-idle.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/02-charge.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/03-takeoff.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/04-airborne.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/05-descend.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/06-land.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/07-perfect.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/midnight/08-fall.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/01-idle.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/02-charge.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/03-takeoff.png",
+    "width": 443,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/04-airborne.png",
+    "width": 444,
+    "height": 444,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/05-descend.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/06-land.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/07-perfect.png",
+    "width": 443,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "assets/poses/snow/08-fall.png",
+    "width": 444,
+    "height": 443,
+    "alpha": true
+  },
+  {
+    "file": "reference/building-atlas.png",
+    "width": 1536,
+    "height": 1024,
+    "alpha": false
+  },
+  {
+    "file": "reference/cat-atlas.png",
+    "width": 1536,
+    "height": 1024,
+    "alpha": false
+  },
+  {
+    "file": "reference/ginger-poses.png",
+    "width": 1774,
+    "height": 887,
+    "alpha": true
+  },
+  {
+    "file": "reference/midnight-poses.png",
+    "width": 1774,
+    "height": 887,
+    "alpha": true
+  },
+  {
+    "file": "reference/snow-poses.png",
+    "width": 1774,
+    "height": 887,
+    "alpha": true
+  },
+  {
+    "file": "reference/ui-concept.png",
+    "width": 2304,
+    "height": 1462,
+    "alpha": false
+  }
+]

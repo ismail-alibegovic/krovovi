@@ -104,6 +104,9 @@ func _run() -> void:
 	if main.has_method("open_page"):
 		main.call("open_page", "home")
 	await _wait(0.4)
+	# Gameplay shots use Midnight with the default scarf.
+	Collection.ledger.state.selected.cat = "black"
+	Collection.ledger.state.selected.scarf = "dusk"
 	for city in ["sarajevo", "istanbul", "paris"]:
 		_set_city(city)
 		main._route_id = "endless"
