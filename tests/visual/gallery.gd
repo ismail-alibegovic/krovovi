@@ -126,6 +126,13 @@ func _run() -> void:
 			game._on_released()
 			await _wait(1.6)
 		await _shot("11_gameplay_" + city + "_route")
+		# Gameplay authority (RooftopGeometry) traced over the painted roofs.
+		var overlay := LandingOverlay.new()
+		overlay.game = main.game
+		main.game.world.add_child(overlay)
+		await _wait(0.1)
+		await _shot("14_landing_overlay_" + city)
+		overlay.queue_free()
 		if city == "sarajevo":
 			main.game.input.pressed.emit()
 			await _wait(0.9)
@@ -160,3 +167,27 @@ func _run() -> void:
 		await _shot("23_share")
 	print("GALLERY_DONE")
 	get_tree().quit(0)
+
+
+## Debug trace of every landing rectangle exactly as the jump code sees it.
+class LandingOverlay:
+	extends Node2D
+	var game: Game
+
+	func _ready() -> void:
+		z_as_relative = false
+		z_index = 1600
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		for roof: Rooftop in game.rooftops:
+			var g := roof.geometry
+			var r := g.landing_rect
+			var pts := PackedVector2Array()
+			for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]:
+				pts.append(Iso.project(c, g.elevation))
+			draw_polyline(pts, Color(0.1, 1.0, 0.55, 0.95), 2.5, true)
+			for i in 4:
+				draw_circle(pts[i], 4.0, Color(1.0, 0.2, 0.4))
