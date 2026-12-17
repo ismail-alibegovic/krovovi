@@ -66,5 +66,10 @@
 	"failure.missed_edge": "Promašio si rub",
 	"failure.hint.too_short": "Drži malo duže sljedeći put.",
 	"failure.hint.too_far": "Pusti malo ranije sljedeći put.",
-	"failure.hint.missed_edge": "Ciljaj oznaku na sredini."
+	"failure.hint.missed_edge": "Ciljaj oznaku na sredini.",
+  "menu.endless": "Beskonačno",
+  "menu.classic": "Klasično",
+  "hud.endless_progress": "KROVOVI %d",
+  "result.endless_progress": "Krovovi: %d · Savršeni: %d",
+  "menu.endless_best": "Rekord · Beskonačno"
 }

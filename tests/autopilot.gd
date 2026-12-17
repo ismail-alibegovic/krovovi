@@ -336,13 +336,13 @@ func _run_integration() -> void:
 	# Menu basics.
 	_check("menu_visible_at_start", main.menu.visible and not main.hud.visible and not main.game.visible)
 	_check("bonus_locked_on_fresh_install", main.menu._bonus_btn.disabled and not Save.bonus_unlocked())
-	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.play"))
+	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.classic"))
 
 	# Language switching updates the menu text immediately.
 	var en_play := main.menu._play_btn.text
 	Loc.toggle_language()
 	await _frames(2)
-	_check("language_switch_menu", main.menu._play_btn.text == Loc.t("menu.play") and Loc.language == "bs" and main.menu._play_btn.text != en_play, "%s -> %s" % [en_play, main.menu._play_btn.text])
+	_check("language_switch_menu", main.menu._play_btn.text == Loc.t("menu.classic") and Loc.language == "bs" and main.menu._play_btn.text != en_play, "%s -> %s" % [en_play, main.menu._play_btn.text])
 	Loc.toggle_language()
 	await _frames(2)
 	_check("language_switch_back", Loc.language == "en" and main.menu._play_btn.text == en_play)
@@ -455,6 +455,11 @@ func _run_integration() -> void:
 	# The fading pause overlay still intercepts clicks until it hides.
 	await _wait_until(func() -> bool: return game.state == Game.State.IDLE and not main.pause_menu.visible, 3.0)
 	var index_before := game.index
+	# The synthetic clock runs much faster than InputController's wall clock.
+	# Let the browser-style touch-to-mouse suppression expire before testing mouse.
+	var mouse_ready_at := game.input._last_touch_ms + 650
+	if Time.get_ticks_msec() < mouse_ready_at:
+		OS.delay_msec(mouse_ready_at - Time.get_ticks_msec())
 	_mouse(_field_pos(), true)
 	await _frames(12)
 	_check("charge_before_focus_loss", game.state == Game.State.CHARGING and game.charge_ratio() > 0.0)
@@ -561,7 +566,7 @@ func _run_integration() -> void:
 	await _wait_until(func() -> bool: return main.pause_menu.is_open(), 2.0)
 	await _click(_center(main.pause_menu._menu_btn))
 	await _wait_until(func() -> bool: return main.menu.visible and not main.game.visible and not main._busy, 5.0)
-	_check("menu_shows_persisted_best", main.menu._best_chip.value == expected_score)
+	_check("menu_records_stay_separate", Save.best_score("main") == expected_score and main.menu._best_chip.value == Save.best_score("endless"))
 
 	# Complete the bonus course through the actual menu and jump input, with an
 	# independent record and persisted unlock.

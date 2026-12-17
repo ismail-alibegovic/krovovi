@@ -8,7 +8,7 @@ signal best_changed(best_score: int)
 
 const DEFAULT_PATH := "user://krovovi_save.cfg"
 const SECTION := "krovovi"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 const DEFAULTS := {
 	"save_version": SAVE_VERSION,
@@ -20,6 +20,10 @@ const DEFAULTS := {
 	"bonus_best_perfects": 0,
 	"bonus_runs_played": 0,
 	"bonus_route_completions": 0,
+	"endless_best_score": 0,
+	"endless_best_perfects": 0,
+	"endless_runs_played": 0,
+	"endless_route_completions": 0,
 	"tutorial_done": false,
 	"language": "",
 	"music_on": true,
@@ -52,7 +56,7 @@ func load_data() -> void:
 					_data[key] = value
 		_loaded = true
 	_data["save_version"] = SAVE_VERSION
-	for prefix in ["", "bonus_"]:
+	for prefix in ["", "bonus_", "endless_"]:
 		for field in ["best_score", "best_perfects", "runs_played", "route_completions"]:
 			var key: String = prefix + field
 			_data[key] = maxi(0, int(_data[key]))
@@ -95,7 +99,11 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 
 
 func best_score(route_id: String = "main") -> int:
-	return int(_data.get("bonus_best_score" if route_id == "bonus" else "best_score", 0))
+	return int(_data.get(_score_prefix(route_id) + "best_score", 0))
+
+
+func _score_prefix(route_id: String) -> String:
+	return route_id + "_" if route_id in ["bonus", "endless"] else ""
 
 
 func bonus_unlocked() -> bool:
@@ -116,8 +124,7 @@ func mark_tutorial_done() -> void:
 ## A new record requires beating a previous best greater than zero, or scoring
 ## above zero when there was no record yet.
 func submit_run(score: int, perfects: int = 0, completed: bool = false, route_id: String = "main") -> Dictionary:
-	var bonus := route_id == "bonus"
-	var prefix := "bonus_" if bonus else ""
+	var prefix := _score_prefix(route_id)
 	var previous_best := best_score(route_id)
 	var was_unlocked := bonus_unlocked()
 	var new_record := score > previous_best and score > 0
@@ -130,7 +137,7 @@ func submit_run(score: int, perfects: int = 0, completed: bool = false, route_id
 	if completed:
 		_data[prefix + "route_completions"] = int(_data[prefix + "route_completions"]) + 1
 	save_data()
-	if new_record and not bonus:
+	if new_record and prefix == "":
 		best_changed.emit(score)
 	return {
 		"score": score,

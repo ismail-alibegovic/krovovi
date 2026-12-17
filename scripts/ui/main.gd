@@ -58,6 +58,7 @@ func _ready() -> void:
 	menu.z_index = UI_Z
 	add_child(menu)
 	menu.play_pressed.connect(_start_main)
+	menu.endless_pressed.connect(_start_endless)
 	menu.bonus_pressed.connect(_start_bonus)
 
 	pause_menu = PAUSE_SCENE.instantiate() as PauseMenu
@@ -194,7 +195,13 @@ func _start_bonus() -> void:
 		_start_run()
 
 
-func _start_run() -> void:
+func _start_endless() -> void:
+	if not _busy:
+		_route_id = "endless"
+		_start_run()
+
+
+func _start_run(instant: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -202,13 +209,15 @@ func _start_run() -> void:
 	# Let go of whatever button started the run before the fade covers it, so
 	# focus can never jump to a gameplay button when the overlay is hidden.
 	get_viewport().gui_release_focus()
-	await _fade_to(1.0, 0.2)
+	if not instant:
+		await _fade_to(1.0, 0.2)
 	menu.release_menu_focus()
 	game_over.close_immediately()
 	completion.close_immediately()
 	pause_menu.close_immediately()
 	menu.visible = false
 	hud.visible = true
+	hud.endless = _route_id == "endless"
 	hud.reset()
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
@@ -216,7 +225,8 @@ func _start_run() -> void:
 	game.visible = true
 	game.start_run(_route_id)
 	backdrop.set_pan(Vector2.ZERO)
-	await _fade_to(0.0, 0.36)
+	if not instant:
+		await _fade_to(0.0, 0.36)
 	_busy = false
 	if _pause_after_transition:
 		_pause_after_transition = false
@@ -288,7 +298,7 @@ func _on_result_action(action_name: String) -> void:
 		"play_again":
 			game_over.close_immediately()
 			completion.close_immediately()
-			_start_run()
+			_start_run(_route_id == "endless")
 		"menu":
 			_show_menu()
 

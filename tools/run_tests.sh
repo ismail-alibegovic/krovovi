@@ -40,9 +40,14 @@ echo "    $UI_OUT"
 echo "$UI_OUT" | grep -q "0 failed" || STATUS=1
 
 echo "==> Integration autopilot (headless; takes a few minutes)"
-INTEG_OUT="$(run_headless res://tests/autopilot.tscn -- --mode=integration)"
+INTEG_OUT="$(run_headless --fixed-fps 60 res://tests/autopilot.tscn -- --mode=integration)"
 echo "    $(echo "$INTEG_OUT" | grep -E "checks,|AUTOPILOT_DONE" | tr '\n' ' ')"
 echo "$INTEG_OUT" | grep -q "failures=0" || { STATUS=1; echo "$INTEG_OUT" | grep -E "FAIL|SCRIPT ERROR" | head -20; }
+
+echo "==> Endless seeded integration (fixed 60 FPS)"
+ENDLESS_OUT="$(run_headless --fixed-fps 60 res://tests/endless_integration.tscn)"
+echo "$ENDLESS_OUT" | grep -E "ENDLESS_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$ENDLESS_OUT" | grep -E -q "ENDLESS_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
 for arg in "$@"; do
 	case "$arg" in

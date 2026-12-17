@@ -55,7 +55,7 @@
 	"hud.progress": "ROOFS %d/%d",
 	"menu.bonus": "Bonus route",
 	"menu.bonus_locked": "Bonus route · Locked",
-	"menu.bonus_requirement": "Finish the main route to unlock",
+	"menu.bonus_requirement": "Finish Classic to unlock",
 	"menu.bonus_record": "Bonus best: %d",
 	"complete.main_subtitle": "Main route complete. Bonus route unlocked.",
 	"complete.bonus_subtitle": "You crossed the bonus rooftops.",
@@ -66,5 +66,10 @@
 	"failure.missed_edge": "Missed the edge",
 	"failure.hint.too_short": "Hold a little longer next time.",
 	"failure.hint.too_far": "Release a little sooner next time.",
-	"failure.hint.missed_edge": "Aim for the mark in the middle."
+	"failure.hint.missed_edge": "Aim for the mark in the middle.",
+  "menu.endless": "Endless",
+  "menu.classic": "Classic",
+  "hud.endless_progress": "ROOFS %d",
+  "result.endless_progress": "Roofs: %d · Perfect: %d",
+  "menu.endless_best": "Endless best"
 }
