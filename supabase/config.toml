@@ -1,0 +1,24 @@
+project_id = "krovovi-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 500
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:8080"
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = true
+
+[functions.krovovi]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/krovovi/index.ts"

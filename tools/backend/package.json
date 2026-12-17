@@ -1,0 +1,7 @@
+{
+  "name": "krovovi-backend-qa",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test integration.test.mjs reward_receipt.test.mjs", "load": "node load.mjs" },
+  "dependencies": { "pg": "8.16.3" }
+}

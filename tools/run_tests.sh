@@ -54,6 +54,11 @@ CHALLENGE_OUT="$(run_headless --fixed-fps 60 res://tests/challenge_integration.t
 echo "$CHALLENGE_OUT" | grep -E "CHALLENGE_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$CHALLENGE_OUT" | grep -E -q "CHALLENGE_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> Ranked replay parity"
+RANKED_OUT="$(run_headless --fixed-fps 60 res://tests/ranked_integration.tscn)"
+echo "$RANKED_OUT" | grep -E "RANKED_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$RANKED_OUT" | grep -E -q "RANKED_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
 for arg in "$@"; do
 	case "$arg" in
 		--shots)

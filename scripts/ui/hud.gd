@@ -15,6 +15,8 @@ var _score_value: Label
 var _best_label: Label
 var _best_score := 0
 var _progress_label: Label
+var _rank_label: Label
+var ranked := false
 var _progress_jumps := 0
 var _progress_total := 0
 var _pause_btn: SoftButton
@@ -47,6 +49,8 @@ func _ready() -> void:
 	add_child(_best_label)
 	_progress_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 21, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_CENTER, true)
 	add_child(_progress_label)
+	_rank_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 2), 18, Pal.AMBER, HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_rank_label)
 	_pause_btn = SoftButton.new()
 	_pause_btn.kind = SoftButton.Kind.ICON
 	_pause_btn.icon_name = "pause"
@@ -76,6 +80,8 @@ func set_pause_enabled(enabled: bool) -> void:
 
 
 func refresh_texts() -> void:
+	_rank_label.text = Loc.t("online.rank_hud")
+	_rank_label.visible = ranked
 	_score_caption.text = Loc.t("hud.score").to_upper()
 	_pause_btn.tooltip_text = Loc.t("a11y.pause")
 	set_progress(_progress_jumps, _progress_total)
@@ -106,6 +112,8 @@ func _layout() -> void:
 	_best_label.size = Vector2(320, 32)
 	_progress_label.position = Vector2((w - 220.0) * 0.5, safe_top + 2.0)
 	_progress_label.size = Vector2(220, 32)
+	_rank_label.position = Vector2((w-260.0)*0.5,safe_top+35.0)
+	_rank_label.size = Vector2(260,26)
 	_tutorial_label.position = Vector2(0, h - safe_bottom - 176)
 	_tutorial_label.size = Vector2(w, 62)
 	_hint_label.position = Vector2(0, h - safe_bottom - 100)
@@ -113,6 +121,7 @@ func _layout() -> void:
 
 
 func reset() -> void:
+	_rank_label.visible = ranked
 	_score_value.text = "0"
 	set_progress(0, 0)
 	_score_pop = 0.0

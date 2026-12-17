@@ -2,6 +2,7 @@ class_name ChallengeScreen
 extends ModalOverlay
 
 signal play(mode: String, seed: int)
+signal online_requested
 var _which := "challenge"
 var _tabs: Array[SoftButton] = []
 var _challenge: VBoxContainer
@@ -15,6 +16,7 @@ var _weekly_button: SoftButton
 var _friend: LineEdit
 var _friend_button: SoftButton
 var _back: SoftButton
+var _online_btn: SoftButton
 var _rows := {}
 var _achievement_rows: Dictionary = {}
 var _last_tick := -1
@@ -94,8 +96,15 @@ func _build_content() -> void:
 		var title := _label(stack, 25, HORIZONTAL_ALIGNMENT_LEFT)
 		var detail := _label(stack, 19, HORIZONTAL_ALIGNMENT_LEFT, Pal.LAVENDER)
 		_achievement_rows[e[0]] = [badge, title, detail]
+	_online_btn = add_button("", SoftButton.Kind.SECONDARY, "online", 57, 22)
 	_back = add_button("", SoftButton.Kind.SECONDARY, "back", 65, 25)
-	action.connect(func(_id): close())
+	action.connect(func(id):
+		if id=="online":
+			close_immediately()
+			online_requested.emit()
+		else:
+			close()
+	)
 
 
 func _tab_button() -> SoftButton:
@@ -154,6 +163,8 @@ func refresh_texts() -> void:
 	_friend_button.text = Loc.t("challenge.join")
 	_friend.tooltip_text = Loc.t("challenge.practice")
 	_back.text = Loc.t("collection.back")
+	_online_btn.text = Loc.t("online.heading")
+	_online_btn.visible = Online.enabled()
 	_refresh_friend()
 	_refresh_periods(int(Time.get_unix_time_from_system()))
 	if _which == "stats":

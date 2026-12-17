@@ -66,6 +66,12 @@ Daily/weekly challenges work offline with UTC seeds. Share a local Endless or
 Daily score as a 9:16 or square PNG, or copy a code for unranked practice. See
 [the M3 challenge rules, screenshots, and verification](docs/CHALLENGES.md).
 
+### Optional online test mode
+
+The game is offline by default. [M4 setup and QA](docs/online/M4.md) describes
+private test configuration, server-verified replays, cloud backup and scores.
+No privileged keys belong in game builds.
+
 ### Controls
 
 | Input | Action |

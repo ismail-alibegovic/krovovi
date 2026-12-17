@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KROVOVI proposed minimal event contract (no collector in M4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "event", "mode", "build_channel"],
+  "properties": {
+    "v": {"const": 1},
+    "event": {"enum": ["round_start", "round_finish", "first_landing", "restart", "item_unlock", "challenge_clear", "session_duration", "score_share", "ad_offer_test", "ad_reward_test"]},
+    "mode": {"enum": ["classic", "bonus", "endless", "daily", "weekly", "friend", "none"]},
+    "build_channel": {"enum": ["local", "test", "release"]},
+    "duration_bucket": {"enum": ["under_10s", "10_30s", "30_120s", "2_5m", "5_15m", "15m_plus"]},
+    "outcome": {"enum": ["landed", "finished", "missed", "left", "story", "square", "code", "offered", "accepted", "declined", "granted"]},
+    "platform_family": {"enum": ["android", "ios", "web", "desktop"]},
+    "item_kind": {"enum": ["city", "cat", "scarf", "none"]}
+  }
+}
