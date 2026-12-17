@@ -48,7 +48,7 @@ func _start_if_allowed() -> void:
 
 
 func is_ready(placement: String) -> bool:
-	return OS.is_debug_build() and permits_requests and _loaded != null and _presented == null and placement in ["revive","double","cosmetic"]
+	return OS.is_debug_build() and permits_requests and _loaded != null and _presented == null and placement in ["revive","double","cosmetic","challenge"]
 
 
 func _load_sample() -> void:

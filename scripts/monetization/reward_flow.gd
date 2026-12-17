@@ -6,10 +6,8 @@ signal state_changed
 const REQUEST_TIMEOUT_MS := 30000
 const SHOW_TIMEOUT_MS := 120000
 const CLOSE_GRACE_MS := 350
-const MIN_INTERSTITIAL_MS := 300000
-const COOLDOWN_MS := 180000
-const MAX_INTERSTITIALS := 2
-const PLACEMENTS := ["revive","double","cosmetic","interstitial"]
+const NEVER := -3600000
+const PLACEMENTS := ["revive","double","cosmetic","challenge","interstitial"]
 var provider: KrovoviAdProvider
 var allowed := false
 var interstitials := false # Shipping configuration always disabled.
@@ -21,7 +19,11 @@ var _shown := false
 var _earned := false
 var _closed := false
 var _deadline := 0
-var _last_interstitial := -COOLDOWN_MS
+var policy := KrovoviOfferPolicy.new()
+var _last_interstitial := NEVER
+var _last_reward := NEVER
+var impressions := 0
+var metrics: Dictionary = {}
 var _interstitial_count := 0
 var now_ms: Callable = func(): return Time.get_ticks_msec()
 var _master := -1
@@ -50,12 +52,13 @@ func can_offer(placement: String) -> bool:
 
 
 func can_interstitial(session_ms: int, rounds: int, natural_break: bool) -> bool:
-	return interstitials and natural_break and session_ms >= MIN_INTERSTITIAL_MS and rounds >= 3 and _interstitial_count < MAX_INTERSTITIALS and int(now_ms.call())-_last_interstitial >= COOLDOWN_MS and can_offer("interstitial")
+	return interstitials and policy.allows_break(session_ms,rounds,natural_break,int(now_ms.call()),_last_interstitial,_last_reward,_interstitial_count,impressions) and can_offer("interstitial")
 
 
 func request(context: String, placement: String, custom_data: String = "", session_ms: int = 0, rounds: int = 0, natural_break: bool = false) -> bool:
 	if context.is_empty() or (placement == "interstitial" and not can_interstitial(session_ms,rounds,natural_break)) or not can_offer(placement):
 		return false
+	_count(placement,"requests")
 	_token += 1
 	_context = context
 	_placement = placement
@@ -109,6 +112,10 @@ func _on_event(token: int, event: String) -> void:
 		"shown":
 			if not _shown and not _closed:
 				_shown = true
+				impressions += 1
+				_count(_placement,"impressions")
+				if _placement != "interstitial":
+					_last_reward = int(now_ms.call())
 				_deadline = int(now_ms.call())+SHOW_TIMEOUT_MS
 				if _placement == "interstitial":
 					_last_interstitial = int(now_ms.call())
@@ -129,12 +136,15 @@ func _on_event(token: int, event: String) -> void:
 				_closed = true
 				_deadline = int(now_ms.call())+CLOSE_GRACE_MS
 		"no_fill","error":
+			_count(_placement,event)
 			_finish(false,event)
 
 
 func _finish(granted: bool, reason: String) -> void:
 	var ctx := _context
 	var placement := _placement
+	if granted:
+		_count(placement,"completed")
 	busy = false
 	_context = ""
 	if _master >= 0:
@@ -147,3 +157,8 @@ func _finish(granted: bool, reason: String) -> void:
 func _exit_tree() -> void:
 	if _master >= 0:
 		AudioServer.set_bus_mute(_master,_previous_mute)
+
+
+func _count(placement: String, event: String) -> void:
+	var key := placement + ":" + event
+	metrics[key] = int(metrics.get(key, 0)) + 1

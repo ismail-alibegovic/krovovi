@@ -22,6 +22,7 @@ var _perfects := 0
 var _coins := 0
 var _coin_line: Label
 var _share_btn: SoftButton
+var _lab_btn: SoftButton
 var _revive_btn: SoftButton
 var _ad_status: Label
 var _assisted := false
@@ -73,6 +74,8 @@ func _build_content() -> void:
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
 	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
 	_share_btn.hide()
+	_lab_btn = add_button(Loc.t("ads.lab.entry"), SoftButton.Kind.SECONDARY, "ad_lab", 54.0, 22)
+	_lab_btn.hide()
 	_revive_btn = add_button("", SoftButton.Kind.SECONDARY, "revive", 62.0, 24)
 	_revive_btn.hide()
 	_ad_status = add_caption("")
@@ -132,4 +135,9 @@ func refresh_texts() -> void:
 	_revive_btn.text = Loc.t("ads.test_continue")
 	_menu_btn.text = Loc.t("gameover.menu")
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
+	_layout_card.call_deferred()
+
+
+func show_ad_lab(enabled: bool) -> void:
+	_lab_btn.visible = enabled
 	_layout_card.call_deferred()

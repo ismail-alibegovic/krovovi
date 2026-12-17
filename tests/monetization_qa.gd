@@ -69,19 +69,43 @@ func test_flow() -> void:
 	check(out.size()==7 and not out[6][2],"privacy revoke fails closed")
 	flow.allowed = true
 	flow.interstitials = true
+	flow.policy.apply_test_flags({"cohort":"B","max_ads":5})
+	clock += flow.policy.min_after_reward_ms
 	check(not flow.can_interstitial(100000,4,true) and not flow.can_interstitial(330000,2,true) and not flow.can_interstitial(330000,4,false),"first minutes and active gameplay protected")
-	check(flow.request("h","interstitial","",330000,4,true),"eligible mock natural break")
+	check(flow.request("h","interstitial","",330000,6,true),"eligible mock natural break")
 	mock.ad_event.emit(8,"shown")
 	mock.ad_event.emit(8,"earned")
 	mock.ad_event.emit(8,"closed")
-	check(not out[7][2] and not flow.can_interstitial(600000,5,true),"no reward or cooldown override")
-	clock += KrovoviRewardFlow.COOLDOWN_MS
-	check(flow.request("i","interstitial","",600001,5,true),"cooldown expires")
+	check(not out[7][2] and not flow.can_interstitial(600000,7,true),"no reward or cooldown override")
+	clock += flow.policy.cooldown_ms
+	check(flow.request("i","interstitial","",600001,7,true),"cooldown expires")
 	mock.ad_event.emit(9,"shown")
 	mock.ad_event.emit(9,"closed")
-	clock += KrovoviRewardFlow.COOLDOWN_MS
+	clock += flow.policy.cooldown_ms
 	check(not flow.can_interstitial(900000,8,true),"session cap enforced")
 	flow.queue_free()
+
+
+func test_experiments() -> void:
+	var policy := KrovoviOfferPolicy.new()
+	check(not policy.allows_break(900000,10,true,900000,0,0,0,0), "A excludes break ads")
+	policy.apply_test_flags({"cohort":"B","free_rounds":0,"cooldown_ms":1,"max_interstitials":20})
+	check(policy.free_rounds==5 and policy.cooldown_ms==120000 and policy.max_interstitials==2, "remote-shape guardrails cannot be weakened")
+	check(not policy.allows_break(900000,5,true,900000,0,0,0,0), "first five rounds protected")
+	check(not policy.allows_break(900000,6,true,900000,0,750000,0,1), "recent rewarded impression guards restart")
+	check(policy.allows_break(900000,6,true,900000,0,650000,0,1), "eligible natural break after cooldown")
+	check(not policy.allows_break(900000,6,true,900000,0,650000,0,3), "cross-format cap")
+	policy.apply_test_flags({"cohort":"D"})
+	check(policy.reward_order({"base_coins":8,"challenge":true},0,0) == ["cosmetic","double","challenge"], "D previews alternative voluntary reward")
+	var ledger := KrovoviTestEntitlements.new()
+	check(ledger.grant("r1:double","double",8) and not ledger.grant("r1:double","double",8) and ledger.coins==8, "bonus callback idempotency")
+	check(ledger.grant("d:challenge","challenge",5,200) and not ledger.grant("d2:challenge","challenge",5,200) and ledger.coins==13, "challenge replay never grants twice")
+	check(ledger.grant("c:scarf","cosmetic",1) and not ledger.grant("c2:scarf","cosmetic",1), "only one mock scarf entitlement")
+	check(ledger.apply_mock_receipt("p1","cosmetic_pack","verified") and ledger.owns("cosmetic_pack"), "mock receipt grants entitlement")
+	check(not ledger.apply_mock_receipt("p1","theme_pack","verified") and not ledger.apply_mock_receipt("p1","cosmetic_pack","verified"), "reject duplicate and rebound receipt")
+	check(ledger.restore()==["cosmetic_pack"], "restore verified entitlement only")
+	check(ledger.apply_mock_receipt("p1","cosmetic_pack","refunded") and not ledger.apply_mock_receipt("p1","cosmetic_pack","verified") and ledger.restore().is_empty(), "refund wins over late verified notification")
+	check(ledger.apply_mock_receipt("early","city_pack","refunded") and not ledger.apply_mock_receipt("early","city_pack","verified"), "refund first is a tombstone")
 
 
 func drive(game: Game, hit: bool) -> void:
@@ -103,6 +127,7 @@ func _run() -> void:
 	var master := AudioServer.get_bus_index("Master")
 	AudioServer.set_bus_mute(master,false)
 	test_flow()
+	test_experiments()
 	Save.save_path = "user://k5-test-scores"
 	Save.reset_all()
 	Save.set_value("music_on",false)

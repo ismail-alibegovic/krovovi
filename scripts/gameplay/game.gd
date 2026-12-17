@@ -779,6 +779,8 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
 	}, int(Time.get_unix_time_from_system()))
 	summary["coins_earned"] = int(grants.total)
+	summary["base_coins"] = int(grants.get("base", 0))
+	summary["challenge_reward"] = int(grants.get("daily", 0))
 	summary["grants"] = grants
 	if kind == "fall" and not assisted and route_id == "endless" and ranked_ticket.is_empty() and index > 0:
 		revive_context = Online.uid_request_id()
