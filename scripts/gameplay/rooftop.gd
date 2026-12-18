@@ -7,6 +7,7 @@ extends Node2D
 
 var def: RooftopDef
 var geometry: RooftopGeometry
+var mahala_showcase := false
 var _rng := RandomNumberGenerator.new()
 var _motion: RooftopMotion
 var _target_glow: Node2D
@@ -155,7 +156,10 @@ func _draw() -> void:
 	if def == null:
 		return
 	_rng.seed = 7919 + def.decor_seed * 104729 + int(def.id.hash() % 9973)
-	_draw_facade()
+	if mahala_showcase:
+		_draw_mahala_facade()
+	else:
+		_draw_facade()
 	_draw_top_base()
 	match def.style:
 		RooftopDef.Style.TERRACOTTA:
@@ -198,6 +202,69 @@ func _draw_facade() -> void:
 	_draw_facade_windows()
 	_draw_facade_details()
 	_draw_city_trim(L, B, R)
+
+
+## One Sarajevo test house. The artwork is drawn directly into two rigid
+## wall-local coordinate planes. Nothing is painted over the landing top.
+func _draw_mahala_facade() -> void:
+	var c := _top_corners()
+	var shade := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(c.L, c.B, Color("d3bda0"), shade)
+	_draw_wall_fade(c.B, c.R, Color("ab9984"), shade)
+	for side in 2:
+		var front := side == 0
+		var origin := _wall_point(side, 0.0, 0.0)
+		var x_vector := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
+		draw_set_transform_matrix(Transform2D(x_vector, Vector2(0.0, Iso.Z_SCALE / 100.0), origin))
+		var timber := Color("674638") if front else Color("503931")
+		var dark := Color("382b2a") if front else Color("2d2628")
+		var ochre := Color("ae805b") if front else Color("866447")
+		var plaster := Color("cbb69b") if front else Color("9d8a76")
+		draw_rect(Rect2(0, 16, 100, 108), timber)
+		draw_rect(Rect2(1, 126, 98, 90), plaster)
+		draw_rect(Rect2(0, 15, 100, 9), dark)
+		draw_rect(Rect2(0, 24, 100, 2.3), ochre.darkened(0.20))
+		draw_rect(Rect2(0, 117, 100, 10), dark)
+		draw_rect(Rect2(0, 124, 100, 3), ochre.darkened(0.24))
+		for i in range(1, 28):
+			var x := float(i) * 100.0 / 28.0
+			draw_line(Vector2(x, 27), Vector2(x, 116), _a(dark, 0.33), 0.42)
+		var bays := PackedFloat32Array([14.0, 38.0, 62.0, 86.0]) if front else PackedFloat32Array([18.0, 50.0, 82.0])
+		for i in bays.size():
+			var x := bays[i]
+			_mahala_window(Rect2(x - 8.0, 39, 16, 65), i != 1, dark, ochre)
+		for row in 2:
+			var y := 216.0 + float(row) * 16.0
+			for i in range(-1, 10):
+				var left := clampf(float(i * 11) + (5.0 if row > 0 else 0.0), 1.0, 99.0)
+				var right := clampf(float((i + 1) * 11 - 1) + (5.0 if row > 0 else 0.0), 1.0, 99.0)
+				if right > left:
+					var stone := plaster.darkened(0.28 + float((i * i + 9 * row) % 5) * 0.024)
+					draw_rect(Rect2(left, y, right - left, 13.0), _a(stone, 0.90 - 0.16 * float(row)))
+		if front:
+			_mahala_window(Rect2(17, 146, 13, 43), false, dark, ochre)
+			_mahala_window(Rect2(71, 146, 13, 43), true, dark, ochre)
+			draw_rect(Rect2(40, 141, 21, 99), dark)
+			draw_rect(Rect2(42, 147, 17, 90), timber)
+			for x in [46, 50, 54]:
+				draw_line(Vector2(x, 150), Vector2(x, 235), dark, 0.32)
+			draw_rect(Rect2(54, 196, 1.6, 4.0), Color("e8bd85"))
+		else:
+			_mahala_window(Rect2(23, 149, 14, 43), false, dark, ochre)
+			_mahala_window(Rect2(64, 149, 14, 43), false, dark, ochre)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _mahala_window(r: Rect2, lit: bool, dark: Color, ochre: Color) -> void:
+	draw_rect(r.grow(1.2), dark)
+	draw_rect(r, ochre.darkened(0.07))
+	var glass := r.grow(-1.0)
+	draw_rect(glass, Color("e8b779") if lit else Color("4c4e59"))
+	for j in [1, 2]:
+		var x := glass.position.x + glass.size.x * float(j) / 3.0
+		draw_rect(Rect2(x, glass.position.y, 0.6, glass.size.y), dark)
+	draw_rect(Rect2(glass.position.x, glass.get_center().y, glass.size.x, 2.8), dark)
+	draw_rect(Rect2(r.position.x - 1.1, r.end.y - 0.4, r.size.x + 2.2, 4), ochre.darkened(0.27))
 
 
 func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
