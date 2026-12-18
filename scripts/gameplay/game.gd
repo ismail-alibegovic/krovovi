@@ -63,6 +63,9 @@ var score := ScoreManager.new()
 var camera := CameraRig.new()
 var input: InputController
 var world: Node2D
+const SARAJEVO_GROUND = preload("res://scripts/gameplay/sarajevo_ground.gd")
+var sarajevo_ground_enabled := true
+var _sarajevo_ground: Node2D
 var fx: FeedbackFx
 
 var rooftops: Array[Rooftop] = []
@@ -235,6 +238,12 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		route_manager = RouteManager.new(route)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
+		if route_id == "main" and city_id == "sarajevo" and sarajevo_ground_enabled:
+			_sarajevo_ground = SARAJEVO_GROUND.new()
+			_sarajevo_ground.configure(route_manager.roofs)
+			world.add_child(_sarajevo_ground)
+			world.move_child(_sarajevo_ground, 0)
+
 	rooftops[1].set_jump_target(true)
 	current_ground = rooftops[0].geometry.landing_center
 	cat.rotation = 0.0
@@ -433,6 +442,10 @@ func set_paused(paused: bool) -> void:
 
 
 func _clear_world() -> void:
+	if is_instance_valid(_sarajevo_ground):
+		_sarajevo_ground.hide()
+		_sarajevo_ground.queue_free()
+	_sarajevo_ground = null
 	for old: Rooftop in _preview_roofs.values():
 		old.queue_free()
 	_preview_roofs.clear()
