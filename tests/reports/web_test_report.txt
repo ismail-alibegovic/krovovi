@@ -8,17 +8,17 @@ PASS  web_iphone: viewport_meta_cover_no_zoom
 screenshot web_iphone_01_menu.png
 PASS  web_iphone: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
 screenshot web_iphone_02_gameplay.png
-PASS  web_iphone: tap_play_enters_gameplay diff=39.5%
+PASS  web_iphone: tap_play_enters_gameplay diff=55.4%
 PASS  web_iphone: no_modal_in_gameplay 
 screenshot web_iphone_03_auto_paused.png
-PASS  web_iphone: visibility_hidden_pauses diff=66.6%
+PASS  web_iphone: visibility_hidden_pauses diff=81.4%
 PASS  web_iphone: pause_card_has_resume_button {"x":194.89936567497543,"y":357.5,"h":39,"w":232,"dpr":3}
 PASS  web_iphone: tap_outside_pause_card_does_nothing 
 screenshot web_iphone_04_resumed.png
 PASS  web_iphone: tap_resume_returns_to_game 
 screenshot web_iphone_05_after_jump1.png
 PASS  web_iphone: hold_release_lands_and_keeps_playing null
-PASS  web_iphone: score_region_changed_after_jump diff=4.5%
+PASS  web_iphone: score_region_changed_after_jump diff=4.6%
 screenshot web_iphone_06_charging.png
 screenshot web_iphone_07_game_over.png
 PASS  web_iphone: overcharged_jump_ends_in_game_over {"x":194.86336361488736,"y":525.3333333333334,"h":39,"w":242,"dpr":3}
@@ -35,10 +35,10 @@ PASS  web_android: viewport_meta_cover_no_zoom
 screenshot web_android_01_menu.png
 PASS  web_android: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
 screenshot web_android_02_gameplay.png
-PASS  web_android: tap_play_enters_gameplay diff=39.6%
+PASS  web_android: tap_play_enters_gameplay diff=54.8%
 PASS  web_android: no_modal_in_gameplay 
 screenshot web_android_03_auto_paused.png
-PASS  web_android: visibility_hidden_pauses diff=66.3%
+PASS  web_android: visibility_hidden_pauses diff=81.1%
 PASS  web_android: pause_card_has_resume_button {"x":195.84563750123002,"y":343.9204440333025,"h":39,"w":233,"dpr":2.7506361323155217}
 PASS  web_android: tap_outside_pause_card_does_nothing 
 screenshot web_android_04_resumed.png
@@ -61,9 +61,9 @@ PASS  desktop: click_play_enters_gameplay
 PASS  desktop: no_modal_in_gameplay 
 screenshot web_desktop_03_after_space_jump.png
 PASS  desktop: space_hold_release_jumps_and_keeps_playing 
-PASS  desktop: score_region_changed_after_space_jump diff=4.0%
+PASS  desktop: score_region_changed_after_space_jump diff=3.9%
 screenshot web_desktop_04_pause.png
-PASS  desktop: hud_pause_button_opens_pause diff=90.6% btn={"x":639.5842465111923,"y":325.5,"h":44,"w":266,"dpr":1}
+PASS  desktop: hud_pause_button_opens_pause diff=99.4% btn={"x":639.5842465111923,"y":325.5,"h":44,"w":266,"dpr":1}
 screenshot web_desktop_05_resumed.png
 PASS  desktop: click_resume_returns_to_game 
 screenshot web_desktop_06_charging_space.png

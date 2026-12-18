@@ -11,7 +11,7 @@ extends Node2D
 
 enum State { RESTING, IDLE, CHARGING, FULL, TAKEOFF, AIRBORNE, LANDING, PERFECT, TEETER, FALLING, CELEBRATE }
 
-const ART_SCALE := 0.96
+const ART_SCALE := 0.81
 
 # Palette of the cat (derived from the global palette anchors).
 var fur := Color("24242D")
@@ -42,7 +42,7 @@ func set_costume(cat_id: String, scarf_id: String) -> void:
 # ---------------------------------------------------------------------------
 ## Idle height of every painted coat in world pixels: one scale convention
 ## for all cats. Collision and physics never look at the art.
-const SPRITE_HEIGHT := 100.0
+const SPRITE_HEIGHT := 84.0
 var _art: Dictionary = {}
 var flight_progress := 0.0
 static var _sprites: Dictionary = {}

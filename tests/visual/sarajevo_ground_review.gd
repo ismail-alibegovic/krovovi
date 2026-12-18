@@ -85,6 +85,10 @@ func _run() -> void:
 		errors.append("horizon not bound to backdrop")
 	elif main.sarajevo_horizon.visible != polish:
 		errors.append("wrong horizon state")
+	elif main.backdrop.is_sky_fade_enabled() != polish:
+		errors.append("wrong backdrop fade state")
+	elif (main.backdrop.material != null) != polish:
+		errors.append("wrong backdrop material state")
 	else:
 		await get_tree().create_timer(.45).timeout
 		_shot("00-ready")
