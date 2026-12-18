@@ -31,7 +31,7 @@ var _config: Dictionary = {}
 func _init() -> void:
 	_max_width = 640.0
 	_pad_x = 27.0
-	_pad_top = 26.0
+	_pad_top = 32.0
 	_pad_bottom = 24.0
 
 
@@ -40,19 +40,18 @@ func _build_content() -> void:
 	_status = add_subtitle("", 20)
 	_access = add_button("", SoftButton.Kind.PRIMARY, "guest", 63, 25)
 	var sign := HBoxContainer.new()
+	sign.add_theme_constant_override("separation", 0)
 	content.add_child(sign)
-	_email = LineEdit.new()
-	_email.placeholder_text = "Email"
+	_email = Typo.field(LineEdit.new(), 20, 58)
 	_email.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_email.add_theme_font_size_override("font_size", 20)
 	_email.max_length = 254
+	_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
 	sign.add_child(_email)
-	_password = LineEdit.new()
-	_password.placeholder_text = "Password"
+	_password = Typo.field(LineEdit.new(), 20, 58)
 	_password.secret = true
 	_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_password.add_theme_font_size_override("font_size", 20)
 	_password.max_length = 256
+	_password.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
 	sign.add_child(_password)
 	_sign_in = add_button("", SoftButton.Kind.SECONDARY, "signin", 58, 23)
 	_board = add_button("", SoftButton.Kind.SECONDARY, "board", 56, 23)
@@ -107,7 +106,9 @@ func refresh_texts() -> void:
 	var authed := Online.signed_in()
 	var ranked := authed and bool(Online.flags.get("ranked", false))
 	var cloud := authed and bool(Online.flags.get("cloud", false))
-	_summary.text = Loc.t("online.heading")
+	_summary.text = Loc.t("online.heading").to_upper()
+	_email.placeholder_text = Loc.t("online.email")
+	_password.placeholder_text = Loc.t("online.password")
 	_access.text = Loc.t("online.logout" if authed else "online.guest")
 	_access.disabled = _busy
 	_email.get_parent().visible = not authed
