@@ -238,11 +238,6 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		route_manager = RouteManager.new(route)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
-		if route_id == "main" and city_id == "sarajevo" and sarajevo_ground_enabled:
-			_sarajevo_ground = SARAJEVO_GROUND.new()
-			_sarajevo_ground.configure(route_manager.roofs)
-			world.add_child(_sarajevo_ground)
-			world.move_child(_sarajevo_ground, 0)
 
 	rooftops[1].set_jump_target(true)
 	current_ground = rooftops[0].geometry.landing_center
@@ -262,6 +257,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	camera.ensure_roofs_visible(_camera_roofs())
 	camera.apply(world)
 	_sync_visual_runway(true)
+	_sync_sarajevo_ground()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
@@ -344,6 +340,31 @@ func _stream_layers() -> void:
 		roof.z_index = 120 + (roof.geometry.step_index - _first_roof) * 2
 
 
+func _sync_sarajevo_ground() -> void:
+	var enabled := sarajevo_ground_enabled and city_id == "sarajevo" and route_id in ["main", "endless"] and ranked_ticket.is_empty()
+	if not enabled:
+		return
+	if _sarajevo_ground == null or not is_instance_valid(_sarajevo_ground):
+		_sarajevo_ground = SARAJEVO_GROUND.new()
+		_sarajevo_ground.name = "SarajevoGround"
+		world.add_child(_sarajevo_ground)
+		world.move_child(_sarajevo_ground, 0)
+	var ground_roofs: Array[RooftopGeometry] = []
+	if course == null and route_manager != null:
+		ground_roofs = route_manager.roofs.duplicate()
+	else:
+		for roof: Rooftop in rooftops:
+			ground_roofs.append(roof.geometry)
+		# Keep the cobbled patch tied to nearby procedural roofs. Distant preview
+		# roofs are only art prefetch; including all of them would pave far beyond
+		# the visible run and create a huge decorative hull.
+		for roof: Rooftop in _preview_roofs.values():
+			if roof.geometry.step_index <= index + 4:
+				ground_roofs.append(roof.geometry)
+	ground_roofs.sort_custom(func(a: RooftopGeometry, b: RooftopGeometry) -> bool: return a.step_index < b.step_index)
+	_sarajevo_ground.configure(ground_roofs)
+
+
 func _cull_retired_roofs() -> void:
 	# Removing an offscreen facade changes neither the view nor the landing data.
 	for i in range(_retired_roofs.size() - 1, -1, -1):
@@ -387,6 +408,7 @@ func _advance_endless() -> bool:
 		fx.translate_origin(pixels)
 	var valid := _extend_endless()
 	_sync_visual_runway()
+	_sync_sarajevo_ground()
 	_cull_retired_roofs()
 	return valid
 

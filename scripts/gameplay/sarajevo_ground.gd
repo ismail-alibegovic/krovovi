@@ -1,6 +1,6 @@
 extends Node2D
 ## Decor only. No input or references to the route, player or random generator.
-## Classic Sarajevo ground: a full-bleed dusk ground plane (drawn behind the
+## Sarajevo ground: a full-bleed dusk ground plane (drawn behind the
 ## backdrop so the skyline dissolves into it) plus one connected, paved mahala
 ## block around the existing roofs. It changes no gameplay data.
 ##
@@ -133,8 +133,8 @@ func _hull(grow: float) -> PackedVector2Array:
 
 
 func _build_ground() -> void:
-	# The ground plane is huge and world-anchored, so every camera framing on
-	# the Classic route has ground behind and below the mahala. The backdrop's
+	# The ground plane is huge and world-anchored, so Classic and nearby Endless
+	# Sarajevo camera framings have ground behind and below the mahala. The backdrop's
 	# sky fade decides where the horizon sits on screen.
 	_base_rect = limits.grow(PLANE_PAD)
 	_hull_rim = _hull(1.75)

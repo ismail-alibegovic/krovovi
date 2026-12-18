@@ -327,7 +327,7 @@ func _show_menu() -> void:
 func _sync_sarajevo_horizon() -> void:
 	if not is_instance_valid(sarajevo_horizon):
 		return
-	var active := game != null and game.visible and game.route_id == "main" and game.city_id == "sarajevo" and game.sarajevo_ground_enabled
+	var active := game != null and game.visible and game.route_id in ["main", "endless"] and game.city_id == "sarajevo" and game.sarajevo_ground_enabled
 	sarajevo_horizon.visible = active
 	if backdrop != null:
 		backdrop.set_sky_fade(active)

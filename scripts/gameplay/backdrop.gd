@@ -57,7 +57,7 @@ func set_city(id: String) -> void:
 	queue_redraw()
 
 
-## Classic Sarajevo decor only: dissolve the backdrop's lower matte painting
+## Sarajevo Classic/Endless decor only: dissolve the backdrop's lower matte painting
 ## into the full-bleed ground plane drawn behind it. Other cities, the menu
 ## and collection previews keep the original backdrop untouched.
 func set_sky_fade(enabled: bool) -> void:
@@ -250,7 +250,7 @@ func _draw() -> void:
 	_draw_hills(w, horizon)
 	_draw_ground_haze(w, h, horizon)
 	for i in _layers.size():
-		# Classic Sarajevo decor: keep only the far, hazy skyline layer so the
+		# Sarajevo Classic/Endless decor: keep only the far, hazy skyline layer so the
 		# hand-drawn ridge/hillside silhouette carries the horizon instead of
 		# big generic skyline blocks crowding the foreground roofs.
 		if _sky_fade and i > 0:
