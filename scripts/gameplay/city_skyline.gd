@@ -1,11 +1,12 @@
 extends Node2D
-## Decorative far horizon for Istanbul and Paris; parent is the Backdrop.
+## Decorative far horizon of the active city; parent is the Backdrop.
 ##
 ## Two Blender-rendered skyline layers (see tools/art/skylines.py) sit on the
 ## same horizon band the Sarajevo horizon uses, where the Backdrop's lower
 ## matte dissolves into the ground plane. Istanbul adds a quiet strip of
 ## water with drifting light reflections between the two shores. Nothing here
-## is interactive or tied to gameplay; textures load only for the active city.
+## is interactive or tied to gameplay; textures load the first time the layer
+## is shown, so only cities that are actually played cost memory.
 
 # Ground line of the skyline, as a fraction of height: the backdrop's decor
 # horizon, where the street floor dissolves into haze over the skyline base.
@@ -25,10 +26,25 @@ func _ready() -> void:
 	if p is Control:
 		original = p
 		original.resized.connect(queue_redraw)
-	_far = load("res://assets/art/skylines/%s_far.png" % city) as Texture2D
-	_near = load("res://assets/art/skylines/%s_near.png" % city) as Texture2D
-	set_process(city == "istanbul")
+	set_process(city == "istanbul" and visible)
 	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		set_process(city == "istanbul" and visible)
+		queue_redraw()
+
+
+func _ensure_textures() -> void:
+	if _far == null:
+		_far = load("res://assets/art/skylines/%s_far.png" % city) as Texture2D
+	if _near == null:
+		_near = load("res://assets/art/skylines/%s_near.png" % city) as Texture2D
+
+
+func textures_loaded() -> bool:
+	return _far != null and _near != null
 
 
 func _process(delta: float) -> void:
@@ -50,6 +66,7 @@ func _draw() -> void:
 	var h: float = original.size.y
 	if w < 8 or h < 8:
 		return
+	_ensure_textures()
 	var pan := _pan()
 	var tex_w := w * WIDTH
 	var tex_h := tex_w * 0.2

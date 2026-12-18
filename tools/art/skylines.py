@@ -1,4 +1,4 @@
-"""KROVOVI — reproducible Blender skylines for the Istanbul and Paris horizons.
+"""KROVOVI — reproducible Blender skylines for the Sarajevo, Istanbul and Paris horizons.
 
 Models original, stylised city silhouettes from primitives in Blender, renders
 them with an orthographic front camera and a low dusk sun behind the city
@@ -488,7 +488,133 @@ def build_paris(layer, rng):
     cone(dx, 1.6, dz + 3.65, 0.22, 0.0, 0.9, gold, verts=16)
 
 
-BUILDERS = {"istanbul": build_istanbul, "paris": build_paris}
+# ---------------------------------------------------------------------------
+# Sarajevo (original, stylised): a long valley closed by steep mountains,
+# mahala houses with hipped terracotta roofs climbing both slopes, slender
+# pencil minarets, a domed mosque, a square clock tower and a twin-towered
+# church on the valley floor; the low sun sets into the gap of the valley.
+# ---------------------------------------------------------------------------
+def build_sarajevo(layer, rng):
+    plaster = mat("plaster", mix(LAVENDER, CREAM, 0.30))
+    plaster_dim = mat("plaster_dim", mix(LAVENDER, TWILIGHT, 0.25))
+    stone = mat("sstone", mix(LAVENDER, TWILIGHT, 0.40))
+    stone_lit = mat("sstone_lit", mix(LAVENDER, CREAM, 0.22))
+    lead = mat("slead", mix(TWILIGHT, LAVENDER, 0.28), rough=0.5, metal=0.35)
+    tile = mat("stile", mix(TWILIGHT, (0x9A, 0x55, 0x40), 0.48))
+    green = mat("strees", mix(MIDNIGHT, (0x4E, 0x5E, 0x4C), 0.5))
+    lights = mat("slights", AMBER, emit=6.0)
+    ground = mat("shill", mix(MIDNIGHT, TWILIGHT, 0.55))
+    ground_far = mat("shill_far", mix(TWILIGHT, LAVENDER, 0.25))
+
+    def minaret(x, y, z, h, r=0.075):
+        cyl(x, y, z, r, h, stone_lit, verts=12)
+        cyl(x, y, z + h * 0.74, r * 2.1, 0.05, stone_lit, verts=12)
+        cyl(x, y, z + h * 0.74 + 0.05, r * 1.6, 0.09, stone, verts=12)
+        cone(x, y, z + h, r * 1.15, 0.0, h * 0.27, lead, verts=12)
+        cyl(x, y, z + h * 1.27, 0.012, 0.12, stone_lit, verts=6)
+
+    def tree(x, y, z, h, rx=0.42):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1, location=(x, y, z + h * 0.5))
+        o = bpy.context.active_object
+        o.scale = (h * rx, h * rx, h * 0.5)
+        o.data.materials.append(green)
+
+    def houses_on(fn, x0, x1, count, y0, y1, scale=1.0):
+        placed = 0
+        tries = 0
+        while placed < count and tries < count * 6:
+            tries += 1
+            x = rng.uniform(x0, x1)
+            z = fn(x) - 0.1
+            if z < 0.18:
+                continue
+            w = rng.uniform(0.42, 0.78) * scale
+            h = rng.uniform(0.32, 0.58) * scale
+            y = rng.uniform(y0, y1)
+            box(x, y, z, w, 0.7, h, plaster if rng.random() < 0.7 else plaster_dim)
+            hip_roof(x, y, z + h, w + 0.14, 0.84, 0.26 * scale, tile)
+            if rng.random() < 0.6:
+                window(x + rng.uniform(-w * 0.28, w * 0.28), z + h * 0.42, 0.07 * scale, 0.1 * scale, lights, y - 0.37)
+            if rng.random() < 0.18:
+                tx = x + rng.uniform(-0.6, 0.6)
+                tree(tx, y - 0.5, fn(tx) - 0.05, rng.uniform(0.35, 0.6))
+            placed += 1
+
+    if layer == "far":
+        # Steep mountains close the valley on both sides, a paler second ridge
+        # behind them; the valley opens in the middle where the sun goes down.
+        def ridge(x):
+            return (0.35 + 3.7 * math.exp(-((x + 15.5) / 5.0) ** 2) + 2.2 * math.exp(-((x + 6.5) / 3.4) ** 2)
+                    + 0.7 * math.exp(-((x - 4.0) / 2.4) ** 2) + 4.2 * math.exp(-((x - 15.5) / 5.6) ** 2)
+                    + 0.16 * math.sin(x * 1.9) + 0.1 * math.sin(x * 3.7 + 1.3))
+
+        def back(x):
+            return (0.9 + 2.6 * math.exp(-((x + 2.0) / 6.0) ** 2) + 3.0 * math.exp(-((x - 7.5) / 3.6) ** 2)
+                    + 2.2 * math.exp(-((x + 19.0) / 4.0) ** 2) + 0.12 * math.sin(x * 2.3))
+
+        terrain(back, -21, 21, 9.0, 1.0, mat("shill_back", mix(TWILIGHT, LAVENDER, 0.48)))
+        terrain(ridge, -21, 21, 7.0, 1.0, ground_far)
+        # A slim mast on the left summit.
+        top = ridge(-15.5)
+        poly_curve("mast", [(-15.5, 6.0, top - 0.1), (-15.5, 6.0, top + 0.75)], 0.03, stone)
+        box(-15.5, 5.9, top + 0.55, 0.12, 0.1, 0.08, lights)
+        # Settlements climb the lower slopes; the summits stay dark.
+        for _ in range(240):
+            x = rng.uniform(-20.5, 20.5)
+            z = rng.uniform(0.1, max(0.25, ridge(x) * 0.55))
+            box(x, 6.0, z, 0.06, 0.05, 0.06, lights)
+        for x in (-11.0, -3.5, 12.0):
+            minaret(x, 5.5, 0.3, 1.25, 0.05)
+        return
+
+    # --- near layer: the valley and its two inhabited slopes ---------------
+    def slopes(x):
+        left = 2.5 * math.exp(-((x + 16.0) / 6.0) ** 2) + 1.0 * math.exp(-((x + 6.0) / 3.5) ** 2)
+        right = 2.2 * math.exp(-((x - 16.5) / 5.0) ** 2) + 0.6 * math.exp(-((x - 10.5) / 2.6) ** 2)
+        return 0.28 + left + right
+
+    terrain(slopes, -21, 21, 2.6, 4.0, ground)
+    houses_on(slopes, -20.5, 20.5, 190, 0.9, 2.2, 0.95)
+    houses_on(slopes, -20.5, 20.5, 80, 2.4, 3.6, 0.8)
+
+    # Domed mosque with its minaret on the lower left slope.
+    mx, mz = -4.2, slopes(-4.2) - 0.25
+    box(mx, 1.4, mz, 1.5, 1.4, 0.85, stone_lit)
+    cyl(mx, 1.4, mz + 0.85, 0.6, 0.18, stone_lit, verts=24)
+    dome(mx, 1.4, mz + 1.03, 0.62, 0.82, lead)
+    cyl(mx, 1.4, mz + 1.53, 0.02, 0.22, stone_lit, verts=6)
+    for i in range(4):
+        window(mx - 0.5 + i * 0.33, mz + 0.35, 0.08, 0.2, lights, 0.68)
+    minaret(mx + 1.05, 1.2, mz, 2.55)
+    # More pencil minarets across the slopes and the valley floor.
+    for x, h in ((-14.5, 2.0), (-9.2, 2.3), (-0.8, 2.1), (9.6, 2.2), (15.2, 1.9)):
+        minaret(x, 1.3, slopes(x) - 0.2, h)
+
+    # Square clock tower with a pyramidal cap and a lit face.
+    cx, cz = 1.2, slopes(1.2) - 0.15
+    box(cx, 1.2, cz, 0.42, 0.42, 2.35, stone)
+    cap = cone(cx, 1.2, cz + 2.35, 0.36, 0.0, 0.55, lead, verts=4)
+    cap.rotation_euler[2] = math.radians(45)
+    box(cx, 0.95, cz + 1.95, 0.2, 0.05, 0.2, lights)
+
+    # Twin-towered church on the valley floor, left of the setting sun.
+    kx, kz = 3.6, slopes(3.6) - 0.15
+    box(kx, 1.6, kz, 1.35, 2.2, 1.25, stone_lit)
+    for dx in (-0.48, 0.48):
+        box(kx + dx, 0.7, kz, 0.42, 0.42, 2.45, stone_lit)
+        spire = cone(kx + dx, 0.7, kz + 2.45, 0.32, 0.0, 0.95, lead, verts=4)
+        spire.rotation_euler[2] = math.radians(45)
+        window(kx + dx, kz + 1.7, 0.09, 0.28, lights, 0.47)
+    window(kx, kz + 0.95, 0.24, 0.24, lights, 0.47)
+
+    # Poplars along the river in the valley gap.
+    for _ in range(14):
+        x = rng.uniform(4.6, 9.0)
+        tree(x, 0.6, slopes(x) - 0.15, rng.uniform(0.7, 1.25), 0.12)
+
+
+
+BUILDERS = {"sarajevo": build_sarajevo, "istanbul": build_istanbul, "paris": build_paris}
 
 
 def render(city, layer, keep_blend):

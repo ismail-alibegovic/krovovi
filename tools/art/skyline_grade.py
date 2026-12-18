@@ -16,6 +16,7 @@ from PIL import Image
 
 HAZE = {
     # Horizon mist per city, close to the Backdrop's lower sky band.
+    "sarajevo": (0x6C, 0x5C, 0x6E),
     "istanbul": (0x6B, 0x5E, 0x74),
     "paris": (0x5F, 0x63, 0x80),
 }
