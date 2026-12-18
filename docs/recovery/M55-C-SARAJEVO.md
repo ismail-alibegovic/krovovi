@@ -18,3 +18,12 @@ roof terrace remains intentionally walkable. No bitmap is stretched onto it.
 - Run `tools/run_tests.sh` in a disposable checkout or use a separate user
   profile. The C Web export is a private review package. Merging, architectural
   rollout, public publishing, ads, billing and M6 are outside this checkpoint.
+
+## Mahala reference pass
+
+Refined this one facade against Ismail's second image (Mahala): clay eaves,
+slight visual oriel offset, timber supports, painted arched entry and lamp,
+stone base, planters and vine. The wall graphics stay on fixed projection
+planes; the roof category, bounds, city selection and B gameplay code are
+byte-for-byte unchanged. It is a design adaptation, not the supplied image
+wrapped over the original geometry.

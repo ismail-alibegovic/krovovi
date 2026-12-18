@@ -204,67 +204,190 @@ func _draw_facade() -> void:
 	_draw_city_trim(L, B, R)
 
 
-## One Sarajevo test house. The artwork is drawn directly into two rigid
-## wall-local coordinate planes. Nothing is painted over the landing top.
+## Mahala review: artwork is made in the rigid wall planes. The small
+## eave and oriel offsets are decorative canvas coordinates below the roof,
+## not offsets to the roof mesh, camera, character or landing geometry.
 func _draw_mahala_facade() -> void:
 	var c := _top_corners()
 	var shade := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
-	_draw_wall_fade(c.L, c.B, Color("d3bda0"), shade)
-	_draw_wall_fade(c.B, c.R, Color("ab9984"), shade)
+	_draw_wall_fade(c.L, c.B, Color("d6c1a4"), shade)
+	_draw_wall_fade(c.B, c.R, Color("aa9380"), shade)
 	for side in 2:
 		var front := side == 0
 		var origin := _wall_point(side, 0.0, 0.0)
-		var x_vector := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
-		draw_set_transform_matrix(Transform2D(x_vector, Vector2(0.0, Iso.Z_SCALE / 100.0), origin))
-		var timber := Color("674638") if front else Color("503931")
-		var dark := Color("382b2a") if front else Color("2d2628")
-		var ochre := Color("ae805b") if front else Color("866447")
-		var plaster := Color("cbb69b") if front else Color("9d8a76")
-		draw_rect(Rect2(0, 16, 100, 108), timber)
-		draw_rect(Rect2(1, 126, 98, 90), plaster)
-		draw_rect(Rect2(0, 15, 100, 9), dark)
-		draw_rect(Rect2(0, 24, 100, 2.3), ochre.darkened(0.20))
-		draw_rect(Rect2(0, 117, 100, 10), dark)
-		draw_rect(Rect2(0, 124, 100, 3), ochre.darkened(0.24))
-		for i in range(1, 28):
-			var x := float(i) * 100.0 / 28.0
-			draw_line(Vector2(x, 27), Vector2(x, 116), _a(dark, 0.33), 0.42)
-		var bays := PackedFloat32Array([14.0, 38.0, 62.0, 86.0]) if front else PackedFloat32Array([18.0, 50.0, 82.0])
+		var axis := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
+		var down := Vector2(0.0, Iso.Z_SCALE / 100.0)
+		var face := Transform2D(axis, down, origin)
+		draw_set_transform_matrix(face)
+
+		var timber := Color("70503a") if front else Color("563b31")
+		var dark := Color("3d2b27") if front else Color("302323")
+		var ochre := Color("b48659") if front else Color("97704d")
+		var plaster := Color("d5c0a1") if front else Color("ac947f")
+		# Lime plaster and a masonry plinth. Keep every block on its wall plane.
+		draw_rect(Rect2(0, 73, 100, 150), plaster)
+		for n in 52:
+			var x := float((n * 47 + side * 11) % 97) + 1.0
+			var y := float((n * 29 + side * 5) % 87) + 133.0
+			var mark := plaster.darkened(0.15) if n % 3 != 0 else plaster.lightened(0.18)
+			draw_rect(Rect2(x, y, 0.5 + float(n % 4) * 0.32, 1.1 + float(n % 3)), _a(mark, 0.20))
+		_mahala_masonry(plaster, 214.0, 2)
+		draw_rect(Rect2(0, 212, 100, 3), _a(dark, 0.20))
+
+		# Recess behind the timber oriel, its underside and wooden brackets.
+		draw_rect(Rect2(0, 110, 100, 31), _a(dark, 0.19))
+		for x in [9.0, 33.0, 66.0, 91.0]:
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 2.0, 112), Vector2(x + 2.0, 112),
+				Vector2(x + 1.15, 129), Vector2(x - 0.3, 139), Vector2(x - 1.7, 138)]), dark)
+			draw_line(Vector2(x - 1.1, 119), Vector2(x - 0.4, 135), ochre.darkened(0.34), 0.45)
+
+		var cladding := face
+		cladding.origin += Vector2(-1.4 if front else 1.4, 2.0)
+		draw_set_transform_matrix(cladding)
+		draw_rect(Rect2(0.4, 18, 99.2, 99), timber)
+		for i in range(1, 31):
+			var x := float(i) * 100.0 / 31.0
+			draw_line(Vector2(x, 26), Vector2(x, 115), _a(dark, 0.31), 0.37)
+			if i % 3 == 0:
+				draw_line(Vector2(x + 0.42, 29), Vector2(x + 0.42, 110), _a(ochre, 0.26), 0.23)
+		draw_rect(Rect2(0.4, 109, 99.2, 15), dark)
+		draw_rect(Rect2(0.4, 110, 99.2, 2.9), ochre.darkened(0.26))
+		draw_rect(Rect2(1, 122, 98, 2.65), timber.lightened(0.10))
+		var bays := PackedFloat32Array([14, 38, 62, 86]) if front else PackedFloat32Array([18, 50, 82])
 		for i in bays.size():
-			var x := bays[i]
-			_mahala_window(Rect2(x - 8.0, 39, 16, 65), i != 1, dark, ochre)
-		for row in 2:
-			var y := 216.0 + float(row) * 16.0
-			for i in range(-1, 10):
-				var left := clampf(float(i * 11) + (5.0 if row > 0 else 0.0), 1.0, 99.0)
-				var right := clampf(float((i + 1) * 11 - 1) + (5.0 if row > 0 else 0.0), 1.0, 99.0)
-				if right > left:
-					var stone := plaster.darkened(0.28 + float((i * i + 9 * row) % 5) * 0.024)
-					draw_rect(Rect2(left, y, right - left, 13.0), _a(stone, 0.90 - 0.16 * float(row)))
+			_mahala_window(Rect2(bays[i] - 7.5, 39, 15, 59), i != 1, dark, ochre)
+		for i in range(1, bays.size()):
+			var x := (bays[i - 1] + bays[i]) * 0.5
+			draw_rect(Rect2(x - 0.65, 30, 1.3, 78), dark)
+			draw_rect(Rect2(x + 0.50, 32, 0.5, 74), _a(ochre, 0.61))
+
+		draw_set_transform_matrix(face)
+		# An unbroken clay-tile band hugs the original eave; only painted depth.
+		_mahala_eave(timber, dark, front)
 		if front:
-			_mahala_window(Rect2(17, 146, 13, 43), false, dark, ochre)
-			_mahala_window(Rect2(71, 146, 13, 43), true, dark, ochre)
-			draw_rect(Rect2(40, 141, 21, 99), dark)
-			draw_rect(Rect2(42, 147, 17, 90), timber)
-			for x in [46, 50, 54]:
-				draw_line(Vector2(x, 150), Vector2(x, 235), dark, 0.32)
-			draw_rect(Rect2(54, 196, 1.6, 4.0), Color("e8bd85"))
+			_mahala_window(Rect2(17, 148, 12, 42), false, dark, ochre)
+			_mahala_window(Rect2(72, 148, 12, 42), true, dark, ochre)
+			_mahala_door(dark, timber, plaster, ochre)
+			_mahala_planter(78.0, 191.0, ochre)
+			_mahala_vine(9.0, 205.0)
 		else:
-			_mahala_window(Rect2(23, 149, 14, 43), false, dark, ochre)
-			_mahala_window(Rect2(64, 149, 14, 43), false, dark, ochre)
+			_mahala_window(Rect2(23, 150, 14, 42), false, dark, ochre)
+			_mahala_window(Rect2(63, 150, 14, 42), true, dark, ochre)
+			_mahala_planter(69.5, 193.0, ochre)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+func _mahala_eave(timber: Color, dark: Color, front: bool) -> void:
+	draw_rect(Rect2(0.0, 12, 100.0, 18), dark)
+	draw_rect(Rect2(0.0, 24, 100.0, 5), timber)
+	draw_rect(Rect2(0.0, 26, 100.0, 3.6), timber.lightened(0.13))
+	var clay := Color("a85437") if front else Color("814331")
+	var count := 29 if front else 24
+	var span := 100.0 / float(count)
+	for i in count:
+		var x := float(i) * span
+		var tile := clay.lightened(float((i * 7) % 5) * 0.038)
+		var points := PackedVector2Array([Vector2(x, 1.4), Vector2(x + span, 1.4),
+			Vector2(x + span - 0.16, 14), Vector2(x + span * 0.64, 19.5),
+			Vector2(x + span * 0.25, 19.5), Vector2(x + 0.1, 15)])
+		draw_colored_polygon(points, tile)
+		draw_line(Vector2(x + span * 0.25, 4), Vector2(x + span * 0.28, 16.8), tile.lightened(0.25), 0.48)
+		draw_line(Vector2(x + span - 0.10, 3), Vector2(x + span - 0.18, 14.5), clay.darkened(0.32), 0.37)
+	draw_rect(Rect2(0, 3.0, 100, 2.5), _a(clay.lightened(0.30), 0.66))
+
+
+func _mahala_masonry(plaster: Color, height: float, rows: int) -> void:
+	var mortar := plaster.darkened(0.43)
+	for row in rows:
+		var y := height + float(row) * 15.0
+		draw_rect(Rect2(0, y, 100, 14), _a(mortar, 0.84 - 0.09 * float(row)))
+		for i in range(-1, 13):
+			var offset := 4.3 if row % 2 != 0 else 0.0
+			var left := clampf(float(i) * 8.55 + offset + 0.52, 0.3, 99.7)
+			var right := clampf(float(i + 1) * 8.55 + offset - 0.32, 0.3, 99.7)
+			if right <= left:
+				continue
+			var color := plaster.darkened(0.255 + float((i * i + 3 * row) % 6) * 0.024)
+			draw_rect(Rect2(left, y + 1.25, right - left, 11.95), color)
+			draw_rect(Rect2(left + 0.15, y + 1.38, maxf(0.0, right - left - 0.30), 1.45), color.lightened(0.16))
+
+
+func _mahala_arch_path(center: float, half: float, spring: float, rise: float, bottom: float) -> PackedVector2Array:
+	var points := PackedVector2Array([Vector2(center - half, bottom), Vector2(center - half, spring)])
+	for i in range(1, 13):
+		var a := PI * (1.0 - float(i) / 12.0)
+		points.append(Vector2(center + cos(a) * half, spring - sin(a) * rise))
+	points.append(Vector2(center + half, bottom))
+	return points
+
+
+func _mahala_door(dark: Color, timber: Color, plaster: Color, ochre: Color) -> void:
+	var frame := _mahala_arch_path(50.0, 11.1, 168.0, 28.0, 239.0)
+	draw_colored_polygon(frame, plaster.darkened(0.30))
+	draw_colored_polygon(_mahala_arch_path(50.0, 8.65, 170.0, 23.0, 237.5), dark)
+	draw_colored_polygon(_mahala_arch_path(50.0, 7.3, 170.5, 19.5, 235.5), timber.darkened(0.12))
+	for i in range(1, frame.size() - 2, 2):
+		var edge := frame[i]
+		var toward := edge.lerp(Vector2(50.0, 172.0), 0.22)
+		draw_line(edge, toward, _a(dark, 0.65), 0.42)
+	for x in [45.2, 47.6, 50.0, 52.4, 54.8]:
+		var y := 170.5 - 19.0 * sqrt(maxf(0.0, 1.0 - pow((x - 50.0) / 7.4, 2)))
+		draw_line(Vector2(x, y + 2.9), Vector2(x, 234.0), _a(dark, 0.8), 0.46)
+	draw_rect(Rect2(43, 229.5, 14, 2.4), _a(ochre, 0.43))
+	draw_rect(Rect2(53.7, 196, 1.35, 3.65), Color("edc38b"))
+	draw_rect(Rect2(38.4, 236.5, 23.2, 6.2), plaster.darkened(0.19))
+	draw_rect(Rect2(39.6, 236.0, 20.8, 2.3), plaster.lightened(0.16))
+	# Small amber porch lamp.
+	draw_rect(Rect2(34.0, 171, 2.8, 15), dark)
+	draw_rect(Rect2(34.45, 173, 1.9, 8), Color("f2bd73"))
+	draw_rect(Rect2(33.6, 169.1, 3.6, 4.0), dark)
+
+
 func _mahala_window(r: Rect2, lit: bool, dark: Color, ochre: Color) -> void:
-	draw_rect(r.grow(1.2), dark)
-	draw_rect(r, ochre.darkened(0.07))
-	var glass := r.grow(-1.0)
-	draw_rect(glass, Color("e8b779") if lit else Color("4c4e59"))
+	draw_rect(Rect2(r.position + Vector2(0.6, 2.4), r.size + Vector2(0.7, 2.2)), _a(dark, 0.32))
+	draw_rect(r.grow(1.1), dark)
+	draw_rect(r, ochre.darkened(0.08))
+	var glass := r.grow(-1.15)
+	draw_rect(glass, Color("d99555") if lit else Color("414653"))
+	if lit:
+		var reflection := Rect2(glass.position + Vector2(1, 4), Vector2(glass.size.x * 0.70, glass.size.y - 8.0))
+		draw_rect(reflection, _a(Color("f8c580"), 0.58))
 	for j in [1, 2]:
 		var x := glass.position.x + glass.size.x * float(j) / 3.0
-		draw_rect(Rect2(x, glass.position.y, 0.6, glass.size.y), dark)
-	draw_rect(Rect2(glass.position.x, glass.get_center().y, glass.size.x, 2.8), dark)
-	draw_rect(Rect2(r.position.x - 1.1, r.end.y - 0.4, r.size.x + 2.2, 4), ochre.darkened(0.27))
+		draw_rect(Rect2(x, glass.position.y, 0.72, glass.size.y), dark)
+	var middle := glass.get_center().y
+	draw_rect(Rect2(glass.position.x, middle - 1.4, glass.size.x, 2.5), dark)
+	draw_rect(Rect2(r.position.x - 1.0, r.end.y - 0.4, r.size.x + 2.0, 4.7), ochre.darkened(0.24))
+	draw_line(Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y), ochre.lightened(0.17), 0.55)
+
+
+func _mahala_planter(x: float, y: float, timber: Color) -> void:
+	draw_rect(Rect2(x - 7.8, y, 15.6, 6.3), timber.darkened(0.40))
+	draw_rect(Rect2(x - 7.9, y + 0.35, 15.8, 1.4), timber.darkened(0.14))
+	for i in 10:
+		var u := x - 6.9 + float(i) * 1.46
+		var rise := 4.0 + float((i * 7) % 5) * 1.6
+		_mahala_leaf(Vector2(u, y - rise), 0.95, 3.2, Color("65744a"))
+		if i % 2 == 0:
+			_mahala_leaf(Vector2(u + 0.3, y - rise - 1.7), 0.75, 2.0, Color("cb7d61"))
+
+
+func _mahala_vine(x: float, y: float) -> void:
+	var previous := Vector2(x, y + 24.0)
+	for i in 14:
+		var k := float(i)
+		var stem := Vector2(x + sin(k * 0.69) * 2.9 + k * 0.24, y + 24.0 - k * 4.35)
+		draw_line(previous, stem, Color("554b36"), 0.72)
+		for side in [-1.0, 1.0]:
+			var leaf := stem + Vector2(side * (0.9 + float(i % 4) * 0.42), -1.9)
+			_mahala_leaf(leaf, 0.83 + float(i % 3) * 0.28, 3.4, Color("5b6644").lightened(float(i % 5) * 0.035))
+		previous = stem
+
+
+func _mahala_leaf(c: Vector2, w: float, h: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-w, 0), c + Vector2(-w * 0.59, -h * 0.7),
+		c + Vector2(w * 0.18, -h), c + Vector2(w, -h * 0.28), c + Vector2(w * 0.83, h * 0.37),
+		c + Vector2(-w * 0.12, h * 0.57)]), color)
 
 
 func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
