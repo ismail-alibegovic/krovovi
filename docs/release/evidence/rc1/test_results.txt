@@ -1,0 +1,122 @@
+KROVOVI 1.0.0-rc1 — raw test output (Linux container, Godot 4.8.stable, no device)
+Generated 2026-12-18T23:39Z
+
+== GODOT_BIN=/usr/local/bin/godot bash tools/run_tests.sh
+==> Import
+==> Unit tests
+    91 tests, 91 passed, 0 failed, 32172 assertions, 1506 ms
+==> UI smoke
+    UI_SMOKE: 51 checks, 0 failed
+==> Integration autopilot (headless; takes a few minutes)
+    62 checks, 0 failed AUTOPILOT_DONE mode=integration failures=0 
+==> Endless seeded integration (fixed 60 FPS)
+ENDLESS_INTEGRATION: 1691 checks, 0 failed
+==> Daily scene integration (fixed 60 FPS)
+CHALLENGE_INTEGRATION: 39 checks, 0 failed
+==> Ranked replay parity
+RANKED_INTEGRATION: 787 checks, 0 failed
+==> All six cats: key poses through real jumps (fixed 60 FPS)
+CAT_INTEGRATION: 119 checks, 0 failed
+==> Charge clock under long frames
+CHARGE_CLOCK: 6 checks, 0 failed
+==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)
+STREAM sarajevo/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=152 ambient_pops=0/2068
+STREAM sarajevo/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=166 ambient_pops=0/1869
+STREAM sarajevo/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=160 ambient_pops=0/1730
+STREAM istanbul/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=133 ambient_pops=0/1751
+STREAM istanbul/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=158 ambient_pops=0/1654
+STREAM istanbul/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=148 ambient_pops=0/1606
+STREAM paris/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=146 ambient_pops=0/1921
+STREAM paris/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=165 ambient_pops=0/1793
+STREAM paris/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=157 ambient_pops=0/1690
+DECOR_LIFECYCLE: 865 checks, 0 failed
+==> Monetization offline mock
+MONETIZATION_QA: 60 checks, 0 failed
+All requested suites passed.
+EXIT=0
+
+== Gameplay fingerprint: tests/visual/sarajevo_ground_review.tscn (headless, fixed 60 FPS) vs baseline
+error identical / geometry identical / horizon identical / landed identical / polish identical
+landed [[1, 2], [2, 4], [3, 9], [4, 11], [5, 13], [6, 18], [7, 20], [8, 22], [9, 27], [10, 29], [11, 31], [12, 36]]
+
+== Endless soaks and mode tours: tests/visual/city_tour.tscn (headless, fixed 60 FPS)
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":3,"score":328,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":11,"tiles":2113,"world":40}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":-10,"score":328,"seed":9001,"sky_fade":true,"worst":{"decor":1,"retired_visible":13,"tiles":2223,"world":41}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":7,"score":328,"seed":31337,"sky_fade":true,"worst":{"decor":1,"retired_visible":12,"tiles":2139,"world":40}}
+CITY_TOUR {"city":"istanbul","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":-2,"score":328,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":11,"tiles":2113,"world":40}}
+CITY_TOUR {"city":"istanbul","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":-13,"score":328,"seed":9001,"sky_fade":true,"worst":{"decor":1,"retired_visible":13,"tiles":2223,"world":41}}
+CITY_TOUR {"city":"istanbul","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":4,"score":328,"seed":31337,"sky_fade":true,"worst":{"decor":1,"retired_visible":12,"tiles":2139,"world":40}}
+CITY_TOUR {"city":"paris","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":-2,"score":328,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":11,"tiles":2113,"world":40}}
+CITY_TOUR {"city":"paris","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":-13,"score":328,"seed":9001,"sky_fade":true,"worst":{"decor":1,"retired_visible":13,"tiles":2223,"world":41}}
+CITY_TOUR {"city":"paris","error":[],"horizon":true,"landed":110,"mode":"endless","object_growth_after_12":4,"score":328,"seed":31337,"sky_fade":true,"worst":{"decor":1,"retired_visible":12,"tiles":2139,"world":40}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":330,"mode":"endless","object_growth_after_12":9,"score":990,"seed":31337,"sky_fade":true,"worst":{"decor":1,"retired_visible":12,"tiles":2245,"world":40}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":12,"mode":"main","object_growth_after_12":0,"score":36,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":0,"tiles":1286,"world":17}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":12,"mode":"daily","object_growth_after_12":0,"score":36,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":10,"tiles":967,"world":17}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":14,"mode":"weekly","object_growth_after_12":0,"score":40,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":11,"tiles":1792,"world":39}}
+CITY_TOUR {"city":"sarajevo","error":[],"horizon":true,"landed":6,"mode":"bonus","object_growth_after_12":0,"score":18,"seed":4242,"sky_fade":true,"worst":{"decor":1,"retired_visible":0,"tiles":595,"world":11}}
+
+== Charge clock study: godot --headless --path . --script res://tools/fps_charge_study.gd
+FPS_CHARGE_STUDY samples=40000 seed=20261218 max_charge=1.40s distance=1.0..10.0 perfect_radius=0.60 delta_cap=0.1333s
+profile                  | clock |  mean ms   p95 ms   max ms |  mean du   p95 du | perf lost |  meter!=
+steady 120               | dt    |     2.78     6.46     8.30 |    0.019    0.044 |    0.00% |    0.00%
+steady 120               | rc1   |     2.78     6.46     8.30 |    0.019    0.044 |    0.00% |    0.00%
+steady 120               | stamp |     2.79     6.49     8.92 |    0.019    0.044 |    0.00% |    0.00%
+steady 60                | dt    |     5.54    12.93    16.62 |    0.037    0.087 |    0.00% |    0.00%
+steady 60                | rc1   |     5.54    12.93    16.62 |    0.037    0.087 |    0.00% |    0.00%
+steady 60                | stamp |     5.55    12.94    17.09 |    0.037    0.087 |    0.00% |    0.00%
+steady 30                | dt    |    11.09    25.82    33.22 |    0.074    0.175 |    0.00% |    0.00%
+steady 30                | rc1   |    11.09    25.82    33.22 |    0.074    0.175 |    0.00% |    0.00%
+steady 30                | stamp |    11.09    25.84    33.74 |    0.074    0.176 |    0.00% |    0.00%
+steady 24                | dt    |    13.96    32.36    41.57 |    0.093    0.220 |    0.00% |    0.00%
+steady 24                | rc1   |    13.96    32.36    41.57 |    0.093    0.220 |    0.00% |    0.00%
+steady 24                | stamp |    13.96    32.38    42.14 |    0.093    0.221 |    0.00% |    0.00%
+60 +-25% jitter          | dt    |     5.85    13.76    20.28 |    0.039    0.093 |    0.00% |    0.00%
+60 +-25% jitter          | rc1   |     5.85    13.76    20.28 |    0.039    0.093 |    0.00% |    0.00%
+60 +-25% jitter          | stamp |     5.84    13.81    21.13 |    0.039    0.094 |    0.00% |   66.20%
+60 + 2% 80 ms hitches    | dt    |    12.55    63.36    96.07 |    0.084    0.414 |    0.67% |    0.00%
+60 + 2% 80 ms hitches    | rc1   |    12.55    63.36    96.07 |    0.084    0.414 |    0.67% |    0.00%
+60 + 2% 80 ms hitches    | stamp |    12.59    63.01    95.84 |    0.084    0.415 |    0.71% |   44.48%
+30 +-35% jitter          | dt    |    12.31    29.30    43.66 |    0.082    0.198 |    0.00% |    0.00%
+30 +-35% jitter          | rc1   |    12.31    29.30    43.66 |    0.082    0.198 |    0.00% |    0.00%
+30 +-35% jitter          | stamp |    12.30    29.21    44.10 |    0.082    0.199 |    0.00% |   86.60%
+24 + 5% 120 ms hitches   | dt    |    36.92   110.35   270.31 |    0.250    0.750 |    9.30% |    0.00%
+24 + 5% 120 ms hitches   | rc1   |    26.95    98.86   194.02 |    0.180    0.657 |    6.51% |    0.00%
+24 + 5% 120 ms hitches   | stamp |    29.31   111.74   164.54 |    0.196    0.746 |    8.91% |   93.31%
+60 + 1% 250 ms hitches   | dt    |    60.59   229.63   559.84 |    0.415    1.536 |   32.49% |    0.00%
+60 + 1% 250 ms hitches   | rc1   |    28.31   151.23   392.57 |    0.188    1.006 |   11.71% |    0.00%
+60 + 1% 250 ms hitches   | stamp |    34.90   199.07   265.98 |    0.233    1.315 |   15.39% |   61.36%
+10 fps                   | dt    |    33.61    78.13   107.78 |    0.225    0.531 |    1.99% |    0.00%
+10 fps                   | rc1   |    33.61    78.13   107.78 |    0.225    0.531 |    1.99% |    0.00%
+10 fps                   | stamp |    33.62    78.19   108.80 |    0.225    0.531 |    1.92% |   84.86%
+4 fps (Web E2E at DPR 3) | dt    |   355.81   634.34   772.61 |    2.371    4.514 |   88.42% |    0.00%
+4 fps (Web E2E at DPR 3) | rc1   |   122.03   281.62   405.57 |    0.805    1.867 |   57.44% |    0.00%
+4 fps (Web E2E at DPR 3) | stamp |    80.93   189.30   268.37 |    0.540    1.294 |   38.68% |  100.00%
+
+== Charge hitch probe (real loop, --max-fps 60): RC1 clock, then M5 clock (game.gd at 9afa73e)
+RC1:
+PROBE 60 fps steady                       median +0.4 ms (-0.4 .. +23.5)
+PROBE 60 fps + 250 ms hitch every 15      median -0.1 ms (-0.2 .. +0.0)
+PROBE 60 fps + 120 ms hitch every 10      median -0.1 ms (-0.2 .. -0.0)
+PROBE ~6 fps (160 ms every frame)         median -12.0 ms (-18.4 .. -10.7)
+M5:
+PROBE 60 fps steady                       median +31.6 ms (-0.0 .. +40.0)
+PROBE 60 fps + 250 ms hitch every 15      median -206.8 ms (-211.0 .. -200.0)
+PROBE 60 fps + 120 ms hitch every 10      median -8.2 ms (-8.3 .. +0.1)
+PROBE ~6 fps (160 ms every frame)         median -158.3 ms (-166.6 .. -154.7)
+
+== Render probe (xvfb + Mesa llvmpipe, 720x1280, ms per frame, prims/draws from RenderingServer)
+M5 (ceb5b29) Sarajevo main:  all=112.8 ms  prims=83009 draws=6275
+RC1 before disc fix:         all=113.0 ms  prims=489971 draws=9843 (no_ambient_layer: prims=74963)
+RC1 final Sarajevo main:     all=113.6 ms  prims=87111 draws=6209
+M5 Istanbul endless:         all=120.2 ms  prims=166591 draws=8862
+RC1 final Istanbul endless:  all=102.4 ms  prims=104269 draws=5302
+M5 Paris endless:            all=114.2 ms  prims=54650 draws=7544
+RC1 final Paris endless:     all=102.9 ms  prims=66294 draws=4729
+Browser (Chromium/SwiftShader, DPR 1, rAF during a 970 ms hold): M5 build ~218 ms, RC1 before fix ~381 ms, RC1 final ~225 ms
+
+== Android: godot --headless --export-debug "Android Local"
+apksigner verify: Verifies; v2 true; v3 true; signers 1
+package: name='com.ismailalibegovic.krovovi' versionCode='6' versionName='1.0.0-rc1' minSdk 24 targetSdk 36; permissions INTERNET, VIBRATE; native-code arm64-v8a x86_64
+
+== iOS: godot --headless --export-debug iOS
+MARKETING_VERSION = 1.0.0; CURRENT_PROJECT_VERSION = 6; unsigned Xcode project

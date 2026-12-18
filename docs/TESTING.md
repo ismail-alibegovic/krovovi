@@ -22,6 +22,17 @@ every mode and transition, seeded Endless streaming stability; part of
 100+ jump Endless soaks), `tests/visual/ui_gallery.tscn` (19 UI states in any
 language and window size). Tests quit through `tests/test_exit.gd`.
 
+**1.0.0-rc1 additions:** `tests/cat_integration.tscn` (all six cats through
+real jumps: every key pose shown, identical trace) and `tests/charge_clock.tscn`
+(charge clock under long frames), both in `tools/run_tests.sh`;
+`tests/unit/test_cat_art.gd`. These tools are not part of the default run,
+because they depend on host timing or a GL driver:
+`tests/visual/cat_sheet.tscn` (animation sheet of all six cats),
+`tests/visual/render_probe.tscn` (frame time, primitives and draw calls per
+decor layer), `tests/visual/charge_hitch_probe.tscn` (real-loop charge vs.
+key hold with injected long frames) and `tools/fps_charge_study.gd`
+(deterministic charge-clock model).
+
 ---
 
 ## Original baseline results

@@ -86,5 +86,8 @@ PASS  test_localization.gd :: test_placeholder_formatting
 PASS  test_localization.gd :: test_supported_languages
 PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
+PASS  test_cat_art.gd :: test_derived_coats_keep_the_ginger_silhouette
+PASS  test_cat_art.gd :: test_every_cat_has_a_full_pose_set
+PASS  test_cat_art.gd :: test_every_state_shows_a_painted_pose
 
-88 tests, 88 passed, 0 failed, 31202 assertions, 1021 ms
+91 tests, 91 passed, 0 failed, 32172 assertions, 1506 ms

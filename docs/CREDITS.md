@@ -20,6 +20,24 @@ source material:
   `blender -b -P tools/art/skylines.py`). The landmarks are generic
   silhouettes (domed mosques, a round stone tower, a lattice tower, a ribbed
   dome, a hilltop basilica), not copies of drawings or photographs.
+- **Sarajevo skyline (1.0-rc1)** – `assets/art/skylines/sarajevo_{far,near}.png`
+  come from the same Blender pipeline (`build_sarajevo` in
+  `tools/art/skylines.py`). It renders an original mountain ridge with a
+  mast, slope lights, mahala houses on the hillsides, a domed mosque with
+  minarets, a square clock tower, a twin-towered church and poplars, all as
+  generic silhouettes modelled from primitives with fixed seeds.
+- **Calico, tabby and Siamese key poses (1.0-rc1)** –
+  `assets/art/poses/{luna,milo,sultan}/` are derived from the approved
+  painted ginger poses in this repo by `tools/art/cat_poses.py`. The script
+  keeps each pose's shape and shading, maps the coat colours in Lab space
+  from each cat's own in-game portrait, and paints the coat patterns (tabby
+  stripes, Siamese points, calico patches, eyes, nose, ears) procedurally.
+  No external images are used. The output is deterministic: rerunning the
+  script gives byte-identical files.
+- **Street floor and street life (1.0-rc1)** – the cobbled floor is a
+  procedural shader (`scripts/gameplay/street_floor.gdshader`). Parks,
+  terraces, market stalls, benches, planters and fountains on the open
+  squares are drawn procedurally by the city grounds.
 - **City streets (Istanbul, Paris)** – cobbles, setts, pavements, house
   bases, lamps, trees, fountains, benches, columns and café tables are drawn
   procedurally in `scripts/gameplay/istanbul_ground.gd` and
@@ -61,7 +79,8 @@ texts are next to the font files in `assets/fonts/`.
 | numpy | – | BSD-3-Clause | Audio synthesis |
 | ffmpeg | 9.0.2 | LGPL/GPL (tool only) | OGG encoding of the music loop |
 | Pillow (PIL) | 11.3.0 | HPND | Icon/splash/image sizing utilities, skyline grading |
-| Blender (bpy module from PyPI) | 5.3.1 | GPL-3.0 (tool only; renders are our own work) | Rendering the Istanbul/Paris skyline sprites |
+| Blender (bpy module from PyPI) | 5.3.1 | GPL-3.0 (tool only; renders are our own work) | Rendering the Sarajevo/Istanbul/Paris skyline sprites |
+| SciPy | 1.18.1 | BSD-3-Clause | Morphology for `tools/art/cat_poses.py` (tool only) |
 | Node.js | v26 | MIT | Running the web test |
 | Playwright | 1.66.0 | Apache-2.0 | Browser automation for the web test (dev dependency only, not shipped) |
 | Chromium (Chrome for Testing) | 1255 | BSD-style | Headless browser used by the web test |
