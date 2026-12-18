@@ -15,7 +15,7 @@ class TourMain extends Main:
 		pass
 
 const MAX_DECOR_NODES := 3
-const MAX_TILES := 3600
+const MAX_TILES := 3800
 
 var main: Main
 var game: Game

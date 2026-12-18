@@ -77,9 +77,10 @@ const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 const ENDLESS_PAVING_WINDOW := 4
 ## A retired Endless roof keeps its paving until its street-front corner rises
 ## above this fraction of the view height. The window hulls through it reach
-## lower than the corner itself, so the cut-off sits well inside the faded
-## horizon band (sky fade 0.46-0.55, ground details from 0.54).
-static var STREET_KEEP_Y := 0.5
+## lower than the corner itself, so the cut-off sits inside the faded horizon
+## band (sky fade 0.46-0.55, ground details from 0.54). At 0.5 a 40-seed sweep
+## found a street prop dropping on screen; 0.45 has none and adds ~6% tiles.
+const STREET_KEEP_Y := 0.45
 var city_decor_enabled := true
 var _city_ground: Node2D
 # Sum of Endless rebase shifts (doubles), so decor stays world-anchored.
