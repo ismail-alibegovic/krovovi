@@ -104,6 +104,17 @@ var _active: bool = false
 var _hold: float = 0.0
 var _full_announced: bool = false
 var _charge_ratio: float = 0.0
+## Godot keeps process time in step with physics, so one delta never exceeds
+## max_physics_steps_per_frame / physics_ticks_per_second (8/60 s): a longer
+## frame while charging would silently drop part of the hold. A wall-clock
+## twin of the hold runs alongside (the press frame's delta, then the time
+## between charge ticks); once a delta reaches the cap the hold is the larger
+## of the two. Frames under the cap, and every --fixed-fps run, use the plain
+## sum of deltas.
+var _hold_plain: float = 0.0
+var _hold_wall: float = 0.0
+var _charge_tick_us: int = -1
+var _charge_long_frame: bool = false
 
 # Flight state.
 var _flight_from: Vector2 = Vector2.ZERO
@@ -606,6 +617,10 @@ func _on_pressed() -> void:
 		_rank_press = Time.get_ticks_msec() - _rank_started_ms
 	state_time = 0.0
 	_hold = 0.0
+	_hold_plain = 0.0
+	_hold_wall = 0.0
+	_charge_tick_us = -1
+	_charge_long_frame = false
 	_charge_ratio = 0.0
 	_full_announced = false
 	cat.set_charge(0.0)
@@ -911,7 +926,15 @@ func _process(delta: float) -> void:
 
 
 func _update_charge(delta: float) -> void:
-	_hold = minf(_hold + delta, tuning.max_charge_time)
+	var now := Time.get_ticks_usec()
+	_hold_wall += delta if _charge_tick_us < 0 else (now - _charge_tick_us) / 1000000.0
+	_charge_tick_us = now
+	_hold_plain += delta
+	var cap := float(Engine.max_physics_steps_per_frame) / float(Engine.physics_ticks_per_second)
+	if delta >= cap * 0.9:
+		_charge_long_frame = true
+	var held := maxf(_hold_plain, _hold_wall) if _charge_long_frame else _hold_plain
+	_hold = minf(held, tuning.max_charge_time)
 	_charge_ratio = tuning.charge_ratio(_hold)
 	cat.set_charge(_charge_ratio)
 	Audio.update_charge(_charge_ratio)

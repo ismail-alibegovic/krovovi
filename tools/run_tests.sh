@@ -71,6 +71,11 @@ CAT_OUT="$(run_headless --fixed-fps 60 res://tests/cat_integration.tscn)" || STA
 echo "$CAT_OUT" | grep -E "CAT_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$CAT_OUT" | grep -E -q "CAT_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> Charge clock under long frames"
+CLOCK_OUT="$(run_headless --fixed-fps 60 res://tests/charge_clock.tscn)" || STATUS=1
+echo "$CLOCK_OUT" | grep -E "CHARGE_CLOCK|SCRIPT ERROR|ERROR:"
+echo "$CLOCK_OUT" | grep -E -q "CHARGE_CLOCK: [0-9]+ checks, 0 failed" || STATUS=1
+
 echo "==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)"
 DECOR_OUT="$(run_headless --fixed-fps 60 res://tests/decor_lifecycle.tscn)" || STATUS=1
 echo "$DECOR_OUT" | grep -E "DECOR_LIFECYCLE|STREAM|FAIL|SCRIPT ERROR"

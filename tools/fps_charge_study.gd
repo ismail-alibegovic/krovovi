@@ -1,14 +1,22 @@
 extends SceneTree
 ## Isolated study for the 1.0-rc1 FPS check: how much does frame timing move the
-## jump, comparing the shipped charge clock with a timestamp clock?
+## jump, comparing the charge clocks?
 ##
-##   dt      (Classic, Endless, Daily, Bonus, Practice): the hold is the sum of
+##   dt      (Classic, Endless, Daily, Bonus, Practice up to M5): the hold is the sum of
 ##           the _process deltas of the frames spent charging. The press frame
 ##           adds its own delta, the release frame adds nothing, so the hold is
-##           S[R-1] - S[P-1] where S[k] is the start of frame k.
+##           S[R-1] - S[P-1] where S[k] is the start of frame k. Godot keeps
+##           process time in step with physics, so one delta never exceeds
+##           max_physics_steps_per_frame / physics_ticks_per_second (8/60 s by
+##           default; measured 0.13-0.15 s with the jitter fix): a longer
+##           frame loses the rest.
+##   rc1     dt, plus a wall-clock twin (the press frame's delta, then the time
+##           between charge ticks, S[R-1] - S[P]); once a delta reaches the cap
+##           the hold is the larger of the two (game.gd _update_charge).
 ##   stamp   (Ranked): the hold is the difference of Time.get_ticks_msec() read
 ##           when the press and release events are handled, S[R] - S[P],
-##           truncated to whole milliseconds as ranked_inputs stores them.
+##           truncated to whole milliseconds as ranked_inputs stores them. The
+##           meter would still be drawn from the frame clock.
 ##
 ## Godot hands input events to the game at the start of a frame, so neither
 ## clock sees the moment the finger moved: both are quantised by the frames
@@ -22,6 +30,7 @@ extends SceneTree
 ## Deterministic: fixed seed, no engine timing involved.
 
 const SAMPLES := 40000
+const CLOCKS := ["dt", "rc1", "stamp"]
 const SEED := 20261218
 
 ## [name, nominal fps, relative jitter (uniform +-), hitch chance per frame, hitch ms]
@@ -34,22 +43,28 @@ const PROFILES := [
 	["60 + 2% 80 ms hitches", 60.0, 0.10, 0.02, 80.0],
 	["30 +-35% jitter", 30.0, 0.35, 0.0, 0.0],
 	["24 + 5% 120 ms hitches", 24.0, 0.20, 0.05, 120.0],
+	["60 + 1% 250 ms hitches", 60.0, 0.10, 0.01, 250.0],
+	["10 fps", 10.0, 0.10, 0.0, 0.0],
+	["4 fps (Web E2E at DPR 3)", 4.0, 0.10, 0.0, 0.0],
 ]
 
 var tuning: JumpTuning
 var rng := RandomNumberGenerator.new()
+## Longest process delta Godot reports (see header).
+var delta_cap := 0.0
 
 
 func _initialize() -> void:
 	tuning = load("res://resources/tuning/jump_tuning.tres")
 	rng.seed = SEED
-	print("FPS_CHARGE_STUDY samples=%d seed=%d max_charge=%.2fs distance=%.1f..%.1f perfect_radius=%.2f" % [
-		SAMPLES, SEED, tuning.max_charge_time, tuning.min_distance, tuning.max_distance, tuning.perfect_radius])
+	delta_cap = float(Engine.max_physics_steps_per_frame) / float(Engine.physics_ticks_per_second)
+	print("FPS_CHARGE_STUDY samples=%d seed=%d max_charge=%.2fs distance=%.1f..%.1f perfect_radius=%.2f delta_cap=%.4fs" % [
+		SAMPLES, SEED, tuning.max_charge_time, tuning.min_distance, tuning.max_distance, tuning.perfect_radius, delta_cap])
 	print("%-24s | %-5s | %8s %8s %8s | %8s %8s | %8s | %8s" % [
 		"profile", "clock", "mean ms", "p95 ms", "max ms", "mean du", "p95 du", "perf lost", "meter!="])
 	for profile in PROFILES:
 		var result := _run(profile)
-		for clock in ["dt", "stamp"]:
+		for clock in CLOCKS:
 			var r: Dictionary = result[clock]
 			print("%-24s | %-5s | %8.2f %8.2f %8.2f | %8.3f %8.3f | %7.2f%% | %7.2f%%" % [
 				profile[0], clock, r["mean_ms"], r["p95_ms"], r["max_ms"], r["mean_du"], r["p95_du"],
@@ -90,29 +105,38 @@ func _frame_after(starts: PackedFloat64Array, time: float) -> int:
 
 
 func _run(profile: Array) -> Dictionary:
-	var errors := {"dt": [], "stamp": []}
-	var dist_errors := {"dt": [], "stamp": []}
-	var perfect_lost := {"dt": 0, "stamp": 0}
-	var meter := {"dt": 0, "stamp": 0}
+	var errors := {"dt": [], "rc1": [], "stamp": []}
+	var dist_errors := {"dt": [], "rc1": [], "stamp": []}
+	var perfect_lost := {"dt": 0, "rc1": 0, "stamp": 0}
+	var meter := {"dt": 0, "rc1": 0, "stamp": 0}
 	for i in SAMPLES:
 		# A target the player aims for exactly; the hold is what reaching it takes.
 		var target := rng.randf_range(tuning.min_distance + 0.3, tuning.max_distance - 0.3)
 		var hold := tuning.charge_time_for_distance(target)
-		var press := rng.randf_range(0.2, 0.4)
+		var press := rng.randf_range(0.6, 0.9)
 		var release := press + hold
 		var starts := _frames(profile, release + 0.5)
 		var p := _frame_after(starts, press)
 		var r := _frame_after(starts, release)
 		if r <= p:
 			r = p + 1
+		var summed := 0.0
+		var long_frame := false
+		for k in range(p, r):
+			var frame_delta := minf(starts[k] - starts[k - 1], delta_cap)
+			summed += frame_delta
+			long_frame = long_frame or frame_delta >= delta_cap * 0.9
+		var wall := minf(starts[p] - starts[p - 1], delta_cap) + starts[r - 1] - starts[p]
+		var rc1 := maxf(summed, wall) if long_frame else summed
 		var held := {
-			"dt": minf(starts[r - 1] - starts[p - 1], tuning.max_charge_time),
+			"dt": minf(summed, tuning.max_charge_time),
+			"rc1": minf(rc1, tuning.max_charge_time),
 			"stamp": minf((floorf(starts[r] * 1000.0) - floorf(starts[p] * 1000.0)) / 1000.0, tuning.max_charge_time),
 		}
-		# What the charge meter showed on the last frame drawn before launch.
-		var shown := minf(starts[r - 1] - starts[p - 1], tuning.max_charge_time)
-		for clock in ["dt", "stamp"]:
+		for clock in CLOCKS:
 			var h: float = held[clock]
+			# What the charge meter showed on the last frame drawn before launch.
+			var shown := minf(rc1 if clock == "rc1" else summed, tuning.max_charge_time)
 			var err := h - hold
 			errors[clock].append(absf(err) * 1000.0)
 			var d := tuning.distance_for_charge(h)
@@ -123,7 +147,7 @@ func _run(profile: Array) -> Dictionary:
 			if absf(tuning.distance_for_charge(shown) - d) > 0.01:
 				meter[clock] += 1
 	var out := {}
-	for clock in ["dt", "stamp"]:
+	for clock in CLOCKS:
 		var e: Array = errors[clock]
 		var de: Array = dist_errors[clock]
 		e.sort()
