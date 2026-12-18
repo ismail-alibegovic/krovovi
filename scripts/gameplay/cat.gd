@@ -34,7 +34,123 @@ func set_costume(cat_id: String, scarf_id: String) -> void:
 	scarf = fabric[0]
 	scarf_dark = fabric[1]
 	scarf_light = fabric[2]
+	_art = CatArt.CATS.get(_coat, {})
 	queue_redraw()
+
+# ---------------------------------------------------------------------------
+# Painted sprite cats
+# ---------------------------------------------------------------------------
+## Idle height of every painted coat in world pixels: one scale convention
+## for all cats. Collision and physics never look at the art.
+const SPRITE_HEIGHT := 100.0
+var _art: Dictionary = {}
+var flight_progress := 0.0
+static var _sprites: Dictionary = {}
+
+
+static func _sprite_texture(path: String) -> Texture2D:
+	if not _sprites.has(path):
+		_sprites[path] = load(path) as Texture2D
+	return _sprites[path] as Texture2D
+
+
+func has_painted_art() -> bool:
+	return not _art.is_empty()
+
+
+## The painted key pose for the current state.
+func sprite_pose() -> String:
+	match state:
+		State.CHARGING, State.FULL:
+			return "charge" if _charge > 0.12 else "idle"
+		State.TAKEOFF:
+			return "takeoff"
+		State.AIRBORNE:
+			return "airborne" if flight_progress < 0.5 else "descend"
+		State.LANDING:
+			return "land" if state_time < 0.22 else "idle"
+		State.TEETER:
+			return "land"
+		State.FALLING:
+			return "fall"
+		State.PERFECT:
+			return "land" if state_time < 0.10 else "perfect"
+		State.CELEBRATE:
+			return "perfect"
+	return "idle"
+
+
+func _draw_sprite() -> void:
+	var frames: Dictionary = _art.frames
+	var posed: bool = _art.posed
+	var pose := sprite_pose()
+	var f: Dictionary = frames[pose] if posed else frames.portrait
+	var idle: Dictionary = frames.idle if posed else frames.portrait
+	var s := SPRITE_HEIGHT / float(idle.height)
+	var idle_foot: Vector2 = idle.foot
+	var idle_center: Vector2 = idle.center
+	var foot: Vector2 = f.foot
+	var center: Vector2 = f.center
+	var grounded := not posed or pose in ["idle", "charge", "land", "perfect"]
+	var anchor := Vector2(center.x + idle_foot.x - idle_center.x, foot.y) if grounded else center + idle_foot - idle_center
+	# Squash, stretch and lean on top of the key poses. Pivot: the paws.
+	var sq := Vector2.ONE
+	var rot := 0.0
+	var c := clampf(_charge, 0.0, 1.0)
+	var shake := Vector2.ZERO
+	match state:
+		State.RESTING, State.IDLE:
+			sq.y = 1.0 + 0.012 * sin(_t * 2.4)
+		State.CHARGING, State.FULL:
+			# The crouch stays a readable measure of charge.
+			var deep := 0.2 if not posed else 0.13
+			sq = Vector2(1.0 + 0.05 * c, 1.0 - deep * c)
+			var fr := clampf((c - 0.7) / 0.3, 0.0, 1.0)
+			shake = Vector2(sin(_t * 64.0), cos(_t * 57.0) * 0.5) * fr * 1.4
+		State.TAKEOFF:
+			sq = Vector2(0.96, 1.06)
+			rot = -0.08 if not posed else 0.0
+		State.AIRBORNE:
+			if not posed:
+				rot = -0.14 if flight_progress < 0.5 else 0.1
+				sq = Vector2(1.06, 0.97)
+		State.LANDING:
+			sq = Vector2(1.0 + 0.08 * impact, 1.0 - 0.1 * impact)
+		State.TEETER:
+			rot = sin(_t * 15.0) * 0.14
+		State.FALLING:
+			rot = (0.0 if posed else 0.3) + sin(_t * 9.0) * 0.06
+	var lift := _hop_offset() if state == State.CELEBRATE else 0.0
+	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), rot * facing, Vector2(facing * s * sq.x, s * sq.y))
+	var tex := _sprite_texture(f.path)
+	if tex != null:
+		# Portraits keep a studio shadow under the paws: stop at the paw line.
+		var h := minf(float(tex.get_height()), foot.y + 4.0) if not posed else float(tex.get_height())
+		var src := Rect2(0, 0, tex.get_width(), h)
+		draw_texture_rect_region(tex, Rect2(-anchor, src.size), src)
+	var u := float(idle.height) / SPRITE_HEIGHT
+	var neck: Vector2 = f.neck
+	var crown: Vector2 = f.crown
+	_draw_sprite_wear(neck - anchor, crown - anchor, u)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_sprite_wear(neck: Vector2, _crown: Vector2, u: float) -> void:
+	var band := PackedVector2Array()
+	for i in 9:
+		var a := lerpf(-0.15, PI + 0.15, float(i) / 8.0)
+		band.append(neck + Vector2(cos(a) * 9.0, sin(a) * 4.2 - 2.0) * u)
+	draw_polyline(band, scarf_dark, 4.8 * u, true)
+	draw_polyline(band, scarf, 3.6 * u, true)
+	var flutter := sin(_t * 9.0) * (1.0 + 2.5 * wind)
+	for k in 2:
+		var tail := PackedVector2Array()
+		for i in 6:
+			var t := float(i) / 5.0
+			tail.append(neck + Vector2(-4.0 - t * (9.0 + 9.0 * wind) - k * 2.5, 2.0 + t * (8.0 - 4.0 * wind) + sin(t * 3.0 + _t * 8.0) * flutter * t) * u)
+		draw_polyline(tail, scarf_dark if k == 0 else scarf, 3.0 * u, true)
+	draw_line(neck + Vector2(-3, 1) * u, neck + Vector2(3, 3) * u, Pal.with_alpha(scarf_light, 0.8), 1.0 * u, true)
+
 
 const COL_NOSE := Color("E39C86")
 
@@ -193,6 +309,9 @@ func _hop_offset() -> float:
 # Drawing
 # ---------------------------------------------------------------------------
 func _draw() -> void:
+	if has_painted_art():
+		_draw_sprite()
+		return
 	var lift := _hop_offset()
 	var shake := Vector2.ZERO
 	if state == State.CHARGING or state == State.FULL:
