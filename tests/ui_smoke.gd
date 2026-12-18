@@ -39,8 +39,14 @@ func run() -> void:
 	main.menu.collection_pressed.emit()
 	var screen := main.collection_screen
 	_check(screen.is_open() and screen.current_item == "sarajevo", "Collection starts on free Sarajevo")
+	_check(screen._heading.text == Loc.t("collection.heading"), "Collection has a separate title")
+	_check(screen._balance.text == Loc.t("collection.wallet", [0]), "Collection displays the regular balance separately")
+	_check(screen._state.text == Loc.t("collection.selected"), "Selected city has a readable state")
 	screen._move(1)
 	_check(screen.current_item == "istanbul" and screen._use.disabled, "Istanbul has a locked preview")
+	_check(screen._state.text == Loc.t("collection.locked"), "Locked preview gives a textual status")
+	await get_tree().process_frame
+	_check(screen.size.y < 930.0 or screen._preview.size.y >= 282.0, "Portrait preview reserves space for city art")
 	screen._move(1)
 	_check(screen.current_item == "paris" and screen._use.disabled, "Paris has a locked preview")
 	screen._select_group("cat")
@@ -52,6 +58,16 @@ func run() -> void:
 	screen._on_action("use")
 	_check(Collection.selected("cat") == "orange" and Collection.balance() == 0, "Cat purchase debits and equips once")
 	screen.close_immediately()
+	var ad_lab := main.ad_lab
+	ad_lab.present()
+	await get_tree().process_frame
+	_check(ad_lab._product_heading.visible and not ad_lab._selection.visible, "Test shop initially lists extras")
+	ad_lab._choose("city_pack")
+	_check(ad_lab._selection.visible and "Premium cities" in ad_lab._selection.text, "Purchase confirmation names its test product")
+	_check(not ad_lab._product_heading.visible and ad_lab._buttons["confirm"].visible, "Confirm test purchase uses the existing single-product view")
+	ad_lab._choose("back")
+	_check(ad_lab._product_heading.visible and not ad_lab._selection.visible, "Back returns to the existing shop list")
+	ad_lab.close_immediately()
 	await main._start_run()
 	_check(main.hud._progress_label.text == Loc.t("hud.progress", [0, 12]), "HUD must start from 0/12")
 	main.game.progress_changed.emit(4, 12, 2)

@@ -212,9 +212,12 @@ func _layout() -> void:
 	var chip_size := Vector2(318, 50)
 	_best_chip.size = chip_size
 	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
-	_collection_btn.size = Vector2(210, 56)
-	_collection_btn.position = Vector2(cx - 215.0, top + 280.0)
-	_challenge_btn.size = Vector2(210, 56)
+	var small_button_width := clampf((w - 54.0) * 0.5, 124.0, 210.0)
+	_collection_btn.custom_minimum_size.x = small_button_width
+	_challenge_btn.custom_minimum_size.x = small_button_width
+	_collection_btn.size = Vector2(small_button_width, 56)
+	_collection_btn.position = Vector2(cx - small_button_width - 5.0, top + 280.0)
+	_challenge_btn.size = Vector2(small_button_width, 56)
 	_challenge_btn.position = Vector2(cx + 5.0, top + 280.0)
 
 	# Bottom block: Play, then the settings panel.
