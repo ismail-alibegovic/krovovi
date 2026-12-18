@@ -140,4 +140,4 @@ func _run() -> void:
 	game.queue_free()
 	await frames(2)
 	print("ENDLESS_INTEGRATION: %d checks, %d failed" % [_checks, _failures])
-	get_tree().quit(0 if _failures == 0 else 1)
+	TestExit.quit(self, 0 if _failures == 0 else 1)

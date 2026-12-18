@@ -113,4 +113,4 @@ func run() -> void:
 	_check(main.game.city_ground().houses.size() >= initial_ground_roofs and int(steps.max()) >= main.game.index + 4, "Sarajevo ground streams with newly visible Endless roofs")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.save_path))
 	print("UI_SMOKE: %d checks, %d failed" % [checks, failures])
-	get_tree().quit(1 if failures else 0)
+	TestExit.quit(self, 1 if failures else 0)

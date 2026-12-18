@@ -188,4 +188,4 @@ func _run() -> void:
 		"score": game.score.score, "worst": worst, "object_growth_after_12": growth,
 		"horizon": main.city_horizon_visible() if main.has_method("city_horizon_visible") else main.sarajevo_horizon.visible, "sky_fade": main.backdrop.is_sky_fade_enabled(),
 		"error": errors}))
-	get_tree().quit(0 if errors.is_empty() and landed > 0 else 1)
+	TestExit.quit(self, 0 if errors.is_empty() and landed > 0 else 1)

@@ -156,102 +156,131 @@ func _run() -> void:
 
 	await _stream_stability()
 	print("DECOR_LIFECYCLE: %d checks, %d failed" % [checks, failures])
-	get_tree().quit(1 if failures else 0)
+	TestExit.quit(self, 1 if failures else 0)
 
 
 ## Streams 70 Endless roofs per city (two rebases) without jumping and checks
 ## that the paving stays world-anchored and bounded, and that nothing inside
 ## the visible street zone changes at the moment the ground is rebuilt.
+## Fixed seeds keep the layouts reproducible from run to run.
+const STREAM_SEEDS := [4242, 9001, 31337]
+
+
 func _stream_stability() -> void:
-	for city in ["sarajevo", "istanbul", "paris"]:
-		Collection.choose("city", city, true)
-		main._route_id = "endless"
-		await main._start_run(true)
-		var game := main.game
-		var previous := {}
-		var previous_props := {}
-		var shared := 0
-		var rebase_shared := 1.0
-		var max_tiles := 0
-		var max_houses := 0
-		var phase_x := -1.0
-		var phase_ok := true
-		var tile_pops := 0
-		var visible_tiles := 0
-		var prop_pops := 0
-		for i in range(1, 71):
-			game.index = i
-			_check(game._advance_endless(), "%s advances at %d" % [city, i])
-			var ground := game.city_ground()
-			if ground == null:
-				_check(false, "%s ground missing at %d" % [city, i])
-				break
-			var now: Dictionary = ground.tiles
-			max_tiles = maxi(max_tiles, now.size())
-			max_houses = maxi(max_houses, ground.houses.size())
-			# Same camera as the frame before the rebuild: compare what the
-			# player sees in the street zone (lower part of the view).
-			var xf: Transform2D = game.world.get_global_transform_with_canvas()
-			var view := get_viewport().get_visible_rect().size
-			var common := 0
-			var keys := {}
-			for key in now:
-				keys[key] = true
-			for key in previous:
-				keys[key] = true
-			for key: Vector2i in keys:
-				if previous.has(key) and now.has(key):
-					common += 1
-				var centre: Vector2 = ground._cell(key) + Vector2(.5, .5) * ground.STEP
-				var screen: Vector2 = xf * ground._p(centre)
-				if screen.y < view.y * 0.62 or screen.y > view.y + 10.0 or screen.x < -10.0 or screen.x > view.x + 10.0:
+	var seeds: Array = STREAM_SEEDS
+	var cities := ["sarajevo", "istanbul", "paris"]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seeds="):
+			seeds = Array(arg.trim_prefix("--seeds=").split(",")).map(func(v): return int(v))
+		elif arg.begins_with("--keep="):
+			Game.STREET_KEEP_Y = float(arg.trim_prefix("--keep="))
+		elif arg.begins_with("--cities="):
+			cities = Array(arg.trim_prefix("--cities=").split(","))
+	for city in cities:
+		for stream_seed: int in seeds:
+			await _stream_city(city, stream_seed)
+
+
+func _stream_city(city: String, stream_seed: int) -> void:
+	Collection.choose("city", city, true)
+	main._route_id = "endless"
+	seed(stream_seed)
+	await main._start_run(true)
+	var game := main.game
+	var previous := {}
+	var previous_props := {}
+	var shared := 0
+	var rebase_shared := 1.0
+	var max_tiles := 0
+	var max_houses := 0
+	var phase_x := -1.0
+	var phase_ok := true
+	var tile_pops := 0
+	var visible_tiles := 0
+	var prop_pops := 0
+	for i in range(1, 71):
+		game.index = i
+		_check(game._advance_endless(), "%s advances at %d" % [city, i])
+		var ground := game.city_ground()
+		if ground == null:
+			_check(false, "%s ground missing at %d" % [city, i])
+			break
+		var now: Dictionary = ground.tiles
+		max_tiles = maxi(max_tiles, now.size())
+		max_houses = maxi(max_houses, ground.houses.size())
+		# Same camera as the frame before the rebuild: compare what the
+		# player sees in the street zone (lower part of the view).
+		var xf: Transform2D = game.world.get_global_transform_with_canvas()
+		var view := get_viewport().get_visible_rect().size
+		var common := 0
+		var keys := {}
+		for key in now:
+			keys[key] = true
+		for key in previous:
+			keys[key] = true
+		for key: Vector2i in keys:
+			if previous.has(key) and now.has(key):
+				common += 1
+			var centre: Vector2 = ground._cell(key) + Vector2(.5, .5) * ground.STEP
+			var screen: Vector2 = xf * ground._p(centre)
+			if screen.y < view.y * 0.62 or screen.y > view.y + 10.0 or screen.x < -10.0 or screen.x > view.x + 10.0:
+				continue
+			visible_tiles += 1
+			if not previous.is_empty() and (previous.get(key, -1) != now.get(key, -1)):
+				tile_pops += 1
+		shared += common
+		if i % Game.REBASE_INTERVAL == 0 and not previous.is_empty():
+			rebase_shared = minf(rebase_shared, float(common) / float(previous.size()))
+		# The lattice phase in the un-rebased frame never changes.
+		var start: float = ground._base_rect.position.x
+		var first: float = start + ground._grid_offset(start, ground.origin_x, ground.GRID_PHASE.x) + ground.origin_x
+		var phase := fposmod(first, ground.BASE_GRID)
+		if phase_x < 0.0:
+			phase_x = phase
+		elif absf(phase - phase_x) > 0.002 and absf(absf(phase - phase_x) - ground.BASE_GRID) > 0.002:
+			phase_ok = false
+		# Street furniture visible in the street zone must not vanish
+		# unless a building now covers it.
+		if "props" in ground:
+			var props_now := {}
+			for p in ground.props:
+				var abs_pos: Vector2 = p.pos + Vector2(ground.origin_x, ground.origin_y)
+				props_now[Vector2i(roundi(abs_pos.x * 100.0), roundi(abs_pos.y * 100.0))] = p.kind
+			for key in previous_props:
+				if props_now.has(key):
 					continue
-				visible_tiles += 1
-				if not previous.is_empty() and (previous.get(key, -1) != now.get(key, -1)):
-					tile_pops += 1
-			shared += common
-			if i % Game.REBASE_INTERVAL == 0 and not previous.is_empty():
-				rebase_shared = minf(rebase_shared, float(common) / float(previous.size()))
-			# The lattice phase in the un-rebased frame never changes.
-			var start: float = ground._base_rect.position.x
-			var first: float = start + ground._grid_offset(start, ground.origin_x, ground.GRID_PHASE.x) + ground.origin_x
-			var phase := fposmod(first, ground.BASE_GRID)
-			if phase_x < 0.0:
-				phase_x = phase
-			elif absf(phase - phase_x) > 0.002 and absf(absf(phase - phase_x) - ground.BASE_GRID) > 0.002:
-				phase_ok = false
-			# Street furniture visible in the street zone must not vanish
-			# unless a building now covers it.
-			if "props" in ground:
-				var props_now := {}
-				for p in ground.props:
-					var abs_pos: Vector2 = p.pos + Vector2(ground.origin_x, ground.origin_y)
-					props_now[Vector2i(roundi(abs_pos.x * 100.0), roundi(abs_pos.y * 100.0))] = p.kind
-				for key in previous_props:
-					if props_now.has(key):
-						continue
-					var pos := Vector2(key) / 100.0 - Vector2(ground.origin_x, ground.origin_y)
-					var screen: Vector2 = xf * ground._p(pos)
-					if screen.y < view.y * 0.62 or screen.y > view.y + 20.0 or screen.x < -20.0 or screen.x > view.x + 20.0:
-						continue
-					var covered := false
-					for shape in ground._occluders:
-						if not Geometry2D.intersect_polygons(ground._footprint(str(previous_props[key]), pos), shape).is_empty():
-							covered = true
-					if not covered:
-						prop_pops += 1
-				previous_props = props_now
-			previous = now.duplicate()
-			# Follow the run like real play so retired roofs leave the view.
-			game.camera.set_target(game._camera_roofs(), true)
-			game.camera.apply(game.world)
-		_check(phase_ok, "%s lattice stays world-anchored" % city)
-		_check(rebase_shared > 0.6, "%s paving survives rebase (%.2f shared)" % [city, rebase_shared])
-		_check(visible_tiles > 1000 and float(tile_pops) / float(visible_tiles) < 0.005, "%s visible paving stable (%d/%d changed)" % [city, tile_pops, visible_tiles])
-		_check(max_tiles < 3600, "%s paving bounded (%d tiles)" % [city, max_tiles])
-		_check(max_houses <= 24, "%s ground houses bounded (%d)" % [city, max_houses])
-		_check(prop_pops == 0, "%s no visible street furniture pops (%d)" % [city, prop_pops])
-		_check(_ground_nodes() == 1, "%s one ground node after streaming" % city)
-		print("STREAM %s tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d" % [city, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops])
-		main.game.stop_run()
-		await main._show_menu()
+				var pos := Vector2(key) / 100.0 - Vector2(ground.origin_x, ground.origin_y)
+				var screen: Vector2 = xf * ground._p(pos)
+				if screen.y < view.y * 0.62 or screen.y > view.y + 20.0 or screen.x < -20.0 or screen.x > view.x + 20.0:
+					continue
+				var covered := false
+				for shape in ground._occluders:
+					if not Geometry2D.intersect_polygons(ground._footprint(str(previous_props[key]), pos), shape).is_empty():
+						covered = true
+				if not covered:
+					prop_pops += 1
+					print("PROP_POP %s seed=%d i=%d kind=%s pos=%s screen=%s" % [city, stream_seed, i, previous_props[key], pos, screen])
+					var tk := Vector2i(floori((pos.x+ground.origin_x)/ground.STEP), floori((pos.y+ground.origin_y)/ground.STEP))
+					var near := []
+					for q in ground.props:
+						if (q.pos as Vector2).distance_to(pos) < ground.PROP_SPACING:
+							near.append([q.kind, q.pos])
+					var steps := []
+					for h in ground.houses:
+						steps.append(h.step)
+					print("  DBG tile=%s inside=%s near=%s steps=%s view=%s" % [ground.tiles.has(tk), ground._inside_house(pos, .30), near, steps, view])
+			previous_props = props_now
+		previous = now.duplicate()
+		# Follow the run like real play so retired roofs leave the view.
+		game.camera.set_target(game._camera_roofs(), true)
+		game.camera.apply(game.world)
+	_check(phase_ok, "%s/%d lattice stays world-anchored" % [city, stream_seed])
+	_check(rebase_shared > 0.6, "%s/%d paving survives rebase (%.2f shared)" % [city, stream_seed, rebase_shared])
+	_check(visible_tiles > 1000 and float(tile_pops) / float(visible_tiles) < 0.005, "%s/%d visible paving stable (%d/%d changed)" % [city, stream_seed, tile_pops, visible_tiles])
+	_check(max_tiles < 3600, "%s/%d paving bounded (%d tiles)" % [city, stream_seed, max_tiles])
+	_check(max_houses <= 24, "%s/%d ground houses bounded (%d)" % [city, stream_seed, max_houses])
+	_check(prop_pops == 0, "%s/%d no visible street furniture pops (%d)" % [city, stream_seed, prop_pops])
+	_check(_ground_nodes() == 1, "%s/%d one ground node after streaming" % [city, stream_seed])
+	print("STREAM %s/%d tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d" % [city, stream_seed, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops])
+	main.game.stop_run()
+	await main._show_menu()

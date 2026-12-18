@@ -24,7 +24,7 @@ func _ready() -> void:
 	# Let autoloads finish _ready before tests touch them.
 	await get_tree().process_frame
 	var exit_code := _run_all()
-	get_tree().quit(exit_code)
+	TestExit.quit(self, exit_code)
 
 
 func _run_all() -> int:

@@ -102,4 +102,4 @@ func _run() -> void:
 		[SEED, game.index, game.score.score, hops.min(), hops.max(),
 		 game.stream_visible_insertions, game.stream_visible_removals, str(_checks)])
 	await frames(45)
-	get_tree().quit(0 if game.index == RUN and _checks.is_empty() else 1)
+	TestExit.quit(self, 0 if game.index == RUN and _checks.is_empty() else 1)

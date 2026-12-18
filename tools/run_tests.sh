@@ -22,12 +22,19 @@ if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
 fi
 
 # Headless Godot 4.8 prints harmless "Stack underflow!" shutdown noise; drop it.
+# Exit leaks ("resources still in use", "ObjectDB instances") are no longer
+# filtered: tests quit through tests/test_exit.gd, so any such line is real.
 run_headless() {
 	"$GODOT_BIN" --headless --path . "$@" 2>&1 \
-		| grep -v -e "Stack underflow" -e "exit_function" -e "resources still in use" -e "ObjectDB instances"
+		| grep -v -e "Stack underflow" -e "exit_function"
 }
 
 STATUS=0
+
+# Refresh imports and the global class cache first: on a fresh clone (or after a
+# new class_name script) a stale cache makes scenes fail to load and hang.
+echo "==> Import"
+"$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || { echo "    import failed"; STATUS=1; }
 
 echo "==> Unit tests"
 UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)" || STATUS=1

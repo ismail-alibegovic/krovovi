@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 		_flush_log()
 		for line in _log:
 			print(line)
-		get_tree().quit(2)
+		TestExit.quit(self, 2)
 
 
 func _flush_log() -> void:
@@ -621,4 +621,4 @@ func _finish() -> void:
 	print("AUTOPILOT_DONE mode=%s failures=%d" % [mode, _failures])
 	await get_tree().process_frame
 	await get_tree().process_frame
-	get_tree().quit(1 if _failures > 0 else 0)
+	TestExit.quit(self, 1 if _failures > 0 else 0)

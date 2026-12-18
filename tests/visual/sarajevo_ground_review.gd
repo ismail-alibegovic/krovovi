@@ -119,4 +119,4 @@ func _run() -> void:
 		if geometry_before != after:
 			errors.append("authoritative geometry changed")
 	print("FINISH_REVIEW ",JSON.stringify({"polish":polish,"horizon":main.sarajevo_horizon.visible,"landed":result,"geometry":geometry_before,"error":errors}))
-	get_tree().quit(0 if errors.is_empty() and result.size()==12 else 1)
+	TestExit.quit(self, 0 if errors.is_empty() and result.size()==12 else 1)

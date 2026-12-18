@@ -130,4 +130,4 @@ func _run() -> void:
 
 	print("UI_GALLERY ", JSON.stringify({"lang": lang, "size": get_viewport().get_visible_rect().size,
 		"shots": shots.size(), "error": errors}))
-	get_tree().quit(0 if errors.is_empty() else 1)
+	TestExit.quit(self, 0 if errors.is_empty() else 1)

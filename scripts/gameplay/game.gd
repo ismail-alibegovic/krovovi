@@ -75,6 +75,11 @@ const CITY_GROUNDS := {
 const DECOR_ROUTES := ["main", "endless", "daily", "weekly", "friend"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 const ENDLESS_PAVING_WINDOW := 4
+## A retired Endless roof keeps its paving until its street-front corner rises
+## above this fraction of the view height. The window hulls through it reach
+## lower than the corner itself, so the cut-off sits well inside the faded
+## horizon band (sky fade 0.46-0.55, ground details from 0.54).
+static var STREET_KEEP_Y := 0.5
 var city_decor_enabled := true
 var _city_ground: Node2D
 # Sum of Endless rebase shifts (doubles), so decor stays world-anchored.
@@ -406,7 +411,7 @@ func _sync_city_ground() -> void:
 func _street_visible(geometry: RooftopGeometry) -> bool:
 	var corner := geometry.center + Vector2(geometry.def.width, geometry.def.depth) * 0.5
 	var base: Vector2 = camera.world_to_view(Iso.project(corner, SARAJEVO_GRADE))
-	return base.y > camera.view_size.y * 0.5
+	return base.y > camera.view_size.y * STREET_KEEP_Y
 
 
 ## Street of a preview roof is on screen, or within about one jump below it
