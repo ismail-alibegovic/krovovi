@@ -66,6 +66,11 @@ RANKED_OUT="$(run_headless --fixed-fps 60 res://tests/ranked_integration.tscn)" 
 echo "$RANKED_OUT" | grep -E "RANKED_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$RANKED_OUT" | grep -E -q "RANKED_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> All six cats: key poses through real jumps (fixed 60 FPS)"
+CAT_OUT="$(run_headless --fixed-fps 60 res://tests/cat_integration.tscn)" || STATUS=1
+echo "$CAT_OUT" | grep -E "CAT_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$CAT_OUT" | grep -E -q "CAT_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
 echo "==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)"
 DECOR_OUT="$(run_headless --fixed-fps 60 res://tests/decor_lifecycle.tscn)" || STATUS=1
 echo "$DECOR_OUT" | grep -E "DECOR_LIFECYCLE|STREAM|FAIL|SCRIPT ERROR"

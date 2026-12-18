@@ -128,11 +128,38 @@ func _draw_sprite() -> void:
 		var h := minf(float(tex.get_height()), foot.y + 4.0) if not posed else float(tex.get_height())
 		var src := Rect2(0, 0, tex.get_width(), h)
 		draw_texture_rect_region(tex, Rect2(-anchor, src.size), src)
+		if posed and pose == "idle":
+			_draw_sprite_blink(anchor)
 	var u := float(idle.height) / SPRITE_HEIGHT
 	var neck: Vector2 = f.neck
 	var crown: Vector2 = f.crown
 	_draw_sprite_wear(neck - anchor, crown - anchor, u)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Idle blink on the painted coats: fur-coloured lids close over the eyes.
+func _draw_sprite_blink(anchor: Vector2) -> void:
+	var b := _blink_amount()
+	if b < 0.08 or not _art.has("blink"):
+		return
+	var lid: Color = _art.blink.lid
+	for e: Vector4 in _art.blink.eyes:
+		var c := Vector2(e.x, e.y) - anchor
+		var rx := e.z * 1.2
+		var ry := e.w * 1.2
+		# Lid edge moves from the top of the eye to its bottom; the lid is the
+		# part of the eye ellipse above that edge.
+		var k := clampf(-1.0 + 2.0 * b, -0.95, 1.0)
+		var a0 := PI - asin(k)
+		var a1 := TAU + asin(k)
+		var pts := PackedVector2Array()
+		for i in 13:
+			var a := lerpf(a0, a1, float(i) / 12.0)
+			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+		draw_colored_polygon(pts, lid)
+		var w := rx * sqrt(maxf(0.0, 1.0 - k * k))
+		var edge := c.y + k * ry
+		draw_line(Vector2(c.x - w, edge), Vector2(c.x + w, edge), lid.darkened(0.5), 2.5, true)
 
 
 func _draw_sprite_wear(neck: Vector2, _crown: Vector2, u: float) -> void:

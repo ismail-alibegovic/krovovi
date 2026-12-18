@@ -5,7 +5,7 @@ extends Node
 ## for long Endless soaks that watch decoration node counts and rebase.
 ##
 ##   godot --fixed-fps 60 --path . --resolution 720x1280 res://tests/visual/city_tour.tscn -- \
-##       --city=istanbul --mode=endless --jumps=12 --seed=4242 --out=/abs/dir [--shots=1,3,5] [--frames]
+##       --city=istanbul --mode=endless --jumps=12 --seed=4242 --out=/abs/dir [--shots=1,3,5] [--frames] [--cat=siamese]
 ##   godot --headless --fixed-fps 60 --path . res://tests/visual/city_tour.tscn -- --city=paris --jumps=100
 ##
 ## Prints one CITY_TOUR {json} line; exit code 0 only when every jump landed and
@@ -20,6 +20,7 @@ const MAX_TILES := 3800
 var main: Main
 var game: Game
 var city := "sarajevo"
+var cat_id := ""
 var mode := "endless"
 var jumps := 12
 var seed_value := 4242
@@ -38,6 +39,7 @@ func _ready() -> void:
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		match kv[0]:
 			"city": city = kv[1]
+			"cat": cat_id = kv[1]
 			"mode": mode = kv[1]
 			"jumps": jumps = int(kv[1])
 			"seed": seed_value = int(kv[1])
@@ -130,6 +132,8 @@ func _run() -> void:
 	Collection.ledger.commit(grant)
 	if not Collection.choose("city", city, true):
 		errors.append("cannot select city " + city)
+	if not cat_id.is_empty() and not Collection.choose("cat", cat_id, true):
+		errors.append("cannot select cat " + cat_id)
 	if mode == "bonus":
 		Save.submit_run(12, 0, true, "main") # a finished main route unlocks Bonus
 	Loc.set_language("en")
