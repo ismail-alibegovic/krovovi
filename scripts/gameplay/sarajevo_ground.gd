@@ -34,6 +34,8 @@ class DetailsLayer extends Node2D:
 	func _ready() -> void:
 		z_as_relative = false
 		z_index = 0
+		# Discs and glows are mipmapped textured quads (see _disc).
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var mat := ShaderMaterial.new()
 		mat.shader = BLEND_SHADER
 		material = mat
@@ -398,10 +400,7 @@ func _plinth(ci: CanvasItem, a: Vector2,b: Vector2,top: float,bottom: float,c: C
 
 func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	var pos := _p(g)
-	ci.draw_set_transform(pos,0,Vector2(1,.31))
-	for i in range(4,0,-1):
-		ci.draw_circle(Vector2.ZERO,i*5.6,Color(.91,.57,.27,.030),true,-1,true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_glow(ci,pos,22.4,Color(.91,.57,.27,.12),.31)
 	var tip := _p(g,GRADE+.63)
 	ci.draw_line(pos,tip,Color("514745"),2,true)
 	ci.draw_rect(Rect2(tip-Vector2(2.1,0.8),Vector2(4.2,4.7)),Color("bc9062"))
@@ -410,15 +409,13 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 
 func _tree(ci: CanvasItem, g: Vector2) -> void:
 	var pos := _p(g)
-	ci.draw_set_transform(pos,0,Vector2(1,.3))
-	ci.draw_circle(Vector2(4,2),16,Color(.10,.10,.14,.22),true,-1,true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_disc(ci,pos+Vector2(4,.6),16,Color(.10,.10,.14,.22),.3)
 	var tip := _p(g,GRADE+.52)
 	ci.draw_line(pos,tip,Color("615049"),2.8,true)
 	for i in 8:
 		var a := float(i)*2.40
 		var p := tip+Vector2(cos(a),sin(a)*.72)*sqrt(float(i))*3.3
-		ci.draw_circle(p,8.3-float(i%3),Color("48564a").lerp(Color("66705a"),float((i*7)%11)/16.0),true,-1,true)
+		_disc(ci,p,8.3-float(i%3),Color("48564a").lerp(Color("66705a"),float((i*7)%11)/16.0))
 
 
 # ---------------------------------------------------------------------------
@@ -625,9 +622,7 @@ func _park(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		var u := float((seed / 7 + i * 37) % 100) / 100.0
 		var v := float((seed / 11 + i * 53) % 100) / 100.0
 		var c := Vector2(lerpf(a.x + .15, b.x - .15, u), lerpf(a.y + .12, b.y - .12, v))
-		ci.draw_set_transform(_p(c), 0, Vector2(1, .5))
-		ci.draw_circle(Vector2.ZERO, 9.0 + float(i % 3) * 3.0, Color(lawn.lightened(.06 * float(i % 2)), .7), true, -1, true)
-		ci.draw_set_transform(Vector2.ZERO)
+		_disc(ci, _p(c), 9.0 + float(i % 3) * 3.0, Color(lawn.lightened(.06 * float(i % 2)), .7), .5)
 	# Path across the lawn.
 	ci.draw_line(_p(Vector2(a.x, g.y)), _p(Vector2(b.x, g.y)), Color("a3968a"), 3.0, true)
 	var spots: Array[Vector2] = [Vector2(-.32, -.22), Vector2(.3, -.24), Vector2(-.05, .26)]
@@ -645,10 +640,7 @@ func _park(ci: CanvasItem, g: Vector2, seed: int) -> void:
 ## Café or tea-house terrace: round tables under canopies, warm light.
 func _terrace(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	var colours: Array = _awnings()[seed % _awnings().size()]
-	ci.draw_set_transform(_p(g), 0, Vector2(1, .32))
-	for i in range(5, 0, -1):
-		ci.draw_circle(Vector2.ZERO, float(i) * 11.0, Color(.95, .66, .36, .028), true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_glow(ci, _p(g), 55.0, Color(.95, .66, .36, .17), .32)
 	var spots: Array[Vector2] = [Vector2(-.34, -.1), Vector2(.12, -.3), Vector2(.3, .16), Vector2(-.1, .3)]
 	var n := 3 + seed % 2
 	var tables: Array[Vector2] = []
@@ -663,9 +655,7 @@ func _terrace(ci: CanvasItem, g: Vector2, seed: int) -> void:
 			ci.draw_rect(Rect2(chair + Vector2(-1.6, -4.0), Vector2(3.2, 4.0)), Color("5b4a44"))
 		var top := _p(t, GRADE + .17)
 		ci.draw_line(_p(t), top, Color("4a403e"), 1.4, true)
-		ci.draw_set_transform(top, 0, Vector2(1, .42))
-		ci.draw_circle(Vector2.ZERO, 4.2, Color("d9c8b2"), true, -1, true)
-		ci.draw_set_transform(Vector2.ZERO)
+		_disc(ci, top, 4.2, Color("d9c8b2"), .42)
 		var tip := _p(t, GRADE + .46)
 		ci.draw_line(top, tip, Color("4a403e"), 1.2, true)
 		var rim := _p(t, GRADE + .34)
@@ -692,7 +682,7 @@ func _stalls(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		ci.draw_colored_polygon(PackedVector2Array([_p(b), _p(Vector2(b.x, a.y)), _p(Vector2(b.x, a.y), h), _p(b, h)]), wood.darkened(.22))
 		for k in 3:
 			var q := _p(Vector2(lerpf(a.x, b.x, .25 + .25 * float(k)), b.y - .05), h + .03)
-			ci.draw_circle(q, 2.3, goods[(seed + i + k) % goods.size()], true, -1, true)
+			_disc(ci, q, 2.3, goods[(seed + i + k) % goods.size()])
 		var roof := GRADE + .5
 		var top := PackedVector2Array([_p(a - Vector2(.05, .05), roof), _p(Vector2(b.x + .05, a.y - .05), roof), _p(b + Vector2(.08, .08), roof - .1), _p(Vector2(a.x - .05, b.y + .08), roof - .1)])
 		ci.draw_colored_polygon(top, colours[0])
@@ -703,11 +693,51 @@ func _stalls(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		ci.draw_line(_p(b, h), top[2], wood.darkened(.3), 1.0, true)
 
 
+# ---------------------------------------------------------------------------
+# Discs and light pools for street decor. draw_circle builds a 64-segment
+# polygon plus an anti-aliasing feather on every call (about 190 triangles);
+# the street draws hundreds of small discs, so they are textured quads
+# instead: two triangles, one shared texture, and the mipmapped edge does the
+# anti-aliasing (the layers sample with TEXTURE_FILTER_LINEAR_WITH_MIPMAPS).
+const DISC_SIZE := 64
+static var _disc_texture: ImageTexture
+static var _glow_texture: ImageTexture
+
+
+static func _radial_texture(glow: bool) -> ImageTexture:
+	var img := Image.create(DISC_SIZE, DISC_SIZE, false, Image.FORMAT_RGBA8)
+	var c := DISC_SIZE * 0.5
+	var r := c - 1.0
+	for y in DISC_SIZE:
+		for x in DISC_SIZE:
+			var d := Vector2(float(x) + 0.5 - c, float(y) + 0.5 - c).length()
+			var a := clampf(1.0 - d / r, 0.0, 1.0) if glow else clampf(r - d + 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## Filled disc of [param radius] px at [param centre]; [param squash] < 1
+## flattens it into a ground-plane ellipse.
+func _disc(ci: CanvasItem, centre: Vector2, radius: float, col: Color, squash: float = 1.0) -> void:
+	if _disc_texture == null:
+		_disc_texture = _radial_texture(false)
+	var half := Vector2(radius, radius * squash) * (DISC_SIZE * 0.5 / (DISC_SIZE * 0.5 - 1.0))
+	ci.draw_texture_rect(_disc_texture, Rect2(centre - half, half * 2.0), false, col)
+
+
+## Pool of light fading linearly from [param col] at the centre to nothing at
+## [param radius] (replaces stacks of faint concentric circles).
+func _glow(ci: CanvasItem, centre: Vector2, radius: float, col: Color, squash: float = 1.0) -> void:
+	if _glow_texture == null:
+		_glow_texture = _radial_texture(true)
+	var half := Vector2(radius, radius * squash) * (DISC_SIZE * 0.5 / (DISC_SIZE * 0.5 - 1.0))
+	ci.draw_texture_rect(_glow_texture, Rect2(centre - half, half * 2.0), false, col)
+
+
 ## Soft elliptical contact shadow under a prop.
 func _contact(ci: CanvasItem, pos: Vector2, radius: float, alpha: float = .22) -> void:
-	ci.draw_set_transform(_p(pos), 0, Vector2(1, .32))
-	ci.draw_circle(Vector2(2, 1), radius, Color(.07, .07, .10, alpha), true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_disc(ci, _p(pos) + Vector2(2, .32), radius, Color(.07, .07, .10, alpha), .32)
 
 
 ## Wooden bench along the street axis, with a cast iron frame.
@@ -733,18 +763,16 @@ func _planter(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	var top := _p(g, GRADE + .2)
 	var stone := Color("a8968a")
 	ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-8, 0), base + Vector2(8, 0), top + Vector2(9, 0), top + Vector2(-9, 0)]), stone.darkened(.12))
-	ci.draw_set_transform(top, 0, Vector2(1, .42))
-	ci.draw_circle(Vector2.ZERO, 9.5, stone, true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_disc(ci, top, 9.5, stone, .42)
 	var leaf := Color("4c5d47")
 	var bloom: Color = [Color("c4504a"), Color("d77a5a"), Color("e3a3a8")][seed % 3]
 	for i in 7:
 		var ang := float(i) * 2.39 + float(seed % 5)
 		var p := top + Vector2(cos(ang) * 6.0, -3.0 + sin(ang) * 2.2)
-		ci.draw_circle(p, 3.6, leaf.lerp(Color("617353"), float(i % 3) / 3.0), true, -1, true)
+		_disc(ci, p, 3.6, leaf.lerp(Color("617353"), float(i % 3) / 3.0))
 	for i in 5:
 		var ang := float(i) * 1.9 + float(seed % 7)
-		ci.draw_circle(top + Vector2(cos(ang) * 5.0, -5.0 + sin(ang) * 1.8), 1.7, bloom, true, -1, true)
+		_disc(ci, top + Vector2(cos(ang) * 5.0, -5.0 + sin(ang) * 1.8), 1.7, bloom)
 
 
 ## Small stone drinking fountain (cesma) with a copper spout.
@@ -759,7 +787,5 @@ func _cesma(ci: CanvasItem, g: Vector2) -> void:
 	var spout := _p(g, GRADE + .3)
 	ci.draw_line(spout, spout + Vector2(5, 1), Color("9b6a45"), 1.6, true)
 	ci.draw_line(spout + Vector2(5, 1.5), spout + Vector2(5, 8), Color(.78, .86, .95, .55), 1.0, true)
-	ci.draw_set_transform(base + Vector2(5, 1), 0, Vector2(1, .4))
-	ci.draw_circle(Vector2.ZERO, 6.0, stone.darkened(.18), true, -1, true)
-	ci.draw_circle(Vector2.ZERO, 4.2, Color("5d6b80"), true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_disc(ci, base + Vector2(5, 1), 6.0, stone.darkened(.18), .4)
+	_disc(ci, base + Vector2(5, 1), 4.2, Color("5d6b80"), .4)

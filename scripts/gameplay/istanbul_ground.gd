@@ -154,7 +154,7 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	var hook := top + Vector2(7, -2)
 	ci.draw_polyline(PackedVector2Array([top, top + Vector2(3, -4), hook + Vector2(0, -2), hook]), IRON, 1.6, true)
 	var lantern := Rect2(hook + Vector2(-3.2, 0), Vector2(6.4, 7.5))
-	ci.draw_circle(lantern.get_center(), 9.0, Color(LANTERN, .10), true, -1, true)
+	_disc(ci, lantern.get_center(), 9.0, Color(LANTERN, .10))
 	ci.draw_rect(lantern, LANTERN)
 	ci.draw_line(lantern.position + Vector2(3.2, 0), lantern.position + Vector2(3.2, 7.5), Color(IRON, .7), .8)
 	ci.draw_colored_polygon(PackedVector2Array([hook + Vector2(-4.2, .3), hook + Vector2(4.2, .3), hook + Vector2(0, -4)]), IRON)
@@ -185,7 +185,7 @@ func _cypress(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	ci.draw_colored_polygon(shade, dark)
 	for k in 4:
 		var y := -12.0 - height * (.15 + .2 * float(k))
-		ci.draw_circle(base + Vector2(-2.5 + float(k % 2), y), 1.6, Color(light, .55), true, -1, true)
+		_disc(ci, base + Vector2(-2.5 + float(k % 2), y), 1.6, Color(light, .55))
 
 
 func _plane_tree(ci: CanvasItem, g: Vector2, seed: int) -> void:
@@ -198,7 +198,7 @@ func _plane_tree(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		var a := float(i + seed % 3) * 2.40
 		var p := tip + Vector2(cos(a), sin(a) * .66) * sqrt(float(i)) * 4.0 + Vector2(0, -4)
 		var tone := Color("4b5a45").lerp(Color("788458"), float((i * 7 + seed) % 11) / 14.0)
-		ci.draw_circle(p, 9.0 - float(i % 3), tone, true, -1, true)
+		_disc(ci, p, 9.0 - float(i % 3), tone)
 
 
 func _pots(ci: CanvasItem, g: Vector2, seed: int) -> void:
@@ -212,10 +212,10 @@ func _pots(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		ci.draw_rect(Rect2(p + Vector2(-4.6, -9), Vector2(9.2, 1.6)), clay.lightened(.15))
 		for f in 5:
 			var a := float(f + k) * 1.3
-			ci.draw_circle(p + Vector2(cos(a) * 3.5, -11 + sin(a) * 1.8), 2.6, Color("4a5c41"), true, -1, true)
+			_disc(ci, p + Vector2(cos(a) * 3.5, -11 + sin(a) * 1.8), 2.6, Color("4a5c41"))
 		for f in 3:
 			var a := float(f * 2 + k) * 1.1
-			ci.draw_circle(p + Vector2(cos(a) * 3.0, -12.5 + sin(a) * 1.4), 1.3, Color("d4574a") if (seed + f) % 3 else Color("e48a8c"), true, -1, true)
+			_disc(ci, p + Vector2(cos(a) * 3.0, -12.5 + sin(a) * 1.4), 1.3, Color("d4574a") if (seed + f) % 3 else Color("e48a8c"))
 
 
 ## Small marble street fountain (wall çeşme type) with a pointed niche.

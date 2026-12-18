@@ -113,10 +113,7 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, _seed: int) -> void:
 
 ## Warm pool of light on the paving.
 func _light_pool(ci: CanvasItem, pos: Vector2, radius: float, col: Color) -> void:
-	ci.draw_set_transform(_p(pos), 0, Vector2(1, .31))
-	for i in range(4, 0, -1):
-		ci.draw_circle(Vector2.ZERO, float(i) * radius * .25, Color(col, .032), true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	_glow(ci, _p(pos), radius, Color(col, .128), .31)
 
 
 func _near_furniture(local: Vector2) -> bool:

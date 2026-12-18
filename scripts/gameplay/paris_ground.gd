@@ -137,7 +137,7 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	ci.draw_line(pos + Vector2(0, -9), top, IRON_GREEN, 1.9, true)
 	ci.draw_line(top + Vector2(-4, 7), top + Vector2(4, 7), IRON_GREEN, 1.2, true)
 	var lantern := PackedVector2Array([top + Vector2(-3.2, -9), top + Vector2(3.2, -9), top + Vector2(2.2, 0), top + Vector2(-2.2, 0)])
-	ci.draw_circle(top + Vector2(0, -4.5), 10.0, Color(LAMP_GLOW, .11), true, -1, true)
+	_disc(ci, top + Vector2(0, -4.5), 10.0, Color(LAMP_GLOW, .11))
 	ci.draw_colored_polygon(lantern, LAMP_GLOW)
 	ci.draw_polyline(lantern, Color(IRON_GREEN, .9), .8, true)
 	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-4.4, -9), top + Vector2(4.4, -9), top + Vector2(0, -13.5)]), IRON_GREEN)
@@ -147,8 +147,8 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 ## Plane tree in a round cast-iron grille.
 func _tree(ci: CanvasItem, g: Vector2) -> void:
 	var c := _p(g)
+	_disc(ci, c, 11.0, Color("2a2c33"), .5)
 	ci.draw_set_transform(c, 0, Vector2(1, .5))
-	ci.draw_circle(Vector2.ZERO, 11.0, Color("2a2c33"), true, -1, true)
 	for k in 8:
 		var a := float(k) * TAU / 8.0
 		ci.draw_line(Vector2(cos(a), sin(a)) * 3.5, Vector2(cos(a), sin(a)) * 10.5, Color("4c4f57"), 1.0, true)
@@ -161,7 +161,7 @@ func _tree(ci: CanvasItem, g: Vector2) -> void:
 	for i in 11:
 		var a := float(i) * 2.40
 		var p := tip + Vector2(cos(a), sin(a) * .7) * sqrt(float(i)) * 4.2 + Vector2(0, -6)
-		ci.draw_circle(p, 9.5 - float(i % 3), Color("55604b").lerp(Color("7d8662"), float((i * 5) % 11) / 13.0), true, -1, true)
+		_disc(ci, p, 9.5 - float(i % 3), Color("55604b").lerp(Color("7d8662"), float((i * 5) % 11) / 13.0))
 
 
 ## Advertising column: dark green drum, faded posters, small fringed dome.
@@ -194,9 +194,7 @@ func _cafe(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		_contact(ci, q, 6.0, .2)
 		var p := _p(q)
 		ci.draw_line(p, p + Vector2(0, -8), Color("2a2b2f"), 1.2, true)
-		ci.draw_set_transform(p + Vector2(0, -8.5), 0, Vector2(1, .45))
-		ci.draw_circle(Vector2.ZERO, 4.6, Color("c9c2b2"), true, -1, true)
-		ci.draw_set_transform(Vector2.ZERO)
+		_disc(ci, p + Vector2(0, -8.5), 4.6, Color("c9c2b2"), .45)
 		for s in [-1, 1]:
 			var chair := p + Vector2(float(s) * 6.5, 1)
 			var rattan := Color("8c6a48") if (seed + k) % 2 == 0 else Color("6d4f3a")
@@ -204,7 +202,7 @@ func _cafe(ci: CanvasItem, g: Vector2, seed: int) -> void:
 			ci.draw_line(chair + Vector2(float(s) * 2.2, -6), chair + Vector2(float(s) * 2.6, -12), rattan, 1.3, true)
 			ci.draw_line(chair + Vector2(-2, -5), chair + Vector2(-2.2, 0), Color("2a2b2f"), .9, true)
 			ci.draw_line(chair + Vector2(2, -5), chair + Vector2(2.2, 0), Color("2a2b2f"), .9, true)
-		ci.draw_circle(p + Vector2(0, -10.5), 1.2, LAMP_GLOW, true, -1, true)
+		_disc(ci, p + Vector2(0, -10.5), 1.2, LAMP_GLOW)
 
 
 ## Slatted public bench with cast-iron ends.
