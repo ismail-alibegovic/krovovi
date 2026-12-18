@@ -14,11 +14,20 @@ const LANTERN := Color("f2b36b")
 const IRON := Color("2f2a2c")
 
 
-func _init() -> void:
-	plane_far = Color("4a403f").lerp(GROUND_DARK, .40)
-	plane_near = Color("4a403f").lerp(GROUND_DARK, .78)
-	plane_joint = Color(GROUND_DARK, .26)
-	plane_shine = Color(LIME, .05)
+func _floor_params() -> Dictionary:
+	return {
+		"pattern": 1,
+		"stone_dark": BASALT.darkened(.26),
+		"stone_light": BASALT_LIGHT.darkened(.04),
+		"joint": JOINT.darkened(.18),
+		"worn": LIME.darkened(.12),
+		"tone_spread": .8,
+		"density": Vector2i(2, 2),
+		"inset": .034,
+		"roundness": .11,
+		"joint_strength": .75,
+		"haze": Color("5d5168"),
+	}
 
 
 func _prop_size(kind: String) -> Vector2:
@@ -56,39 +65,24 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
 # Paving
 # ---------------------------------------------------------------------------
 func _paving(ci: CanvasItem) -> void:
-	var rim := plane_far.lerp(LIME, .10)
-	_draw_paved_bed(ci, rim, JOINT, Color(GROUND_DARK, .28))
-	_draw_fringe(ci, BASALT)
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
 		var p := _cell(key)
 		var h := posmod(key.x * 71 + key.y * 97 + key.x * key.y * 17, 23)
 		var hue := float(h) / 22.0
-		if kind == 2:
-			# Limestone slabs along the eaves, laid in pairs.
-			var slab := LIME.lerp(LIME_LIGHT, hue * .55)
-			_tile(ci, Rect2(p + Vector2(.022, .022), Vector2(STEP - .044, STEP - .044)), slab)
-			var right := key + Vector2i.RIGHT
-			var down := key + Vector2i.DOWN
-			if tiles.has(right) and int(tiles[right]) != 2:
-				ci.draw_line(_p(p + Vector2(STEP, 0)), _p(p + Vector2(STEP, STEP)), Color(LIME_LIGHT, .7), 1.3, true)
-			if tiles.has(down) and int(tiles[down]) != 2:
-				ci.draw_line(_p(p + Vector2(0, STEP)), _p(p + Vector2(STEP, STEP)), Color(LIME_LIGHT, .7), 1.3, true)
+		if kind == 1:
+			# Lanes between houses: the same cobbles, polished paler by feet.
+			_tile(ci, Rect2(p, Vector2(STEP, STEP)), Color(BASALT_LIGHT.lightened(.2), .07 + .04 * hue))
 			continue
-		# Rounded cobbles: two stones per cell with jittered corners.
-		var stone := BASALT.lerp(BASALT_LIGHT, hue * (.48 if kind == 1 else .30))
-		for half in 2:
-			var j := posmod(h * 7 + half * 13 + key.x, 11)
-			var o := Vector2(float(j % 3) * .012, float(j % 4) * .010)
-			var a := p + Vector2(.035, .035 + float(half) * STEP * .5) + o
-			var size := Vector2(STEP - .07, STEP * .5 - .06)
-			var pts := PackedVector2Array([
-				_p(a + Vector2(.02, 0)), _p(a + Vector2(size.x - .02, 0)), _p(a + Vector2(size.x, .02)),
-				_p(a + Vector2(size.x, size.y - .02)), _p(a + Vector2(size.x - .02, size.y)),
-				_p(a + Vector2(.02, size.y)), _p(a + Vector2(0, size.y - .02)), _p(a + Vector2(0, .02))])
-			ci.draw_colored_polygon(pts, stone.darkened(float(half) * .05))
-			if (h + half) % 3 == 0:
-				ci.draw_line(_p(a + Vector2(.03, .01)), _p(a + Vector2(size.x - .05, .01)), Color(BASALT_LIGHT.lightened(.25), .45), 1.0, true)
+		# Limestone slabs along the eaves, laid in pairs.
+		var slab := LIME.lerp(LIME_LIGHT, hue * .55)
+		_tile(ci, Rect2(p + Vector2(.022, .022), Vector2(STEP - .044, STEP - .044)), slab)
+		var right := key + Vector2i.RIGHT
+		var down := key + Vector2i.DOWN
+		if int(tiles.get(right, 0)) != 2:
+			ci.draw_line(_p(p + Vector2(STEP, 0)), _p(p + Vector2(STEP, STEP)), Color(LIME_LIGHT, .7), 1.3, true)
+		if int(tiles.get(down, 0)) != 2:
+			ci.draw_line(_p(p + Vector2(0, STEP)), _p(p + Vector2(STEP, STEP)), Color(LIME_LIGHT, .7), 1.3, true)
 
 
 func _foundation(ci: CanvasItem, data: Dictionary) -> void:

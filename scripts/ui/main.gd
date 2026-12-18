@@ -350,6 +350,12 @@ func _sync_city_horizon() -> void:
 			node.visible = id == city
 	if backdrop != null:
 		backdrop.set_sky_fade(active)
+	if game != null:
+		game.decor_horizon_top = Backdrop.DECOR_HORIZON - Backdrop.DECOR_BAND
+		game.decor_horizon_solid = Backdrop.DECOR_HORIZON + Backdrop.DECOR_BAND
+		var ground := game.city_ground()
+		if ground != null:
+			ground.set_horizon(game.decor_horizon_top, game.decor_horizon_solid)
 
 
 ## The horizon node for the given city (created lazily), or null.

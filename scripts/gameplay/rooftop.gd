@@ -50,6 +50,13 @@ func _draw_jump_glow() -> void:
 		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [0.95, 0.26, 0.11][i]), 3.4 if i == 0 else 2.0, true)
 
 
+## City decor aerial haze (shared material) or null. Decorative only.
+func set_haze(mat: Material) -> void:
+	material = mat
+	if _motion != null and is_instance_valid(_motion):
+		_motion.use_parent_material = mat != null
+
+
 func setup(p_geometry: RooftopGeometry) -> void:
 	geometry = p_geometry
 	def = geometry.def

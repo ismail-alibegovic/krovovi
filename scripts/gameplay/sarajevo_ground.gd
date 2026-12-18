@@ -1,13 +1,17 @@
 extends Node2D
 ## Decor only. No input or references to the route, player or random generator.
-## Sarajevo ground: a full-bleed dusk ground plane (drawn behind the
-## backdrop so the skyline dissolves into it) plus one connected, paved mahala
-## block around the existing roofs. It changes no gameplay data.
+## Sarajevo ground: a continuous cobbled street floor under the whole view plus
+## the mahala details around the existing roofs (eave walkways, cross-alleys,
+## stone plinths, contact shadows, lamps and trees). It changes no gameplay
+## data.
 ##
-## Two canvas layers share the world transform:
-##   this node (absolute z -20) paints the unbounded ground plane + lattice;
-##   Details (absolute z 0) paints paving, tiles, plinths, lamps and trees
-##   above the backdrop and below every rooftop.
+## Two canvas items share the world transform, both above the backdrop and
+## below every rooftop (absolute z 0, drawn in this order):
+##   this node paints the street floor: one quad covering the view, paved by
+##   street_floor.gdshader in the un-rebased world frame (no tiles, no seams,
+##   nothing streams in);
+##   Details paints walkways, alley lanes, plinths and props per house.
+## Both dissolve into dusk haze at the horizon line (see set_horizon).
 
 const GRADE := -2.58
 const STEP := 0.42
@@ -17,14 +21,12 @@ const GROUND_DARK := Color("2a2d3a")
 const SETT := Color("7a6d60")
 const MORTAR := Color("4b443f")
 const CURB := Color("978472")
-const PLANE_PAD := 48.0
-const BASE_GRID := 2.4
-const PLANE_Z := -20
-# World phase of the far-plane lattice. It equals the approved Classic layout
-# (lines through the Classic plane corner), and stays fixed while Endless
-# streams roofs, so the lattice no longer slides when the hull changes.
-const GRID_PHASE := Vector2(2.2, 0.5)
+## The floor quad reaches this far (screen pixels) past every view edge.
+const FLOOR_MARGIN := 96.0
+const FLOOR_SHADER := preload("res://scripts/gameplay/street_floor.gdshader")
 const BLEND_SHADER := preload("res://scripts/gameplay/ground_blend.gdshader")
+const WEAR_SCALE := 0.23
+const DAMP_SCALE := 0.11
 
 class DetailsLayer extends Node2D:
 	var ground: Node2D
@@ -43,38 +45,122 @@ class DetailsLayer extends Node2D:
 var houses: Array[Dictionary] = []
 var streets: Dictionary = {}
 var walkways: Dictionary = {}
+## Street-level overlay cells: key -> 1 (alley lane) or 2 (eave walkway).
+## Everything else is the continuous floor.
 var tiles: Dictionary = {}
-## Worn edge stones in the rim band: key -> strength (1 at the paving edge,
-## 0 at FRINGE units out). Feathers the paving into the ground plane.
-var fringe: Dictionary = {}
-const FRINGE := 0.8
 var trees: Array[Vector2] = []
 var lamps: Array[Vector2] = []
 var limits: Rect2
 ## Accumulated Endless rebase shift (kept as two doubles). Tile keys, cobble
-## colours and the lattice are computed in this un-rebased frame so a rebase
-## never re-quantizes or recolours the paving. Classic always uses zero.
+## colours and the floor lattice are computed in this un-rebased frame so a
+## rebase never re-quantizes or recolours the paving. Classic always uses zero.
 var origin_x := 0.0
 var origin_y := 0.0
-var _base_rect := Rect2()
-var _hull_rim := PackedVector2Array()
-var _hull_paved := PackedVector2Array()
-## Endless only: pave the union of hulls over each [member window] consecutive
-## roofs instead of one hull over all of them, so a roof entering or leaving
-## the stream only changes the paving next to that roof. 0 = one hull
-## (Classic, the approved layout).
-var window := 0
-var _rims: Array[PackedVector2Array] = []
-var _paveds: Array[PackedVector2Array] = []
-var _paved_boxes: Array[Rect2] = []
+## Horizon band in screen fractions: the floor and details are invisible
+## above [member horizon_top] and solid below [member horizon_solid].
+var horizon_top := 0.30
+var horizon_solid := 0.37
+## Last floor rectangle drawn, in local (world) pixels.
+var floor_rect := Rect2()
 var _details: DetailsLayer
+var _floor_material: ShaderMaterial
+
+
+func _init() -> void:
+	z_as_relative = false
+	z_index = 0
+	_floor_material = ShaderMaterial.new()
+	_floor_material.shader = FLOOR_SHADER
+	material = _floor_material
+	for key: String in _floor_params():
+		_floor_material.set_shader_parameter(key, _floor_params()[key])
+	_apply_horizon()
+
+
+## Floor look per city; subclasses override. Keys are shader uniforms.
+func _floor_params() -> Dictionary:
+	return {
+		"pattern": 0,
+		"stone_dark": SETT.darkened(.27),
+		"stone_light": SETT.lerp(CURB, .18),
+		"joint": MORTAR.darkened(.32),
+		"worn": CURB,
+		"tone_spread": .9,
+		"density": Vector2i(2, 2),
+		"inset": .03,
+		"roundness": .06,
+		"joint_strength": .62,
+		"haze": Color("6b5a66"),
+	}
+
+
+func _ready() -> void:
+	set_process(true)
+	_update_floor_rect(true)
+
+
+func _process(_delta: float) -> void:
+	_update_floor_rect(false)
+
+
+## Keep one quad over the whole view (plus a margin). Only its corners move;
+## the paving itself is computed per pixel in world space, so it cannot slide.
+func _update_floor_rect(force: bool) -> void:
+	if not is_inside_tree():
+		return
+	var view := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var a: Vector2 = inv * (view.position - Vector2(FLOOR_MARGIN, FLOOR_MARGIN))
+	var b: Vector2 = inv * (view.end + Vector2(FLOOR_MARGIN, FLOOR_MARGIN))
+	var want := Rect2(a, Vector2.ZERO).expand(b)
+	if force or not floor_rect.encloses(want) or floor_rect.get_area() > want.get_area() * 2.2:
+		floor_rect = want.grow(maxf(want.size.x, want.size.y) * .25)
+		queue_redraw()
+
+
+## True when the floor quad covers every pixel of the current view.
+func covers_view() -> bool:
+	var view := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	return floor_rect.has_point(inv * view.position) and floor_rect.has_point(inv * view.end) \
+		and floor_rect.has_point(inv * Vector2(view.end.x, view.position.y)) and floor_rect.has_point(inv * Vector2(view.position.x, view.end.y))
+
+
+## Horizon band (screen fractions, 0 = top) shared by floor and details.
+func set_horizon(top: float, solid: float) -> void:
+	horizon_top = top
+	horizon_solid = solid
+	_apply_horizon()
+
+
+func _apply_horizon() -> void:
+	_floor_material.set_shader_parameter("horizon_top", horizon_top)
+	_floor_material.set_shader_parameter("horizon_solid", horizon_solid)
+	if _details != null and _details.material is ShaderMaterial:
+		var m := _details.material as ShaderMaterial
+		m.set_shader_parameter("fade_start", horizon_top + .006)
+		m.set_shader_parameter("fade_end", horizon_solid + .01)
+		m.set_shader_parameter("haze", _floor_params()["haze"])
+
+
+## Anchor the floor lattice and noise in the un-rebased frame (doubles on the
+## CPU, split into whole cells plus a float remainder for the GPU).
+func _apply_origin() -> void:
+	var cx := floorf(origin_x / STEP)
+	var cy := floorf(origin_y / STEP)
+	_floor_material.set_shader_parameter("origin_cells", Vector2i(int(cx), int(cy)))
+	_floor_material.set_shader_parameter("origin_rem", Vector2(origin_x - cx * STEP, origin_y - cy * STEP))
+	for layer in [["wear", WEAR_SCALE], ["damp", DAMP_SCALE]]:
+		var px := cx * float(layer[1])
+		var py := cy * float(layer[1])
+		_floor_material.set_shader_parameter(layer[0] + "_base", Vector2i(int(floorf(px)), int(floorf(py))))
+		_floor_material.set_shader_parameter(layer[0] + "_off", Vector2(px - floorf(px), py - floorf(py)))
 
 
 func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_y: float = 0.0) -> void:
 	origin_x = p_origin_x
 	origin_y = p_origin_y
-	z_as_relative = false
-	z_index = PLANE_Z
+	_apply_origin()
 	houses.clear()
 	streets.clear()
 	walkways.clear()
@@ -93,7 +179,7 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 			limits = limits.merge(box)
 		houses.append({"rect":box,"wall":r.def.wall_color,"depth":r.def.facade_depth,"z":r.elevation,"step":r.step_index})
 	# Connect each cross-alley to its two eaves. The eave strips connect to the
-	# next corner on the same street; the paved block below joins every piece.
+	# next corner on the same street; the floor joins every piece.
 	for data in houses:
 		var r: Rect2 = data.rect
 		_raster(Rect2(r.position.x-.32, r.end.y+.06, r.size.x+.72, .54), walkways)
@@ -102,6 +188,8 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 		# Props alternate by route step, not by list position, so a retiring
 		# Endless roof never toggles lamps or trees on the visible block.
 		var i := int(houses[h].step)
+		if int(houses[h-1].step) != i-1:
+			continue
 		var a: Rect2 = houses[h-1].rect
 		var b: Rect2 = houses[h].rect
 		var shift := b.get_center()-a.get_center()
@@ -129,12 +217,16 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 			_raster(Rect2(x1-.98,n.position.y-.24,.82,s.end.y-n.position.y+.92),streets)
 			_prop(Vector2(x1-.92,n.end.y+.28), false, i)
 			_prop(Vector2(x1+.30,s.position.y-.28), true, i)
-	_build_ground()
+	for key: Vector2i in streets:
+		tiles[key] = 1
+	for key: Vector2i in walkways:
+		tiles[key] = 2
 	if _details == null:
 		_details = DetailsLayer.new()
 		_details.name = "Details"
 		_details.ground = self
 		add_child(_details)
+		_apply_horizon()
 	_redraw_layers()
 
 
@@ -142,130 +234,6 @@ func _redraw_layers() -> void:
 	queue_redraw()
 	if _details != null:
 		_details.queue_redraw()
-
-
-func _hull(grow: float, from: int = 0, count: int = -1) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	var last := houses.size() if count < 0 else mini(houses.size(), from+count)
-	for i in range(from, last):
-		var data: Dictionary = houses[i]
-		var box: Rect2 = (data.rect as Rect2).grow(grow)
-		pts.append(box.position)
-		pts.append(Vector2(box.end.x,box.position.y))
-		pts.append(box.end)
-		pts.append(Vector2(box.position.x,box.end.y))
-	var out := Geometry2D.convex_hull(pts)
-	if out.size() > 1:
-		out.resize(out.size()-1)
-	return out
-
-
-func _build_ground() -> void:
-	# The ground plane is huge and world-anchored, so Classic and nearby Endless
-	# Sarajevo camera framings have ground behind and below the mahala. The backdrop's
-	# sky fade decides where the horizon sits on screen.
-	_base_rect = limits.grow(PLANE_PAD)
-	_hull_rim = _hull(1.75)
-	_hull_paved = _hull(1.05)
-	_rims.clear()
-	_paveds.clear()
-	_paved_boxes.clear()
-	tiles.clear()
-	if window <= 0 or houses.size() <= window:
-		if _hull_paved.size() < 3:
-			return
-		_rims.append(_hull_rim)
-		_paveds.append(_hull_paved)
-	else:
-		for k in houses.size()-window+1:
-			var paved := _hull(1.05, k, window)
-			if paved.size() < 3:
-				continue
-			_rims.append(_hull(1.75, k, window))
-			_paveds.append(paved)
-	var min_p := Vector2(INF,INF)
-	var max_p := Vector2(-INF,-INF)
-	for hull in _paveds:
-		var box := Rect2(hull[0], Vector2.ZERO)
-		for p in hull:
-			box = box.expand(p)
-			min_p = Vector2(minf(min_p.x,p.x),minf(min_p.y,p.y))
-			max_p = Vector2(maxf(max_p.x,p.x),maxf(max_p.y,p.y))
-		_paved_boxes.append(box)
-	for y in range(floori((min_p.y+origin_y)/STEP),ceili((max_p.y+origin_y)/STEP)):
-		for x in range(floori((min_p.x+origin_x)/STEP),ceili((max_p.x+origin_x)/STEP)):
-			var key := Vector2i(x,y)
-			var pos := _cell(key)+Vector2(.5,.5)*STEP
-			if _inside_house(pos,.02):
-				continue
-			if not _in_paving(pos):
-				continue
-			tiles[key] = 2 if walkways.has(key) else (1 if streets.has(key) else 0)
-	_build_fringe(min_p, max_p)
-
-
-func _build_fringe(min_p: Vector2, max_p: Vector2) -> void:
-	fringe.clear()
-	var pad := FRINGE+STEP
-	for y in range(floori((min_p.y-pad+origin_y)/STEP),ceili((max_p.y+pad+origin_y)/STEP)):
-		for x in range(floori((min_p.x-pad+origin_x)/STEP),ceili((max_p.x+pad+origin_x)/STEP)):
-			var key := Vector2i(x,y)
-			if tiles.has(key):
-				continue
-			var pos := _cell(key)+Vector2(.5,.5)*STEP
-			if _inside_house(pos,.02):
-				continue
-			var d := _paving_distance(pos)
-			if d >= FRINGE:
-				continue
-			var strength := 1.0-d/FRINGE
-			var roll := float(posmod(key.x*92821+key.y*68917+key.x*key.y*31,101))/100.0
-			if roll < strength*.85:
-				fringe[key] = strength
-
-
-func _paving_distance(pos: Vector2) -> float:
-	var best := INF
-	for i in _paveds.size():
-		if not _paved_boxes[i].grow(FRINGE).has_point(pos):
-			continue
-		var hull := _paveds[i]
-		for k in hull.size():
-			var q := Geometry2D.get_closest_point_to_segment(pos,hull[k],hull[(k+1)%hull.size()])
-			best = minf(best,pos.distance_to(q))
-	return best
-
-
-## Sparse, darker, smaller stones that thin out with distance from the paving.
-func _draw_fringe(ci: CanvasItem, stone: Color) -> void:
-	for key: Vector2i in fringe:
-		var strength: float = fringe[key]
-		var p := _cell(key)
-		var inset := lerpf(.11,.045,strength)
-		var hue := float(posmod(key.x*53+key.y*29,17))/16.0
-		var c := stone.darkened(.18+.12*(1.0-strength)).lerp(EARTH,hue*.3)
-		_tile(ci,Rect2(p+Vector2(inset,inset),Vector2(STEP-inset*2,STEP-inset*2)),Color(c,.35+.6*strength))
-
-
-func _in_paving(pos: Vector2) -> bool:
-	for i in _paveds.size():
-		if _paved_boxes[i].has_point(pos) and Geometry2D.is_point_in_polygon(pos,_paveds[i]):
-			return true
-	return false
-
-
-## Rim band, its outline and the mortar bed under the paving, for one hull
-## (Classic) or the union of window hulls (Endless).
-func _draw_paved_bed(ci: CanvasItem, rim: Color, mortar: Color, outline: Color) -> void:
-	for hull in _rims:
-		ci.draw_colored_polygon(_hull_points(hull),rim)
-	for hull in _rims:
-		var rim_line := _hull_points(hull)
-		if rim_line.size() >= 3:
-			rim_line.append(rim_line[0])
-			ci.draw_polyline(rim_line,outline,1.6,true)
-	for hull in _paveds:
-		ci.draw_colored_polygon(_hull_points(hull),mortar)
 
 
 func _prop(pos: Vector2, tree: bool, i: int) -> void:
@@ -308,44 +276,11 @@ func _p(p: Vector2, z: float = GRADE) -> Vector2:
 
 
 # ---------------------------------------------------------------------------
-# Far plane (behind the backdrop)
+# Street floor (one quad, paved by street_floor.gdshader)
 # ---------------------------------------------------------------------------
 func _draw() -> void:
-	if _base_rect.size.x <= 0.0 or _base_rect.size.y <= 0.0:
-		return
-	# Opaque warm-slate ground, slightly lighter toward the far edge and deeper
-	# toward the viewer. The lattice is only a broad flagstone hint.
-	var far := EARTH.lerp(GROUND_DARK,.46)
-	var near := EARTH.lerp(GROUND_DARK,.80)
-	var mid := far.lerp(near,.5)
-	var r := _base_rect
-	var a := _p(r.position)
-	var b := _p(Vector2(r.end.x,r.position.y))
-	var c := _p(r.end)
-	var d := _p(Vector2(r.position.x,r.end.y))
-	draw_polygon(PackedVector2Array([a,b,c,d]),PackedColorArray([far,mid,near,mid]))
-	var joint := Color(GROUND_DARK,.30)
-	var shine := Color(CURB,.055)
-	var u := r.position.x+_grid_offset(r.position.x,origin_x,GRID_PHASE.x)
-	while u <= r.end.x+.001:
-		var off := _p(Vector2(u,r.position.y))
-		var off2 := _p(Vector2(u+.045,r.position.y))-off
-		draw_line(_p(Vector2(u,r.position.y))+off2,_p(Vector2(u,r.end.y))+off2,shine,1.0,true)
-		draw_line(_p(Vector2(u,r.position.y)),_p(Vector2(u,r.end.y)),joint,1.1,true)
-		u += BASE_GRID
-	var v := r.position.y+_grid_offset(r.position.y,origin_y,GRID_PHASE.y)
-	while v <= r.end.y+.001:
-		var off := _p(Vector2(r.position.x,v))
-		var off2 := _p(Vector2(r.position.x,v+.045))-off
-		draw_line(_p(Vector2(r.position.x,v))+off2,_p(Vector2(r.end.x,v))+off2,shine,1.0,true)
-		draw_line(_p(Vector2(r.position.x,v)),_p(Vector2(r.end.x,v)),joint,1.1,true)
-		v += BASE_GRID
-
-
-## Distance from [param start] to the first lattice line at or after it.
-func _grid_offset(start: float, offset: float, phase: float) -> float:
-	var k := fposmod(phase-offset-start, BASE_GRID)
-	return 0.0 if k > BASE_GRID-.0005 or k < .0005 else k
+	if floor_rect.size.x > 0.0 and floor_rect.size.y > 0.0:
+		draw_rect(floor_rect, Color.WHITE)
 
 
 # ---------------------------------------------------------------------------
@@ -369,36 +304,25 @@ func _tile(ci: CanvasItem, rect: Rect2, col: Color) -> void:
 	ci.draw_colored_polygon(PackedVector2Array([_p(a),_p(Vector2(b.x,a.y)),_p(b),_p(Vector2(a.x,b.y))]), col)
 
 
-func _hull_points(points: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for p in points:
-		out.append(_p(p))
-	return out
-
-
+## Alley lanes are worn paler by feet: a light glaze over the floor's own
+## stones (same lattice), so the cobbles stay continuous underneath. Eave
+## walkways are flatter slabs with a curb line toward the street.
 func _paving(ci: CanvasItem) -> void:
-	var rim := EARTH.lerp(GROUND_DARK,.28).lightened(.035)
-	_draw_paved_bed(ci,rim,MORTAR,Color(GROUND_DARK,.30))
-	_draw_fringe(ci,SETT.darkened(.17))
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
 		var p := _cell(key)
 		var hue := float(posmod(key.x*71+key.y*97+key.x*key.y*17,23))/22.0
-		var stone: Color
-		if kind == 2:
-			stone = SETT.lerp(CURB,hue*.38)
-		elif kind == 1:
-			stone = SETT.darkened(.06).lerp(CURB,hue*.22)
-		else:
-			stone = SETT.darkened(.17).lerp(CURB,hue*.12)
+		if kind == 1:
+			_tile(ci,Rect2(p,Vector2(STEP,STEP)),Color(CURB.lightened(.1),.075+.035*hue))
+			continue
+		var stone := SETT.lerp(CURB,hue*.38)
 		_tile(ci,Rect2(p+Vector2(INSET,INSET),Vector2(STEP-INSET*2,STEP-INSET*2)),stone)
-		if kind == 2:
-			var right := key+Vector2i.RIGHT
-			var down := key+Vector2i.DOWN
-			if tiles.has(right) and int(tiles[right]) != 2:
-				ci.draw_line(_p(p+Vector2(STEP,0)),_p(p+Vector2(STEP,STEP)),Color(CURB,.62),1.2,true)
-			if tiles.has(down) and int(tiles[down]) != 2:
-				ci.draw_line(_p(p+Vector2(0,STEP)),_p(p+Vector2(STEP,STEP)),Color(CURB,.62),1.2,true)
+		var right := key+Vector2i.RIGHT
+		var down := key+Vector2i.DOWN
+		if int(tiles.get(right,0)) != 2:
+			ci.draw_line(_p(p+Vector2(STEP,0)),_p(p+Vector2(STEP,STEP)),Color(CURB,.62),1.2,true)
+		if int(tiles.get(down,0)) != 2:
+			ci.draw_line(_p(p+Vector2(0,STEP)),_p(p+Vector2(STEP,STEP)),Color(CURB,.62),1.2,true)
 
 
 func _foundation(ci: CanvasItem, data: Dictionary) -> void:

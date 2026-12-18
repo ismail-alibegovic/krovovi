@@ -1,10 +1,10 @@
 extends "res://scripts/gameplay/sarajevo_ground.gd"
 ## Decor only. Shared street layer for the non-Sarajevo cities.
 ##
-## Reuses the approved Sarajevo system unchanged (full-bleed plane behind the
-## backdrop, one connected paved block around the roofs, cross-alleys, eave
-## walkways, plinths, world-anchored tiles) and adds city materials plus small
-## street furniture. Subclasses only choose colours and draw their own props.
+## Reuses the approved Sarajevo system unchanged (continuous street floor,
+## cross-alleys, eave walkways, plinths, world-anchored lattice) and adds city
+## materials plus small street furniture. Subclasses choose the floor pattern
+## and colours (_floor_params) and draw their own props.
 ##
 ## Street furniture is placed only where no building can be drawn over it:
 ## every candidate's screen footprint is tested against the screen silhouette
@@ -13,12 +13,6 @@ extends "res://scripts/gameplay/sarajevo_ground.gd"
 
 const PROP_SPACING := 0.95
 const PROPS_PER_HOUSE := 4
-
-## Far plane colours (behind the backdrop).
-var plane_far := EARTH.lerp(GROUND_DARK, .46)
-var plane_near := EARTH.lerp(GROUND_DARK, .80)
-var plane_joint := Color(GROUND_DARK, .30)
-var plane_shine := Color(CURB, .055)
 
 ## Street furniture: {"kind": String, "pos": Vector2 (local ground), "seed": int}
 var props: Array[Dictionary] = []
@@ -93,9 +87,6 @@ func _prop_size(kind: String) -> Vector2:
 func _try_prop(kind: String, pos: Vector2, seed: int) -> bool:
 	if _inside_house(pos, .30):
 		return false
-	var key := Vector2i(floori((pos.x+origin_x)/STEP), floori((pos.y+origin_y)/STEP))
-	if not tiles.has(key):
-		return false
 	for other in props:
 		if (other.pos as Vector2).distance_to(pos) < PROP_SPACING:
 			return false
@@ -131,30 +122,6 @@ func _place_house_props(data: Dictionary) -> void:
 ## Subclasses map a seed to a prop kind ("" for none).
 func _choose_prop(_seed: int, _distance: float) -> String:
 	return ""
-
-
-func _draw() -> void:
-	if _base_rect.size.x <= 0.0 or _base_rect.size.y <= 0.0:
-		return
-	var r := _base_rect
-	var a := _p(r.position)
-	var b := _p(Vector2(r.end.x, r.position.y))
-	var c := _p(r.end)
-	var d := _p(Vector2(r.position.x, r.end.y))
-	var mid := plane_far.lerp(plane_near, .5)
-	draw_polygon(PackedVector2Array([a, b, c, d]), PackedColorArray([plane_far, mid, plane_near, mid]))
-	var u := r.position.x + _grid_offset(r.position.x, origin_x, GRID_PHASE.x)
-	while u <= r.end.x + .001:
-		var off2 := _p(Vector2(u + .045, r.position.y)) - _p(Vector2(u, r.position.y))
-		draw_line(_p(Vector2(u, r.position.y)) + off2, _p(Vector2(u, r.end.y)) + off2, plane_shine, 1.0, true)
-		draw_line(_p(Vector2(u, r.position.y)), _p(Vector2(u, r.end.y)), plane_joint, 1.1, true)
-		u += BASE_GRID
-	var v := r.position.y + _grid_offset(r.position.y, origin_y, GRID_PHASE.y)
-	while v <= r.end.y + .001:
-		var off2 := _p(Vector2(r.position.x, v + .045)) - _p(Vector2(r.position.x, v))
-		draw_line(_p(Vector2(r.position.x, v)) + off2, _p(Vector2(r.end.x, v)) + off2, plane_shine, 1.0, true)
-		draw_line(_p(Vector2(r.position.x, v)), _p(Vector2(r.end.x, v)), plane_joint, 1.1, true)
-		v += BASE_GRID
 
 
 func _draw_details(ci: CanvasItem) -> void:

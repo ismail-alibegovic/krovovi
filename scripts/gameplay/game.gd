@@ -74,15 +74,15 @@ const CITY_GROUNDS := {
 # Bonus keeps its intentionally different high-altitude atmosphere.
 const DECOR_ROUTES := ["main", "endless", "daily", "weekly", "friend"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
-const ENDLESS_PAVING_WINDOW := 4
-## A retired Endless roof keeps its paving until its street-front corner rises
-## above this fraction of the view height. The window hulls through it reach
-## lower than the corner itself, so the cut-off sits inside the faded horizon
-## band (sky fade 0.46-0.55, ground details from 0.54). At 0.5 a 40-seed sweep
-## found a street prop dropping on screen; 0.45 has none and adds ~6% tiles.
-const STREET_KEEP_Y := 0.45
+## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
+## in step with the backdrop's distant city (Backdrop.DECOR_HORIZON).
+var decor_horizon_top := 0.30
+var decor_horizon_solid := 0.37
 var city_decor_enabled := true
 var _city_ground: Node2D
+const ROOF_HAZE_SHADER := preload("res://scripts/gameplay/roof_haze.gdshader")
+var _roof_haze: ShaderMaterial
+var _roof_haze_on := false
 # Sum of Endless rebase shifts (doubles), so decor stays world-anchored.
 var _decor_origin_x := 0.0
 var _decor_origin_y := 0.0
@@ -308,6 +308,7 @@ func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.TOWNHOUSE
 	world.add_child(roof)
 	roof.setup(geometry)
+	roof.set_haze(_roof_haze if _roof_haze_on else null)
 	if city_id != "sarajevo":
 		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
 	roof.set_jump_target(false)
@@ -372,7 +373,31 @@ func city_ground() -> Node2D:
 	return _city_ground if is_instance_valid(_city_ground) else null
 
 
+## Aerial haze on every house while city decor is on (see roof_haze.gdshader).
+func _sync_roof_haze() -> void:
+	var on := city_decor_active()
+	if on and _roof_haze == null:
+		_roof_haze = ShaderMaterial.new()
+		_roof_haze.shader = ROOF_HAZE_SHADER
+	if on:
+		_roof_haze.set_shader_parameter("clear_from", decor_horizon_solid + .09)
+	if on == _roof_haze_on:
+		return
+	_roof_haze_on = on
+	var all: Array = rooftops.duplicate()
+	all.append_array(_preview_roofs.values())
+	all.append_array(_retired_roofs)
+	for roof: Rooftop in all:
+		if is_instance_valid(roof):
+			roof.set_haze(_roof_haze if on else null)
+
+
+func roof_haze_enabled() -> bool:
+	return _roof_haze_on
+
+
 func _sync_city_ground() -> void:
+	_sync_roof_haze()
 	if not city_decor_active():
 		_free_city_ground()
 		return
@@ -387,32 +412,37 @@ func _sync_city_ground() -> void:
 	if course == null and route_manager != null:
 		ground_roofs = route_manager.roofs.duplicate()
 	else:
-		# Retired roofs stay on screen until _cull_retired_roofs removes them.
-		# Keep the paving under those whose street level is still in the lower
-		# part of the view, where the near ground is drawn (it dissolves into
-		# the horizon band above ~54% of the screen height).
-		for roof: Rooftop in _retired_roofs:
-			if _street_visible(roof.geometry):
-				ground_roofs.append(roof.geometry)
-		for roof: Rooftop in rooftops:
-			ground_roofs.append(roof.geometry)
-		# Preview roofs are art prefetch. Pave those near the run and any whose
+		# A retired roof keeps its walkways, alleys and props while any of its
+		# street (or the alley toward the next roof) is still below the top of
+		# the horizon band; above it the details are fully faded out, so
+		# dropping them is invisible. The floor itself is continuous.
+		var chain: Array[Rooftop] = _retired_roofs.duplicate()
+		chain.sort_custom(func(a: Rooftop, b: Rooftop) -> bool: return a.geometry.step_index < b.geometry.step_index)
+		chain.append_array(rooftops)
+		for k in chain.size():
+			var geometry := chain[k].geometry
+			if k < _retired_roofs.size() and _street_hidden(geometry) \
+					and (k + 1 >= chain.size() or _street_hidden(chain[k + 1].geometry)):
+				continue
+			ground_roofs.append(geometry)
+		# Preview roofs are art prefetch. Dress those near the run and any whose
 		# street is on screen or about to scroll in, so a preview building is
-		# never shown without its street. Endless paves a union of local hulls
-		# (window), which keeps this cheap and stops wedges of paving from
-		# sweeping in or out when the set of roofs changes.
+		# never shown without its walkways.
 		for roof: Rooftop in _preview_roofs.values():
 			if roof.geometry.step_index <= index + 4 or _street_ahead(roof.geometry):
 				ground_roofs.append(roof.geometry)
 	ground_roofs.sort_custom(func(a: RooftopGeometry, b: RooftopGeometry) -> bool: return a.step_index < b.step_index)
-	_city_ground.window = 0 if course == null else ENDLESS_PAVING_WINDOW
+	_city_ground.set_horizon(decor_horizon_top, decor_horizon_solid)
 	_city_ground.configure(ground_roofs, _decor_origin_x, _decor_origin_y)
 
 
-func _street_visible(geometry: RooftopGeometry) -> bool:
-	var corner := geometry.center + Vector2(geometry.def.width, geometry.def.depth) * 0.5
+## True when the lowest street point of a house (its front corner plus the
+## alley and prop margin) is above the horizon band, with a safety margin for
+## the camera glide that follows a landing.
+func _street_hidden(geometry: RooftopGeometry) -> bool:
+	var corner := geometry.center + Vector2(geometry.def.width, geometry.def.depth) * 0.5 + Vector2(1.3, 1.3)
 	var base: Vector2 = camera.world_to_view(Iso.project(corner, SARAJEVO_GRADE))
-	return base.y > camera.view_size.y * STREET_KEEP_Y
+	return base.y < camera.view_size.y * (decor_horizon_top - 0.03)
 
 
 ## Street of a preview roof is on screen, or within about one jump below it
@@ -426,6 +456,7 @@ func _street_ahead(geometry: RooftopGeometry) -> bool:
 ## Frees the decorative ground when decor is no longer active (Main calls
 ## this together with the horizon/fade update).
 func release_city_decor() -> void:
+	_sync_roof_haze()
 	if not city_decor_active():
 		_free_city_ground()
 

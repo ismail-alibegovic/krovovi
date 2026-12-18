@@ -15,11 +15,20 @@ const IRON_GREEN := Color("2c3632")
 const LAMP_GLOW := Color("f6cd85")
 
 
-func _init() -> void:
-	plane_far = Color("434654").lerp(GROUND_DARK, .38)
-	plane_near = Color("434654").lerp(GROUND_DARK, .78)
-	plane_joint = Color(GROUND_DARK, .28)
-	plane_shine = Color(KERB, .05)
+func _floor_params() -> Dictionary:
+	return {
+		"pattern": 2,
+		"stone_dark": SETT_P.darkened(.22),
+		"stone_light": SETT_P_LIGHT.darkened(.02),
+		"joint": JOINT_P.darkened(.2),
+		"worn": PAVEMENT.darkened(.1),
+		"tone_spread": .7,
+		"density": Vector2i(2, 3),
+		"inset": .022,
+		"roundness": .025,
+		"joint_strength": .7,
+		"haze": Color("565670"),
+	}
 
 
 func _prop_size(kind: String) -> Vector2:
@@ -55,33 +64,23 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
 # Paving
 # ---------------------------------------------------------------------------
 func _paving(ci: CanvasItem) -> void:
-	var rim := plane_far.lerp(KERB, .08)
-	_draw_paved_bed(ci, rim, JOINT_P, Color(GROUND_DARK, .28))
-	_draw_fringe(ci, SETT_P)
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
 		var p := _cell(key)
 		var h := posmod(key.x * 71 + key.y * 97 + key.x * key.y * 17, 23)
 		var hue := float(h) / 22.0
-		if kind == 2:
-			# Smooth pavement; a granite kerb where it meets the setts.
-			_tile(ci, Rect2(p + Vector2(.008, .008), Vector2(STEP - .016, STEP - .016)), PAVEMENT.lerp(PAVEMENT_LIGHT, hue * .4))
-			var right := key + Vector2i.RIGHT
-			var down := key + Vector2i.DOWN
-			if tiles.has(right) and int(tiles[right]) != 2:
-				_tile(ci, Rect2(p + Vector2(STEP - .07, 0), Vector2(.07, STEP)), KERB)
-			if tiles.has(down) and int(tiles[down]) != 2:
-				_tile(ci, Rect2(p + Vector2(0, STEP - .07), Vector2(STEP, .07)), KERB)
+		if kind == 1:
+			# Lanes between houses: the setts are slightly paler where worn.
+			_tile(ci, Rect2(p, Vector2(STEP, STEP)), Color(SETT_P_LIGHT.lightened(.25), .06 + .04 * hue))
 			continue
-		# Granite setts in running bond: two per cell along u, rows offset by
-		# half a sett, low contrast so the street stays calm behind the roofs.
-		var tone := SETT_P.lerp(SETT_P_LIGHT, hue * (.34 if kind == 1 else .22))
-		var shift := STEP * .25 if posmod(key.y, 2) == 0 else 0.0
-		for k in range(-1, 2):
-			var x0 := maxf(p.x + shift + float(k) * STEP * .5 + .02, p.x + .02)
-			var x1 := minf(p.x + shift + float(k + 1) * STEP * .5 - .02, p.x + STEP - .02)
-			if x1 - x0 > .04:
-				_tile(ci, Rect2(Vector2(x0, p.y + .03), Vector2(x1 - x0, STEP - .06)), tone.darkened(float(posmod(h + k, 3)) * .03))
+		# Smooth pavement; a granite kerb where it meets the setts.
+		_tile(ci, Rect2(p + Vector2(.008, .008), Vector2(STEP - .016, STEP - .016)), PAVEMENT.lerp(PAVEMENT_LIGHT, hue * .4))
+		var right := key + Vector2i.RIGHT
+		var down := key + Vector2i.DOWN
+		if int(tiles.get(right, 0)) != 2:
+			_tile(ci, Rect2(p + Vector2(STEP - .07, 0), Vector2(.07, STEP)), KERB)
+		if int(tiles.get(down, 0)) != 2:
+			_tile(ci, Rect2(p + Vector2(0, STEP - .07), Vector2(STEP, .07)), KERB)
 
 
 ## Rusticated limestone base: horizontal grooves, darker footing.

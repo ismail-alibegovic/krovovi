@@ -21,6 +21,9 @@ func _draw() -> void:
 	var h: float = original.size.y
 	if w<8 or h<8:
 		return
+	# Authored with its ground line at 0.538 of the height; lifted as a whole
+	# to the backdrop's decor horizon, above the play field.
+	draw_set_transform(Vector2(0, (Backdrop.DECOR_HORIZON - .538) * h))
 	_ridge(w,h,[[0.,.455],[.10,.43],[.22,.421],[.36,.435],[.49,.411],[.61,.423],[.69,.398],[.77,.383],[.91,.405],[1.,.42]],RIDGE_FAR)
 	_ridge(w,h,[[0.,.477],[.13,.45],[.22,.453],[.37,.469],[.54,.478],[.66,.461],[.81,.431],[.91,.438],[1.,.446]],RIDGE_NEAR)
 	# Alifakovac-like hillside: dense small groups, with longer unlit breaks.

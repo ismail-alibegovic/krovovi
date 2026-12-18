@@ -7,7 +7,9 @@ extends Node2D
 ## water with drifting light reflections between the two shores. Nothing here
 ## is interactive or tied to gameplay; textures load only for the active city.
 
-const BASE_LINE := 0.538 # ground line of the skyline, as a fraction of height
+# Ground line of the skyline, as a fraction of height: the backdrop's decor
+# horizon, where the street floor dissolves into haze over the skyline base.
+const BASE_LINE := Backdrop.DECOR_HORIZON
 const GROUND_IN_TEXTURE := 0.925 # z = 0 in the render, from the texture top
 const WIDTH := 1.16 # skyline width relative to the screen, for gentle parallax
 
