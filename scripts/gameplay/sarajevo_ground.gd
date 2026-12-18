@@ -38,8 +38,14 @@ class DetailsLayer extends Node2D:
 		mat.shader = BLEND_SHADER
 		material = mat
 
+	var ambient_only := false
+
 	func _draw() -> void:
-		if ground != null:
+		if ground == null:
+			return
+		if ambient_only:
+			ground._draw_ambient_props(self)
+		else:
 			ground._draw_details(self)
 
 var houses: Array[Dictionary] = []
@@ -63,7 +69,27 @@ var horizon_solid := 0.37
 ## Last floor rectangle drawn, in local (world) pixels.
 var floor_rect := Rect2()
 var _details: DetailsLayer
+## Ambient squares have their own layer: when the camera brings new cells in,
+## only this layer is redrawn, never the paving.
+var _ambient_layer: DetailsLayer
 var _floor_material: ShaderMaterial
+
+## Ambient street life on the open squares between blocks: one candidate per
+## world cell of AMBIENT_CELL x AMBIENT_CELL lattice steps, decided once when
+## the cell first comes near the view and kept while it stays near (bounded:
+## cells far outside the view are forgotten). Positions are world-anchored
+## (un-rebased), so rebase and streaming never move or swap them.
+const AMBIENT_CELL := 5
+const AMBIENT_CHANCE := 46
+const AMBIENT_CLEARANCE := 1.2
+## Decision per world cell: {} or {"kind": String, "world": Vector2, "seed": int}.
+var ambient: Dictionary = {}
+const AMBIENT_DECIDE := 200.0
+var _ambient_centre := Vector2(INF, INF)
+var _ambient_zoom := 0.0
+## Screen silhouettes of the houses (roof + walls to the street) in local
+## pixels: street furniture is never placed where a facade would cut it.
+var _occluders: Array[PackedVector2Array] = []
 
 
 func _init() -> void:
@@ -101,6 +127,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_floor_rect(false)
+	_update_ambient()
 
 
 ## Keep one quad over the whole view (plus a margin). Only its corners move;
@@ -136,11 +163,12 @@ func set_horizon(top: float, solid: float) -> void:
 func _apply_horizon() -> void:
 	_floor_material.set_shader_parameter("horizon_top", horizon_top)
 	_floor_material.set_shader_parameter("horizon_solid", horizon_solid)
-	if _details != null and _details.material is ShaderMaterial:
-		var m := _details.material as ShaderMaterial
-		m.set_shader_parameter("fade_start", horizon_top + .006)
-		m.set_shader_parameter("fade_end", horizon_solid + .01)
-		m.set_shader_parameter("haze", _floor_params()["haze"])
+	for layer: DetailsLayer in [_details, _ambient_layer]:
+		if layer != null and layer.material is ShaderMaterial:
+			var m := layer.material as ShaderMaterial
+			m.set_shader_parameter("fade_start", horizon_top + .006)
+			m.set_shader_parameter("fade_end", horizon_solid + .01)
+			m.set_shader_parameter("haze", _floor_params()["haze"])
 
 
 ## Anchor the floor lattice and noise in the un-rebased frame (doubles on the
@@ -168,6 +196,7 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 	trees.clear()
 	lamps.clear()
 	if roofs.is_empty():
+		_occluders.clear()
 		_redraw_layers()
 		return
 	for r in roofs:
@@ -178,6 +207,9 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 		else:
 			limits = limits.merge(box)
 		houses.append({"rect":box,"wall":r.def.wall_color,"depth":r.def.facade_depth,"z":r.elevation,"step":r.step_index})
+	_occluders.clear()
+	for data in houses:
+		_occluders.append(_house_silhouette(data))
 	# Connect each cross-alley to its two eaves. The eave strips connect to the
 	# next corner on the same street; the floor joins every piece.
 	for data in houses:
@@ -226,6 +258,11 @@ func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_
 		_details.name = "Details"
 		_details.ground = self
 		add_child(_details)
+		_ambient_layer = DetailsLayer.new()
+		_ambient_layer.name = "Ambient"
+		_ambient_layer.ground = self
+		_ambient_layer.ambient_only = true
+		add_child(_ambient_layer)
 		_apply_horizon()
 	_redraw_layers()
 
@@ -234,6 +271,8 @@ func _redraw_layers() -> void:
 	queue_redraw()
 	if _details != null:
 		_details.queue_redraw()
+	if _ambient_layer != null:
+		_ambient_layer.queue_redraw()
 
 
 func _prop(pos: Vector2, tree: bool, i: int) -> void:
@@ -380,3 +419,347 @@ func _tree(ci: CanvasItem, g: Vector2) -> void:
 		var a := float(i)*2.40
 		var p := tip+Vector2(cos(a),sin(a)*.72)*sqrt(float(i))*3.3
 		ci.draw_circle(p,8.3-float(i%3),Color("48564a").lerp(Color("66705a"),float((i*7)%11)/16.0),true,-1,true)
+
+
+# ---------------------------------------------------------------------------
+# Street furniture geometry (shared with the other cities)
+# ---------------------------------------------------------------------------
+func _house_silhouette(data: Dictionary) -> PackedVector2Array:
+	var r: Rect2 = data.rect
+	var z := float(data.z)
+	var pts := PackedVector2Array([
+		_p(r.position, z), _p(Vector2(r.end.x, r.position.y), z), _p(r.end, z), _p(Vector2(r.position.x, r.end.y), z),
+		_p(Vector2(r.position.x, r.end.y)), _p(r.end), _p(Vector2(r.end.x, r.position.y)),
+	])
+	# A little headroom for chimneys, parapets and rooftop gardens.
+	pts.append(_p(r.get_center(), z + 1.1))
+	return Geometry2D.convex_hull(pts)
+
+
+## Screen footprint (world pixels) of a prop standing at [param pos].
+func _footprint(kind: String, pos: Vector2) -> PackedVector2Array:
+	var size := _prop_size(kind)
+	var base := _p(pos)
+	# Squares spread over the paving around their centre.
+	var below := 3.0 if kind not in ["park", "terrace", "stalls"] else 22.0
+	return PackedVector2Array([base + Vector2(-size.x * .5, below), base + Vector2(size.x * .5, below),
+		base + Vector2(size.x * .5, -size.y), base + Vector2(-size.x * .5, -size.y)])
+
+
+## Width/height in pixels of each prop kind; subclasses extend this.
+func _prop_size(kind: String) -> Vector2:
+	match kind:
+		"lamp": return Vector2(12, 36)
+		"tree": return Vector2(34, 44)
+		"bench": return Vector2(28, 16)
+		"planter": return Vector2(22, 20)
+		"cesma": return Vector2(22, 34)
+		"park": return Vector2(118, 64)
+		"terrace": return Vector2(80, 40)
+		"stalls": return Vector2(84, 42)
+	return Vector2(16, 16)
+
+
+# ---------------------------------------------------------------------------
+# Ambient street life
+# ---------------------------------------------------------------------------
+func _update_ambient() -> void:
+	if houses.is_empty() or not is_inside_tree():
+		return
+	var view := get_viewport_rect()
+	var xf := get_global_transform_with_canvas()
+	var inv := xf.affine_inverse()
+	var shift := Vector2(origin_x, origin_y)
+	var size := float(AMBIENT_CELL) * STEP
+	# Hysteresis: re-decide only after the view has travelled about a cell
+	# (or zoomed); cells are decided up to AMBIENT_DECIDE px beyond the view.
+	var centre := Iso.unproject(inv * view.get_center(), GRADE) + shift
+	var zoom := xf.get_scale().x
+	if centre.distance_to(_ambient_centre) < size * .8 and absf(zoom - _ambient_zoom) < .01:
+		return
+	_ambient_centre = centre
+	_ambient_zoom = zoom
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var grow := Vector2(AMBIENT_DECIDE, AMBIENT_DECIDE)
+	var outer := Rect2(view.position - grow, view.size + grow * 2.0)
+	var kept := Rect2(view.position - grow * 1.5, view.size + grow * 3.0)
+	for corner: Vector2 in [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]:
+		var g := Iso.unproject(inv * corner, GRADE) + shift
+		lo = lo.min(g)
+		hi = hi.max(g)
+	var changed := false
+	# Forget cells well outside the view: memory stays bounded and nothing
+	# that could be on screen is ever dropped.
+	for key: Vector2i in ambient.keys():
+		if not kept.has_point(xf * _p((Vector2(key) + Vector2(.5, .5)) * size - shift)):
+			changed = changed or not (ambient[key] as Dictionary).is_empty()
+			ambient.erase(key)
+	for y in range(floori(lo.y / size), floori(hi.y / size) + 1):
+		for x in range(floori(lo.x / size), floori(hi.x / size) + 1):
+			var key := Vector2i(x, y)
+			if ambient.has(key):
+				continue
+			if not outer.has_point(xf * _p((Vector2(key) + Vector2(.5, .5)) * size - shift)):
+				continue
+			var decision := _ambient_decide(key, size)
+			ambient[key] = decision
+			changed = changed or not decision.is_empty()
+	if changed and _ambient_layer != null:
+		_ambient_layer.queue_redraw()
+
+
+func _ambient_decide(key: Vector2i, size: float) -> Dictionary:
+	var h := absi((key.x * 73856093) ^ (key.y * 19349663) ^ 0x2545F491)
+	if h % 100 >= AMBIENT_CHANCE:
+		return {}
+	var jx := float((h / 100) % 997) / 997.0
+	var jy := float((h / 99700) % 991) / 991.0
+	var world := (Vector2(key) + Vector2(.22 + .56 * jx, .22 + .56 * jy)) * size
+	var local := world - Vector2(origin_x, origin_y)
+	var seed := h % 100003
+	var kind := _ambient_kind(seed)
+	if kind == "" or _inside_house(local, AMBIENT_CLEARANCE) or _near_furniture(local):
+		return {}
+	var foot := _footprint(kind, local)
+	for shape in _occluders:
+		if not Geometry2D.intersect_polygons(foot, shape).is_empty():
+			return {}
+	return {"kind": kind, "world": world, "seed": seed}
+
+
+## Ambient props currently decided, with local (rebased) positions.
+func ambient_props() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var shift := Vector2(origin_x, origin_y)
+	for key: Vector2i in ambient:
+		var d: Dictionary = ambient[key]
+		if not d.is_empty():
+			out.append({"kind": d.kind, "pos": (d.world as Vector2) - shift, "seed": d.seed})
+	return out
+
+
+## True when other street furniture already stands close to [param local].
+func _near_furniture(local: Vector2) -> bool:
+	for pos in lamps:
+		if pos.distance_to(local) < 1.0:
+			return true
+	for pos in trees:
+		if pos.distance_to(local) < 1.0:
+			return true
+	return false
+
+
+## A seed picks a small square (park, terrace, stalls) or a single piece of
+## street furniture.
+func _ambient_kind(seed: int) -> String:
+	var r := seed % 20
+	if r < 5:
+		return "park"
+	if r < 8:
+		return "terrace"
+	if r < 10:
+		return "stalls"
+	return _ambient_single(seed / 20)
+
+
+## Subclasses map a seed to a single ambient prop kind ("" for none).
+func _ambient_single(seed: int) -> String:
+	match seed % 10:
+		0, 1, 2: return "tree"
+		3, 4: return "lamp"
+		5, 6: return "bench"
+		7, 8: return "planter"
+		9: return "cesma"
+	return ""
+
+
+## Tree drawn in the city's parks.
+func _park_tree(ci: CanvasItem, g: Vector2, _seed: int) -> void:
+	_tree(ci, g)
+
+
+## Canopy colours for terraces and stalls: [main, stripe].
+func _awnings() -> Array:
+	return [[Color("c98f5b"), Color("f1dcc0")], [Color("a9573f"), Color("e9cfb1")], [Color("7f8a5c"), Color("e8dcc2")]]
+
+
+func _draw_ambient_props(ci: CanvasItem) -> void:
+	var list := ambient_props()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a.pos as Vector2).x + (a.pos as Vector2).y < (b.pos as Vector2).x + (b.pos as Vector2).y)
+	for prop in list:
+		_draw_ambient(ci, str(prop.kind), prop.pos, int(prop.seed))
+
+
+func _draw_ambient(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
+	match kind:
+		"park": _park(ci, pos, seed)
+		"terrace": _terrace(ci, pos, seed)
+		"stalls": _stalls(ci, pos, seed)
+		_: _draw_ambient_single(ci, kind, pos, seed)
+
+
+func _draw_ambient_single(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
+	match kind:
+		"lamp": _lamp(ci, pos)
+		"tree": _tree(ci, pos)
+		"bench": _bench_s(ci, pos, seed)
+		"planter": _planter(ci, pos, seed)
+		"cesma": _cesma(ci, pos)
+
+
+func _iso_patch(ci: CanvasItem, a: Vector2, b: Vector2, col: Color) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([_p(a), _p(Vector2(b.x, a.y)), _p(b), _p(Vector2(a.x, b.y))]), col)
+
+
+## Small lawn with a stone kerb, trees and a bench: breaks up wide squares.
+func _park(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	var half := Vector2(.62 + float(seed % 3) * .08, .46 + float(seed / 3 % 3) * .06)
+	var a := g - half
+	var b := g + half
+	_iso_patch(ci, a - Vector2(.06, .06), b + Vector2(.06, .06), Color("8f8378"))
+	_iso_patch(ci, a, b, Color("4d5a45"))
+	var lawn := Color("5a6a4d")
+	for i in 5:
+		var u := float((seed / 7 + i * 37) % 100) / 100.0
+		var v := float((seed / 11 + i * 53) % 100) / 100.0
+		var c := Vector2(lerpf(a.x + .15, b.x - .15, u), lerpf(a.y + .12, b.y - .12, v))
+		ci.draw_set_transform(_p(c), 0, Vector2(1, .5))
+		ci.draw_circle(Vector2.ZERO, 9.0 + float(i % 3) * 3.0, Color(lawn.lightened(.06 * float(i % 2)), .7), true, -1, true)
+		ci.draw_set_transform(Vector2.ZERO)
+	# Path across the lawn.
+	ci.draw_line(_p(Vector2(a.x, g.y)), _p(Vector2(b.x, g.y)), Color("a3968a"), 3.0, true)
+	var spots: Array[Vector2] = [Vector2(-.32, -.22), Vector2(.3, -.24), Vector2(-.05, .26)]
+	var n := 2 + seed % 2
+	var items: Array[Vector2] = []
+	for i in n:
+		items.append(g + spots[(i + seed) % spots.size()] * (half / Vector2(.62, .46)))
+	items.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x + p.y < q.x + q.y)
+	for i in items.size():
+		_park_tree(ci, items[i], seed + i * 13)
+	if seed % 2 == 0:
+		_bench_s(ci, Vector2(g.x + half.x * .35, b.y + .16), seed)
+
+
+## Café or tea-house terrace: round tables under canopies, warm light.
+func _terrace(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	var colours: Array = _awnings()[seed % _awnings().size()]
+	ci.draw_set_transform(_p(g), 0, Vector2(1, .32))
+	for i in range(5, 0, -1):
+		ci.draw_circle(Vector2.ZERO, float(i) * 11.0, Color(.95, .66, .36, .028), true, -1, true)
+	ci.draw_set_transform(Vector2.ZERO)
+	var spots: Array[Vector2] = [Vector2(-.34, -.1), Vector2(.12, -.3), Vector2(.3, .16), Vector2(-.1, .3)]
+	var n := 3 + seed % 2
+	var tables: Array[Vector2] = []
+	for i in n:
+		tables.append(g + spots[i])
+	tables.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x + p.y < q.x + q.y)
+	for t in tables:
+		_contact(ci, t, 8.0, .2)
+		for k in 3:
+			var ang := float(k) * TAU / 3.0 + float(seed % 5)
+			var chair := _p(t + Vector2(cos(ang), sin(ang)) * .13)
+			ci.draw_rect(Rect2(chair + Vector2(-1.6, -4.0), Vector2(3.2, 4.0)), Color("5b4a44"))
+		var top := _p(t, GRADE + .17)
+		ci.draw_line(_p(t), top, Color("4a403e"), 1.4, true)
+		ci.draw_set_transform(top, 0, Vector2(1, .42))
+		ci.draw_circle(Vector2.ZERO, 4.2, Color("d9c8b2"), true, -1, true)
+		ci.draw_set_transform(Vector2.ZERO)
+		var tip := _p(t, GRADE + .46)
+		ci.draw_line(top, tip, Color("4a403e"), 1.2, true)
+		var rim := _p(t, GRADE + .34)
+		var canopy := PackedVector2Array([tip, rim + Vector2(13, 3), rim + Vector2(0, 6), rim + Vector2(-13, 3)])
+		ci.draw_colored_polygon(canopy, colours[0])
+		ci.draw_colored_polygon(PackedVector2Array([tip, rim + Vector2(0, 6), rim + Vector2(-13, 3)]), (colours[0] as Color).darkened(.18))
+		ci.draw_line(rim + Vector2(-13, 3), rim + Vector2(13, 3), colours[1], 1.0, true)
+
+
+## A short row of market stalls with striped canopies.
+func _stalls(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	var along := Vector2(1, 0) if seed % 2 == 0 else Vector2(0, 1)
+	var colours: Array = _awnings()[(seed / 2) % _awnings().size()]
+	var goods := [Color("d9a441"), Color("b5523f"), Color("7f9a4f"), Color("e3c27e")]
+	var n := 2 + seed % 2
+	for i in n:
+		var c := g + along * (float(i) - float(n - 1) * .5) * .42
+		_contact(ci, c, 12.0, .22)
+		var a := c - Vector2(.16, .12)
+		var b := c + Vector2(.16, .12)
+		var h := GRADE + .26
+		var wood := Color("7a5a45")
+		ci.draw_colored_polygon(PackedVector2Array([_p(Vector2(a.x, b.y)), _p(b), _p(b, h), _p(Vector2(a.x, b.y), h)]), wood)
+		ci.draw_colored_polygon(PackedVector2Array([_p(b), _p(Vector2(b.x, a.y)), _p(Vector2(b.x, a.y), h), _p(b, h)]), wood.darkened(.22))
+		for k in 3:
+			var q := _p(Vector2(lerpf(a.x, b.x, .25 + .25 * float(k)), b.y - .05), h + .03)
+			ci.draw_circle(q, 2.3, goods[(seed + i + k) % goods.size()], true, -1, true)
+		var roof := GRADE + .5
+		var top := PackedVector2Array([_p(a - Vector2(.05, .05), roof), _p(Vector2(b.x + .05, a.y - .05), roof), _p(b + Vector2(.08, .08), roof - .1), _p(Vector2(a.x - .05, b.y + .08), roof - .1)])
+		ci.draw_colored_polygon(top, colours[0])
+		for k in 3:
+			var t0 := float(k) / 3.0 + .08
+			ci.draw_line(top[0].lerp(top[3], t0), top[1].lerp(top[2], t0), colours[1], 2.0, true)
+		ci.draw_line(_p(Vector2(a.x, b.y), h), top[3], wood.darkened(.3), 1.0, true)
+		ci.draw_line(_p(b, h), top[2], wood.darkened(.3), 1.0, true)
+
+
+## Soft elliptical contact shadow under a prop.
+func _contact(ci: CanvasItem, pos: Vector2, radius: float, alpha: float = .22) -> void:
+	ci.draw_set_transform(_p(pos), 0, Vector2(1, .32))
+	ci.draw_circle(Vector2(2, 1), radius, Color(.07, .07, .10, alpha), true, -1, true)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## Wooden bench along the street axis, with a cast iron frame.
+func _bench_s(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	var along := Vector2(1, 0) if seed % 2 == 0 else Vector2(0, 1)
+	var a := g - along * .3
+	var b := g + along * .3
+	_contact(ci, g, 13.0, .2)
+	var seat := GRADE + .16
+	var wood := Color("8a6448")
+	for p in [a, b]:
+		ci.draw_line(_p(p), _p(p, seat), Color("3e3a3d"), 1.6, true)
+	ci.draw_colored_polygon(PackedVector2Array([_p(a, seat), _p(b, seat), _p(b + Vector2(.08, .08), seat), _p(a + Vector2(.08, .08), seat)]), wood)
+	ci.draw_line(_p(a - Vector2(.02, .02), seat + .14), _p(b - Vector2(.02, .02), seat + .14), wood.darkened(.15), 2.2, true)
+	ci.draw_line(_p(a, seat), _p(a - Vector2(.02, .02), seat + .14), Color("3e3a3d"), 1.2, true)
+	ci.draw_line(_p(b, seat), _p(b - Vector2(.02, .02), seat + .14), Color("3e3a3d"), 1.2, true)
+
+
+## Stone planter with geraniums.
+func _planter(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	_contact(ci, g, 11.0, .2)
+	var base := _p(g)
+	var top := _p(g, GRADE + .2)
+	var stone := Color("a8968a")
+	ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-8, 0), base + Vector2(8, 0), top + Vector2(9, 0), top + Vector2(-9, 0)]), stone.darkened(.12))
+	ci.draw_set_transform(top, 0, Vector2(1, .42))
+	ci.draw_circle(Vector2.ZERO, 9.5, stone, true, -1, true)
+	ci.draw_set_transform(Vector2.ZERO)
+	var leaf := Color("4c5d47")
+	var bloom: Color = [Color("c4504a"), Color("d77a5a"), Color("e3a3a8")][seed % 3]
+	for i in 7:
+		var ang := float(i) * 2.39 + float(seed % 5)
+		var p := top + Vector2(cos(ang) * 6.0, -3.0 + sin(ang) * 2.2)
+		ci.draw_circle(p, 3.6, leaf.lerp(Color("617353"), float(i % 3) / 3.0), true, -1, true)
+	for i in 5:
+		var ang := float(i) * 1.9 + float(seed % 7)
+		ci.draw_circle(top + Vector2(cos(ang) * 5.0, -5.0 + sin(ang) * 1.8), 1.7, bloom, true, -1, true)
+
+
+## Small stone drinking fountain (cesma) with a copper spout.
+func _cesma(ci: CanvasItem, g: Vector2) -> void:
+	_contact(ci, g, 12.0, .22)
+	var stone := Color("b9a999")
+	var base := _p(g)
+	var top := _p(g, GRADE + .62)
+	ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-6, 0), base + Vector2(6, 0), top + Vector2(5, 0), top + Vector2(-5, 0)]), stone.darkened(.08))
+	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-6.5, 0), top + Vector2(6.5, 0), top + Vector2(0, -5.5)]), stone.darkened(.22))
+	ci.draw_line(base + Vector2(-6, -2), base + Vector2(6, -2), stone.darkened(.3), 1.0, true)
+	var spout := _p(g, GRADE + .3)
+	ci.draw_line(spout, spout + Vector2(5, 1), Color("9b6a45"), 1.6, true)
+	ci.draw_line(spout + Vector2(5, 1.5), spout + Vector2(5, 8), Color(.78, .86, .95, .55), 1.0, true)
+	ci.draw_set_transform(base + Vector2(5, 1), 0, Vector2(1, .4))
+	ci.draw_circle(Vector2.ZERO, 6.0, stone.darkened(.18), true, -1, true)
+	ci.draw_circle(Vector2.ZERO, 4.2, Color("5d6b80"), true, -1, true)
+	ci.draw_set_transform(Vector2.ZERO)

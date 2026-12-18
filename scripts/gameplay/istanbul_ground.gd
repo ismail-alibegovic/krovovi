@@ -61,6 +61,28 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
 		"fountain": _fountain(ci, pos)
 
 
+## Open squares: lamps, cypresses, plane trees, pots and the odd fountain.
+func _ambient_single(seed: int) -> String:
+	match seed % 10:
+		0, 1: return "cypress"
+		2, 3: return "plane"
+		4, 5: return "lamp"
+		6, 7: return "pots"
+		8: return "fountain"
+	return ""
+
+func _park_tree(ci: CanvasItem, g: Vector2, seed: int) -> void:
+	if seed % 3 == 0:
+		_cypress(ci, g, seed)
+	else:
+		_plane_tree(ci, g, seed)
+
+
+## Tea-house red, faded blue and saffron canopies.
+func _awnings() -> Array:
+	return [[Color("a4493f"), Color("efd9bd")], [Color("4f6b86"), Color("e6dccb")], [Color("c98d3a"), Color("f3e2c4")]]
+
+
 # ---------------------------------------------------------------------------
 # Paving
 # ---------------------------------------------------------------------------

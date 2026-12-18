@@ -60,6 +60,21 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
 		"bench": _bench(ci, pos)
 
 
+## Open squares: plane trees, lamps, benches, café tables and a Morris column.
+func _ambient_single(seed: int) -> String:
+	match seed % 10:
+		0, 1, 2: return "tree"
+		3, 4: return "lamp"
+		5, 6: return "bench"
+		7, 8: return "cafe"
+		9: return "column"
+	return ""
+
+## Bistro red, deep green and navy awnings.
+func _awnings() -> Array:
+	return [[Color("8e3b3a"), Color("efe2c8")], [Color("3f5a48"), Color("e8dfc8")], [Color("394566"), Color("e7dcc4")]]
+
+
 # ---------------------------------------------------------------------------
 # Paving
 # ---------------------------------------------------------------------------

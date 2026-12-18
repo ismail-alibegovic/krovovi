@@ -16,7 +16,6 @@ const PROPS_PER_HOUSE := 4
 
 ## Street furniture: {"kind": String, "pos": Vector2 (local ground), "seed": int}
 var props: Array[Dictionary] = []
-var _occluders: Array[PackedVector2Array] = []
 var _corner_props: Array[Dictionary] = []
 
 
@@ -29,10 +28,7 @@ func _prop(pos: Vector2, tree: bool, i: int) -> void:
 func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_y: float = 0.0) -> void:
 	_corner_props.clear()
 	super.configure(roofs, p_origin_x, p_origin_y)
-	_occluders.clear()
 	props.clear()
-	for data in houses:
-		_occluders.append(_house_silhouette(data))
 	# Placement runs strictly in route order: a roof's street-corner lamp or
 	# tree, then the furniture along its own street. Roofs streamed in later
 	# can therefore never take the place of furniture already on screen; they
@@ -56,38 +52,13 @@ func _seed_at(pos: Vector2) -> int:
 	return absi(key.x*73856093 ^ key.y*19349663) % 100003
 
 
-func _house_silhouette(data: Dictionary) -> PackedVector2Array:
-	var r: Rect2 = data.rect
-	var z := float(data.z)
-	var pts := PackedVector2Array([
-		_p(r.position, z), _p(Vector2(r.end.x, r.position.y), z), _p(r.end, z), _p(Vector2(r.position.x, r.end.y), z),
-		_p(Vector2(r.position.x, r.end.y)), _p(r.end), _p(Vector2(r.end.x, r.position.y)),
-	])
-	# A little headroom for chimneys, parapets and rooftop gardens.
-	pts.append(_p(r.get_center(), z + 1.1))
-	return Geometry2D.convex_hull(pts)
-
-
-## Screen footprint (world pixels) of a prop standing at [param pos].
-func _footprint(kind: String, pos: Vector2) -> PackedVector2Array:
-	var size := _prop_size(kind)
-	var base := _p(pos)
-	return PackedVector2Array([base + Vector2(-size.x * .5, 3), base + Vector2(size.x * .5, 3),
-		base + Vector2(size.x * .5, -size.y), base + Vector2(-size.x * .5, -size.y)])
-
-
-## Width/height in pixels of each prop kind; subclasses extend this.
-func _prop_size(kind: String) -> Vector2:
-	match kind:
-		"lamp": return Vector2(12, 36)
-		"tree": return Vector2(34, 44)
-	return Vector2(16, 16)
-
-
 func _try_prop(kind: String, pos: Vector2, seed: int) -> bool:
 	if _inside_house(pos, .30):
 		return false
 	for other in props:
+		if (other.pos as Vector2).distance_to(pos) < PROP_SPACING:
+			return false
+	for other in ambient_props():
 		if (other.pos as Vector2).distance_to(pos) < PROP_SPACING:
 			return false
 	var foot := _footprint(kind, pos)
@@ -140,16 +111,21 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, _seed: int) -> void:
 		"tree": _tree(ci, pos)
 
 
-## Soft elliptical contact shadow under a prop.
-func _contact(ci: CanvasItem, pos: Vector2, radius: float, alpha: float = .22) -> void:
-	ci.draw_set_transform(_p(pos), 0, Vector2(1, .32))
-	ci.draw_circle(Vector2(2, 1), radius, Color(.07, .07, .10, alpha), true, -1, true)
-	ci.draw_set_transform(Vector2.ZERO)
-
-
 ## Warm pool of light on the paving.
 func _light_pool(ci: CanvasItem, pos: Vector2, radius: float, col: Color) -> void:
 	ci.draw_set_transform(_p(pos), 0, Vector2(1, .31))
 	for i in range(4, 0, -1):
 		ci.draw_circle(Vector2.ZERO, float(i) * radius * .25, Color(col, .032), true, -1, true)
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+func _near_furniture(local: Vector2) -> bool:
+	for other in props:
+		if (other.pos as Vector2).distance_to(local) < 1.0:
+			return true
+	return super._near_furniture(local)
+
+
+## Ambient squares reuse the city's own street furniture.
+func _draw_ambient_single(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
+	_draw_prop(ci, kind, pos, seed)

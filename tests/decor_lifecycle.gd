@@ -197,6 +197,10 @@ func _stream_city(city: String, stream_seed: int) -> void:
 	var tile_pops := 0
 	var visible_tiles := 0
 	var prop_pops := 0
+	var ambient_pops := 0
+	var max_ambient := 0
+	var ambient_seen := 0
+	var previous_ambient := {}
 	for i in range(1, 71):
 		game.index = i
 		_check(game._advance_endless(), "%s advances at %d" % [city, i])
@@ -261,6 +265,23 @@ func _stream_city(city: String, stream_seed: int) -> void:
 					prop_pops += 1
 					print("PROP_POP %s seed=%d i=%d kind=%s pos=%s screen=%s" % [city, stream_seed, i, previous_props[key], pos, screen])
 			previous_props = props_now
+		# Ambient squares are decided once per world cell and kept while
+		# near the view: none may vanish or change while visible.
+		var ambient_now := {}
+		for p in ground.ambient_props():
+			var abs_pos: Vector2 = p.pos + Vector2(ground.origin_x, ground.origin_y)
+			ambient_now[Vector2i(roundi(abs_pos.x * 100.0), roundi(abs_pos.y * 100.0))] = p.kind
+		max_ambient = maxi(max_ambient, ambient_now.size())
+		for key in previous_ambient:
+			var pos := Vector2(key) / 100.0 - Vector2(ground.origin_x, ground.origin_y)
+			var screen: Vector2 = xf * ground._p(pos)
+			if screen.y < view.y * street_y or screen.y > view.y + 40.0 or screen.x < -60.0 or screen.x > view.x + 60.0:
+				continue
+			ambient_seen += 1
+			if ambient_now.get(key, "") != previous_ambient[key]:
+				ambient_pops += 1
+				print("AMBIENT_POP %s seed=%d i=%d kind=%s pos=%s screen=%s" % [city, stream_seed, i, previous_ambient[key], pos, screen])
+		previous_ambient = ambient_now
 		previous = now.duplicate()
 		# Follow the run like real play so retired roofs leave the view.
 		game.camera.set_target(game._camera_roofs(), true)
@@ -277,8 +298,12 @@ func _stream_city(city: String, stream_seed: int) -> void:
 	_check(max_tiles < 3800, "%s/%d paving bounded (%d tiles)" % [city, stream_seed, max_tiles])
 	_check(max_houses <= 24, "%s/%d ground houses bounded (%d)" % [city, stream_seed, max_houses])
 	_check(prop_pops == 0, "%s/%d no visible street furniture pops (%d)" % [city, stream_seed, prop_pops])
+	_check(ambient_pops == 0 and ambient_seen > 0, "%s/%d ambient squares stable (%d pops, %d seen)" % [city, stream_seed, ambient_pops, ambient_seen])
+	# Measured peak at 720x1280: 166 decided cells (view + 300 px around it);
+	# the bound leaves room for taller screens, and does not grow with run length.
+	_check(max_ambient <= 220, "%s/%d ambient squares bounded (%d)" % [city, stream_seed, max_ambient])
 	_check(_ground_nodes() == 1, "%s/%d one ground node after streaming" % [city, stream_seed])
-	print("STREAM %s/%d tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d floor_covers=%d/70" % [city, stream_seed, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops, covered])
+	print("STREAM %s/%d tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d floor_covers=%d/70 ambient<=%d ambient_pops=%d/%d" % [city, stream_seed, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops, covered, max_ambient, ambient_pops, ambient_seen])
 	main.game.stop_run()
 	await main._show_menu()
 
