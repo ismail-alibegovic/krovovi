@@ -15,6 +15,13 @@ Everything below was actually run on this workstation (macOS arm64, Godot
 document describes a test that was not executed. What was **not** tested is
 listed explicitly at the end.
 
+**1.0 finalization additions** (see [release/1.0-FINALIZATION.md](release/1.0-FINALIZATION.md)):
+`tests/decor_lifecycle.tscn` (city ground / horizon / fade consistency across
+every mode and transition, seeded Endless streaming stability; part of
+`tools/run_tests.sh`), `tests/visual/city_tour.tscn` (per-city captures and
+100+ jump Endless soaks), `tests/visual/ui_gallery.tscn` (19 UI states in any
+language and window size). Tests quit through `tests/test_exit.gd`.
+
 ---
 
 ## Original baseline results
