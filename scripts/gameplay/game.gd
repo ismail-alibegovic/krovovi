@@ -20,8 +20,11 @@ const TUNING_PATH := "res://resources/tuning/jump_tuning.tres"
 const ROUTE_PATH := "res://resources/routes/dusk_route.tres"
 const EARLY_EDGE_RELIEF := 0.14
 var route_id: String = "main"
-const ENDLESS_BEHIND := 2
-const ENDLESS_AHEAD := 2
+## Roofs kept behind the cat, so the one freed on landing is off screen.
+const ENDLESS_BEHIND := 4
+## Roofs built ahead of the cat: the one (and the infill it displaces) that
+## appears on landing is far outside the framed pair, so nothing pops in view.
+const ENDLESS_AHEAD := 6
 const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
@@ -220,6 +223,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
 	rooftops[1].set_jump_target(true)
+	_refresh_focus(true)
 	current_ground = rooftops[0].geometry.landing_center
 	cat.rotation = 0.0
 	cat.set_charge(0.0)
@@ -274,6 +278,16 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 	roof.z_index = 100 + (rooftops.size() - 2) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
 	rooftops.append(roof)
 	roof.set_jump_target(false)
+	roof.set_focus(false, true)
+
+
+## The roof under the cat and the next target stay at full light; the rest
+## sit in the night tint. Eased, so the new target brightens as the camera
+## reveals it. Visual only.
+func _refresh_focus(immediate: bool) -> void:
+	for i in rooftops.size():
+		var absolute := _first_roof + i
+		rooftops[i].set_focus(absolute == index or absolute == index + 1, immediate)
 
 
 func _extend_endless() -> bool:
@@ -283,16 +297,28 @@ func _extend_endless() -> bool:
 		if geometry == null:
 			return false
 		_add_roof(geometry)
+		if _active:
+			# Mid-run arrivals may already be in view on a course that heads
+			# toward the camera: fade them in instead of popping.
+			var roof: Rooftop = rooftops.back()
+			roof.modulate.a = 0.0
+			roof.create_tween().tween_property(roof, "modulate:a", 1.0, 0.5)
 	return true
 
 
 func _advance_endless() -> bool:
 	while _first_roof < index - ENDLESS_BEHIND:
 		var old: Rooftop = rooftops.pop_front()
-		world.remove_child(old)
-		old.queue_free()
 		_first_roof += 1
+		# Leaving roofs may still be on screen: fade them out, never pop.
+		var fade := old.create_tween()
+		fade.tween_property(old, "modulate:a", 0.0, 0.4)
+		fade.tween_callback(old.queue_free)
 	if index % REBASE_INTERVAL == 0:
+		# Fading leftovers are not rebased; free them now (they are far behind).
+		for child in world.get_children():
+			if child is Rooftop and not rooftops.has(child):
+				child.queue_free()
 		var shift := _roof(index).geometry.center
 		var pixels := Iso.project(shift)
 		for roof in rooftops:
@@ -362,6 +388,10 @@ func _clear_world() -> void:
 	for r in rooftops:
 		if is_instance_valid(r):
 			r.queue_free()
+	# Roofs still fading out after leaving the Endless window.
+	for child in world.get_children():
+		if child is Rooftop and not child.is_queued_for_deletion():
+			child.queue_free()
 	rooftops.clear()
 	fx.clear()
 
@@ -536,6 +566,7 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var next := _roof(index + 1)
 	if next != null:
 		next.set_jump_target(true)
+	_refresh_focus(false)
 	ground = current_ground
 	state_time = 0.0
 	cat.position = Iso.project(ground, _current_elevation())

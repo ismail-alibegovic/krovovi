@@ -54,6 +54,7 @@ PASS  test_progression.gd :: test_city_and_costumes_do_not_change_jump_geometry
 PASS  test_progression.gd :: test_interrupt_and_corrupt_active_slot_recovers_prior_snapshot
 PASS  test_progression.gd :: test_no_ads_first_unlock_and_idempotent_purchase
 PASS  test_progression.gd :: test_superseded_run_cannot_award_and_two_corrupt_slots_fail_closed
+PASS  test_progression.gd :: test_unlock_at_exact_and_insufficient_balance_persists
 PASS  test_challenges.gd :: test_achievement_catalog_keys_unique_and_complete_in_both_locales
 PASS  test_challenges.gd :: test_daily_award_once_attempt_replay_clock_rollback_and_save_reload
 PASS  test_challenges.gd :: test_five_weekly_goals_allow_one_award_each
@@ -91,10 +92,12 @@ PASS  test_world_art.gd :: test_cities_use_distinct_materials
 PASS  test_world_art.gd :: test_cosmetics_are_complete_and_localized
 PASS  test_world_art.gd :: test_dressing_never_changes_collision_geometry
 PASS  test_world_art.gd :: test_each_city_has_eight_distinct_archetypes
+PASS  test_world_art.gd :: test_every_cat_has_painted_art
 PASS  test_world_art.gd :: test_menu_mode_is_a_known_save_key
 PASS  test_world_art.gd :: test_neighbouring_steps_change_family
 PASS  test_world_art.gd :: test_neighbours_respect_endless_route
 PASS  test_world_art.gd :: test_neighbours_respect_main_route
+PASS  test_world_art.gd :: test_painted_roofs_fit_landing_corners_exactly
 PASS  test_world_art.gd :: test_painter_order_rule
 
-98 tests, 98 passed, 0 failed, 38647 assertions, 487 ms
+101 tests, 101 passed, 0 failed, 38865 assertions, 531 ms

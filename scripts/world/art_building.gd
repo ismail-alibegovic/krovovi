@@ -56,8 +56,38 @@ static func calibration(name: String, flip: bool) -> Dictionary:
 		return c
 	var w: float = c.size.x
 	var m := func(p: Vector2) -> Vector2: return Vector2(w - p.x, p.y)
+	var span: Vector2 = c.span
 	return {"city": c.city, "size": c.size, "top": m.call(c.top), "front": m.call(c.front),
-		"left": m.call(c.right), "right": m.call(c.left), "base": c.base, "plinth": c.plinth}
+		"left": m.call(c.right), "right": m.call(c.left), "base": c.base, "plinth": c.plinth,
+		"span": Vector2(w - span.y, w - span.x)}
+
+
+## Flat-roof corners (same keys as [param foot]) that make the whole painted
+## building exactly as wide on screen as the old box with corners
+## [param foot], centred on it. The painted flat roof is only part of each
+## cutout; fitting it to the roof instead would overflow the footprint and
+## close the gaps between roofs.
+static func fit_to_footprint(name: String, flip: bool, foot: Dictionary) -> Dictionary:
+	var c := calibration(name, flip)
+	var span: Vector2 = c.span
+	var front: Vector2 = c.front
+	var left: Vector2 = c.left
+	var right: Vector2 = c.right
+	var f_front: Vector2 = foot.front
+	var f_left: Vector2 = foot.left
+	var f_right: Vector2 = foot.right
+	# Walls keep verticals, so image x maps to screen x per wall.
+	var sx_s := (f_left.x - f_front.x) / minf(left.x - front.x, -1.0)
+	var sx_e := (f_right.x - f_front.x) / maxf(right.x - front.x, 1.0)
+	var art_l := f_front.x + (span.x - front.x) * (sx_s if span.x < front.x else sx_e)
+	var art_r := f_front.x + (span.y - front.x) * (sx_e if span.y > front.x else sx_s)
+	var s := minf(1.0, (f_right.x - f_left.x) / maxf(art_r - art_l, 1.0))
+	var pivot := (f_left + f_right + f_front + (foot.top as Vector2)) * 0.25
+	var dx := (f_left.x + f_right.x) * 0.5 - (pivot.x + ((art_l + art_r) * 0.5 - pivot.x) * s)
+	var out := {}
+	for k: String in ["top", "right", "front", "left"]:
+		out[k] = pivot + ((foot[k] as Vector2) - pivot) * s + Vector2(dx, 0.0)
+	return out
 
 
 ## Picks a cutout whose wall proportions suit the landing rectangle.
@@ -89,7 +119,7 @@ static func _affine(s0: Vector2, s1: Vector2, s2: Vector2, d0: Vector2, d1: Vect
 ## (top, right, front, left). [param street_y] is the local y of the street
 ## under the front corner. [param tint] multiplies the art; [param haze] is
 ## the colour walls fade towards near the street.
-static func draw(ci: CanvasItem, name: String, flip: bool, g: Dictionary, street_y: float, tint: Color, haze: Color, haze_amount: float = 0.6) -> void:
+static func draw(ci: CanvasItem, name: String, flip: bool, g: Dictionary, street_y: float, tint: Color, haze: Color, haze_amount: float = 0.6, fog_px: float = 0.0) -> void:
 	var c := calibration(name, flip)
 	var tex := texture(name)
 	if tex == null:
@@ -120,9 +150,13 @@ static func draw(ci: CanvasItem, name: String, flip: bool, g: Dictionary, street
 	# Game pixels between the art's own base and the street under the front corner.
 	var gap := street_y - (g_front.y + wall_h * k)
 	var virtual_street := base + maxf(gap, 0.0) / maxf(k, 0.001)
+	# Night fog: from just below the eave to [param fog_px] under the rim (the
+	# pre-art facade depth), so gaps between roofs read as dark bands.
+	var fog_img := (fog_px if fog_px > 0.0 else virtual_street_px(street_y, g_front.y)) / maxf(k, 0.001)
+	var fog_start := FacadePainter.FOG_START * Iso.Z_SCALE / maxf(k, 0.001)
 	var shade := func(y: float) -> Color:
-		var t := clampf((y - fy) / maxf(virtual_street - fy, 1.0), 0.0, 1.0)
-		return tint.lerp(haze, haze_amount * pow(t, 1.3))
+		var t := clampf((y - fy - fog_start) / maxf(fog_img - fog_start, 1.0), 0.0, 1.0)
+		return tint.lerp(haze, haze_amount * sqrt(t))
 
 	_region(ci, tex, size, flip, roof_l, [Vector2.ZERO, d0, front, pl], [tint, tint, tint, tint])
 	_region(ci, tex, size, flip, roof_r, [d0, Vector2(size.x, 0), pr, front], [tint, tint, tint, tint])
@@ -148,6 +182,10 @@ static func draw(ci: CanvasItem, name: String, flip: bool, g: Dictionary, street
 ## One horizontal slice of a wall face, between image rows [param y0] and
 ## [param y1] (measured at the front corner), moved down by [param shift]
 ## game pixels. Colours follow the slice's final depth below the rim.
+static func virtual_street_px(street_y: float, front_y: float) -> float:
+	return maxf(street_y - front_y, 1.0)
+
+
 static func _strip(ci: CanvasItem, tex: Texture2D, size: Vector2, flip: bool, face: Array, y0: float, y1: float, shift: float, shade: Callable) -> void:
 	var xf: Transform2D = face[0]
 	var a: Vector2 = face[1]

@@ -10,6 +10,15 @@ extends RefCounted
 ## projected centre of the top surface.
 
 const STREET_Z := 7.0
+## Night fog over walls (z units below the roof rim): starts under the eave and
+## is full about a storey and a half down (like the pre-M5.5 facades), so every gap between roofs reads as
+## a dark band and only the roof tops stay bright.
+const FOG_START := 0.0
+## Fog depth where it is already half way: a fast early ramp makes even a
+## short gap (seen as the top of the far wall) read as a dark band.
+const FOG_KNEE := 0.4
+const FOG_FULL := 1.5
+const FOG_MAX := 0.92
 
 var ci: CanvasItem
 var hw := 2.0
@@ -614,10 +623,14 @@ func _paint_haze(wall: int) -> void:
 		var start := drop * 0.45
 		ci.draw_polygon(quad(wall, 0, start, 1, drop), PackedColorArray([Color(_haze, 0.0), Color(_haze, 0.0), Color(_haze, 0.98), Color(_haze, 0.98)]))
 		return
-	var start2 := drop * 0.22
 	var deep: Color = _pal.street
-	var k := minf(0.82, 0.7 + distance_haze * 0.3)
-	ci.draw_polygon(quad(wall, 0, start2, 1, drop), PackedColorArray([Color(deep, 0.0), Color(deep, 0.0), Color(deep, k), Color(deep, k)]))
+	var full := minf(drop, FOG_FULL)
+	var knee := minf(FOG_KNEE, full)
+	var mid := FOG_MAX * 0.6
+	ci.draw_polygon(quad(wall, 0, FOG_START, 1, knee), PackedColorArray([Color(deep, 0.0), Color(deep, 0.0), Color(deep, mid), Color(deep, mid)]))
+	ci.draw_polygon(quad(wall, 0, knee, 1, full), PackedColorArray([Color(deep, mid), Color(deep, mid), Color(deep, FOG_MAX), Color(deep, FOG_MAX)]))
+	if drop > full:
+		ci.draw_polygon(quad(wall, 0, full, 1, drop), PackedColorArray([Color(deep, FOG_MAX), Color(deep, FOG_MAX), Color(deep, FOG_MAX), Color(deep, FOG_MAX)]))
 
 
 func _paint_ground(wall: int, d0: float, d1: float, cols: int, len: float) -> void:

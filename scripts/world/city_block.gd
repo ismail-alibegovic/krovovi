@@ -118,7 +118,10 @@ func reconcile(other: RooftopGeometry) -> void:
 		var f: Rect2 = b.footprint_world(roof.geometry.center)
 		if not behind_or_beside(f, g_rect):
 			_infill.erase(b)
-			b.queue_free()
+			# It may be on screen: fade it out rather than pop.
+			var fade := b.create_tween()
+			fade.tween_property(b, "modulate:a", 0.0, 0.4)
+			fade.tween_callback(b.queue_free)
 
 
 func infill_count() -> int:
@@ -193,12 +196,13 @@ class InfillBuilding:
 		var haze: Color = CityStyle.palette(city).haze
 		var painter := FacadePainter.new().setup(self, hw, hd, top_z + FacadePainter.STREET_Z, arch, city, seed_value)
 		painter.lod = 1
-		painter.distance_haze = 0.32
+		# Lower than every gameplay roof, so deeper in the night fog.
+		painter.distance_haze = 0.55
 		painter.lit_chance = lit_chance
 		painter.paint()
 		var roof_cols: Array = CityStyle.roof_colors(str(arch.get("roof", "terracotta")))
-		var light: Color = (roof_cols[0] as Color).lerp(haze, 0.3)
-		var dark: Color = (roof_cols[1] as Color).lerp(haze, 0.45)
+		var light: Color = (roof_cols[0] as Color).lerp(haze, 0.6)
+		var dark: Color = (roof_cols[1] as Color).lerp(haze, 0.7)
 		match city:
 			"istanbul":
 				if roof_kind == 0 and minf(hw, hd) > 0.9:

@@ -9,8 +9,10 @@ extends RefCounted
 const SIDE_MARGIN := 40.0
 const MIN_ZOOM := 0.52
 const MAX_ZOOM := 1.14
-const FOCUS_RATE := 3.6
-const ZOOM_RATE := 3.0
+## Critically damped glide times (s): the camera eases in and out instead of
+## starting at full speed the moment it is retargeted.
+const FOCUS_TIME := 0.42
+const ZOOM_TIME := 0.5
 const ARC_HEADROOM := 96.0
 const ANCHOR_Y := 0.42
 
@@ -22,6 +24,8 @@ var focus := Vector2.ZERO
 var zoom := 1.0
 
 var _target_focus := Vector2.ZERO
+var _focus_vel := Vector2.ZERO
+var _zoom_vel := 0.0
 var _target_zoom := 1.0
 var _anchor := Vector2(360.0, 700.0)
 var _pulse := 0.0
@@ -49,6 +53,8 @@ func set_target(roofs: Array, immediate: bool = false) -> void:
 	if immediate or not _has_ref:
 		focus = _target_focus
 		zoom = _target_zoom
+		_focus_vel = Vector2.ZERO
+		_zoom_vel = 0.0
 		if not _has_ref:
 			_ref_focus = focus
 			_has_ref = true
@@ -88,14 +94,27 @@ func is_settled() -> bool:
 
 
 func update(delta: float) -> void:
-	var kf := 1.0 - exp(-FOCUS_RATE * delta)
-	var kz := 1.0 - exp(-ZOOM_RATE * delta)
-	focus = focus.lerp(_target_focus, kf)
-	zoom = lerpf(zoom, _target_zoom, kz)
+	var fx := _smooth(focus.x, _target_focus.x, _focus_vel.x, FOCUS_TIME, delta)
+	var fy := _smooth(focus.y, _target_focus.y, _focus_vel.y, FOCUS_TIME, delta)
+	var zz := _smooth(zoom, _target_zoom, _zoom_vel, ZOOM_TIME, delta)
+	focus = Vector2(fx.x, fy.x)
+	_focus_vel = Vector2(fx.y, fy.y)
+	zoom = zz.x
+	_zoom_vel = zz.y
 	if _pulse > 0.0:
 		_pulse = maxf(0.0, _pulse - delta * 2.6)
 	if _shake_t > 0.0:
 		_shake_t = maxf(0.0, _shake_t - delta)
+
+
+## One critically damped step: returns (value, velocity).
+static func _smooth(current: float, target: float, vel: float, time: float, delta: float) -> Vector2:
+	var omega := 2.0 / maxf(time, 0.001)
+	var x := omega * delta
+	var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var change := current - target
+	var temp := (vel + omega * change) * delta
+	return Vector2(target + (change + temp) * e, (vel - omega * temp) * e)
 
 
 ## Subtle celebratory zoom pulse on a perfect landing.

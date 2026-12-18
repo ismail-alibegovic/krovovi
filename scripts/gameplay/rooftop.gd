@@ -12,6 +12,10 @@ var _motion: RooftopMotion
 var _target_glow: Node2D
 var _inlay_strength: float = 1.0
 var _pulse: Tween
+var _focus_tween: Tween
+## Night tint for roofs that are neither the current nor the next one, so the
+## pair the player is judging stands out. Visual only.
+const UNFOCUSED := Color(0.7, 0.72, 0.84)
 ## Z units of facade below the rim. Negative: reach the street (world roofs).
 var street_drop: float = -1.0
 ## Fade the facade base out instead of reaching a street (menu, previews).
@@ -46,14 +50,32 @@ func set_jump_target(active: bool) -> void:
 	_pulse.tween_property(_target_glow, "modulate:a", 0.64, 1.0).set_trans(Tween.TRANS_SINE)
 
 
+## Eases the roof in or out of the night tint (see [constant UNFOCUSED]).
+func set_focus(on: bool, immediate: bool = false) -> void:
+	var target := Color(1, 1, 1) if on else UNFOCUSED
+	if _focus_tween != null:
+		_focus_tween.kill()
+	if immediate or not is_inside_tree():
+		modulate = target
+		return
+	_focus_tween = create_tween()
+	_focus_tween.tween_property(self, "modulate", target, 0.45).set_trans(Tween.TRANS_SINE)
+
+
 func _draw_jump_glow() -> void:
 	var c := geometry.landing_center - geometry.center
+	# A dark halo under the amber keeps the mark readable on pale painted roofs.
+	var r0 := 0.75
+	var base := PackedVector2Array([_w(c.x - r0, c.y - r0), _w(c.x + r0, c.y - r0), _w(c.x + r0, c.y + r0), _w(c.x - r0, c.y + r0), _w(c.x - r0, c.y - r0)])
+	_target_glow.draw_polyline(base, _a(Pal.DEEP_NAVY, 0.4), 7.0, true)
 	for i in range(3):
 		var r := 0.75 + float(i) * 0.14
 		var outline := PackedVector2Array([_w(c.x - r, c.y - r), _w(c.x + r, c.y - r), _w(c.x + r, c.y + r), _w(c.x - r, c.y + r), _w(c.x - r, c.y - r)])
 		if i == 0:
-			_target_glow.draw_colored_polygon(outline.slice(0, 4), _a(Pal.AMBER, 0.20))
-		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [0.95, 0.26, 0.11][i]), 3.4 if i == 0 else 2.0, true)
+			_target_glow.draw_colored_polygon(outline.slice(0, 4), _a(Pal.AMBER, 0.34))
+		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [1.0, 0.32, 0.14][i]), 4.0 if i == 0 else 2.2, true)
+	var r1 := 0.36
+	_target_glow.draw_polyline(PackedVector2Array([_w(c.x - r1, c.y - r1), _w(c.x + r1, c.y - r1), _w(c.x + r1, c.y + r1), _w(c.x - r1, c.y + r1), _w(c.x - r1, c.y - r1)]), _a(Pal.AMBER, 0.9), 2.6, true)
 
 
 func setup(p_geometry: RooftopGeometry) -> void:
@@ -199,14 +221,15 @@ func _draw() -> void:
 # ---------------------------------------------------------------------------
 # Painted building art
 # ---------------------------------------------------------------------------
-## Dressed city roofs use the painted building cutouts.
+## Dressed city roofs use the painted building cutouts when one fits (see
+## [method art_fit]); otherwise the roof keeps the drawn box renderer.
 func uses_art() -> bool:
-	return def != null and not def.city_detail.is_empty() and not ArtBuilding.names_for(def.city_detail).is_empty()
+	return not art_fit().is_empty()
 
 
 ## The cutout chosen for this roof: {name, flip}. Visual seed only.
 func art_choice() -> Dictionary:
-	return ArtBuilding.pick(def.city_detail, def.landing_rect_local(), def.decor_seed * 7 + def.archetype * 3 + (geometry.step_index if geometry != null else 0))
+	return ArtBuilding.pick(def.city_detail, Rect2(-def.width * 0.5, -def.depth * 0.5, def.width, def.depth), def.decor_seed * 7 + def.archetype * 3 + (geometry.step_index if geometry != null else 0))
 
 
 func landing_corners() -> Dictionary:
@@ -215,14 +238,31 @@ func landing_corners() -> Dictionary:
 		"front": _w(lr.end.x, lr.end.y), "left": _w(lr.position.x, lr.end.y)}
 
 
-func _draw_art() -> void:
+## {name, flip, roof}: the cutout scaled onto the old box footprint so gaps
+## keep their pre-art size, with its painted flat roof ("roof", local
+## corners) inside the landing rectangle. Empty when no cutout fits.
+func art_fit() -> Dictionary:
+	if def == null or def.city_detail.is_empty() or ArtBuilding.names_for(def.city_detail).is_empty():
+		return {}
 	var choice := art_choice()
-	var lr := def.landing_rect_local()
-	var street_y := _w(lr.end.x, lr.end.y, -facade_drop()).y
+	var hw := def.width * 0.5
+	var hd := def.depth * 0.5
+	var foot := {"top": _w(-hw, -hd), "right": _w(hw, -hd), "front": _w(hw, hd), "left": _w(-hw, hd)}
+	var roof := ArtBuilding.fit_to_footprint(choice.name, choice.flip, foot)
+	var lr := def.landing_rect_local().grow(0.05)
+	for k: String in roof:
+		if not lr.has_point(Iso.unproject(roof[k])):
+			return {}
+	return {"name": choice.name, "flip": choice.flip, "roof": roof}
+
+
+func _draw_art() -> void:
+	var fit := art_fit()
+	var street_y := _w(def.width * 0.5, def.depth * 0.5, -facade_drop()).y
 	var haze: Color = CityStyle.palette(def.city_detail).street
 	if fade_facade:
 		haze = Color(haze, 0.0)
-	ArtBuilding.draw(self, choice.name, choice.flip, landing_corners(), street_y, Atmosphere.art_tint(), haze, 0.55)
+	ArtBuilding.draw(self, fit.name, fit.flip, fit.roof, street_y, Atmosphere.art_tint(), haze, FacadePainter.FOG_MAX, FacadePainter.FOG_FULL * Iso.Z_SCALE)
 
 
 # ---------------------------------------------------------------------------
