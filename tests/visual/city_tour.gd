@@ -138,8 +138,9 @@ func _run() -> void:
 	main._route_id = mode
 	seed(seed_value) # Endless draws its course seed from the global RNG
 	await main._start_run(true)
-	if game.city_id != city and mode == "endless":
-		errors.append("city mismatch %s" % game.city_id)
+	# Classic, Daily, Weekly and friend runs are always Sarajevo; other cities are Endless-only.
+	if game.city_id != city:
+		errors.append("city mismatch: asked %s, running %s" % [city, game.city_id])
 	await get_tree().create_timer(0.5).timeout
 	await _shot("00-start")
 	_recording = true
@@ -183,7 +184,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.3).timeout
 	var last: Dictionary = samples.back() if not samples.is_empty() else {}
 	var growth := int(last.get("objects", 0)) - first_objects if first_objects >= 0 else 0
-	print("CITY_TOUR ", JSON.stringify({"city": city, "mode": mode, "seed": seed_value, "landed": landed,
+	print("CITY_TOUR ", JSON.stringify({"city": game.city_id, "mode": mode, "seed": seed_value, "landed": landed,
 		"score": game.score.score, "worst": worst, "object_growth_after_12": growth,
 		"horizon": main.city_horizon_visible() if main.has_method("city_horizon_visible") else main.sarajevo_horizon.visible, "sky_fade": main.backdrop.is_sky_fade_enabled(),
 		"error": errors}))
