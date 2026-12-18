@@ -63,6 +63,9 @@ var score := ScoreManager.new()
 var camera := CameraRig.new()
 var input: InputController
 var world: Node2D
+const MILJACKA_CITY = preload("res://scripts/gameplay/miljacka_city.gd")
+var miljacka_preview_enabled := true # Experimental branch; Classic Sarajevo only.
+var _miljacka_city: Node2D
 var fx: FeedbackFx
 
 var rooftops: Array[Rooftop] = []
@@ -235,6 +238,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		route_manager = RouteManager.new(route)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
+		if route_id == "main" and city_id == "sarajevo" and miljacka_preview_enabled:
+			_attach_miljacka_city(route_manager.roofs)
 	rooftops[1].set_jump_target(true)
 	current_ground = rooftops[0].geometry.landing_center
 	cat.rotation = 0.0
@@ -432,7 +437,24 @@ func set_paused(paused: bool) -> void:
 			Audio.start_air()
 
 
+func _attach_miljacka_city(geometries: Array[RooftopGeometry]) -> void:
+	var decor := MILJACKA_CITY.new()
+	if not decor.configure(geometries):
+		decor.free()
+		return
+	# Front of the existing horizon, behind original dynamic target, shadow and cat.
+	_miljacka_city = decor
+	world.add_child(decor)
+	world.move_child(decor, 0)
+	for roof: Rooftop in rooftops:
+		roof.set_baked_facade(true)
+
+
 func _clear_world() -> void:
+	if is_instance_valid(_miljacka_city):
+		_miljacka_city.hide()
+		_miljacka_city.queue_free()
+	_miljacka_city = null
 	for old: Rooftop in _preview_roofs.values():
 		old.queue_free()
 	_preview_roofs.clear()

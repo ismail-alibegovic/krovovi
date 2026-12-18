@@ -1,0 +1,2 @@
+# Miljacka 3D experiment — paused
+Development stopped per the later direction to polish approved Sarajevo, not rebuild the city. This is an isolated, untested experiment, not an approved playable build. The Blender source scene and reproducible generator are under `tools/miljacka/`. The baked render and its calibrated bounds are under `assets/cities/miljacka/`. Neither is to be merged into the 1.0 polish branch. No live 3D renderer was installed.

@@ -14,6 +14,14 @@ var _motion: RooftopMotion
 var _target_glow: Node2D
 var _inlay_strength: float = 1.0
 var _pulse: Tween
+var _baked_facade := false
+
+
+func set_baked_facade(enabled: bool) -> void:
+	_baked_facade = enabled
+	if is_instance_valid(_motion):
+		_motion.visible = not enabled
+	queue_redraw()
 
 
 ## The static inlay redraws only when the target changes. Pulse only the
@@ -156,7 +164,7 @@ func _draw_box(cu: float, cv: float, hu: float, hv: float, z_top: float, height:
 # Main draw
 # ---------------------------------------------------------------------------
 func _draw() -> void:
-	if def == null:
+	if def == null or _baked_facade:
 		return
 	_rng.seed = 7919 + def.decor_seed * 104729 + int(def.id.hash() % 9973)
 	match sarajevo_facade:
