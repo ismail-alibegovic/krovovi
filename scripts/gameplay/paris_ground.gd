@@ -56,7 +56,8 @@ func _draw_prop(ci: CanvasItem, kind: String, pos: Vector2, seed: int) -> void:
 # ---------------------------------------------------------------------------
 func _paving(ci: CanvasItem) -> void:
 	var rim := plane_far.lerp(KERB, .08)
-	_draw_paved_bed(ci, rim, JOINT_P, Color(GROUND_DARK, .5))
+	_draw_paved_bed(ci, rim, JOINT_P, Color(GROUND_DARK, .28))
+	_draw_fringe(ci, SETT_P)
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
 		var p := _cell(key)

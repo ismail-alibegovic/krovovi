@@ -44,6 +44,10 @@ var houses: Array[Dictionary] = []
 var streets: Dictionary = {}
 var walkways: Dictionary = {}
 var tiles: Dictionary = {}
+## Worn edge stones in the rim band: key -> strength (1 at the paving edge,
+## 0 at FRINGE units out). Feathers the paving into the ground plane.
+var fringe: Dictionary = {}
+const FRINGE := 0.8
 var trees: Array[Vector2] = []
 var lamps: Array[Vector2] = []
 var limits: Rect2
@@ -197,6 +201,50 @@ func _build_ground() -> void:
 			if not _in_paving(pos):
 				continue
 			tiles[key] = 2 if walkways.has(key) else (1 if streets.has(key) else 0)
+	_build_fringe(min_p, max_p)
+
+
+func _build_fringe(min_p: Vector2, max_p: Vector2) -> void:
+	fringe.clear()
+	var pad := FRINGE+STEP
+	for y in range(floori((min_p.y-pad+origin_y)/STEP),ceili((max_p.y+pad+origin_y)/STEP)):
+		for x in range(floori((min_p.x-pad+origin_x)/STEP),ceili((max_p.x+pad+origin_x)/STEP)):
+			var key := Vector2i(x,y)
+			if tiles.has(key):
+				continue
+			var pos := _cell(key)+Vector2(.5,.5)*STEP
+			if _inside_house(pos,.02):
+				continue
+			var d := _paving_distance(pos)
+			if d >= FRINGE:
+				continue
+			var strength := 1.0-d/FRINGE
+			var roll := float(posmod(key.x*92821+key.y*68917+key.x*key.y*31,101))/100.0
+			if roll < strength*.85:
+				fringe[key] = strength
+
+
+func _paving_distance(pos: Vector2) -> float:
+	var best := INF
+	for i in _paveds.size():
+		if not _paved_boxes[i].grow(FRINGE).has_point(pos):
+			continue
+		var hull := _paveds[i]
+		for k in hull.size():
+			var q := Geometry2D.get_closest_point_to_segment(pos,hull[k],hull[(k+1)%hull.size()])
+			best = minf(best,pos.distance_to(q))
+	return best
+
+
+## Sparse, darker, smaller stones that thin out with distance from the paving.
+func _draw_fringe(ci: CanvasItem, stone: Color) -> void:
+	for key: Vector2i in fringe:
+		var strength: float = fringe[key]
+		var p := _cell(key)
+		var inset := lerpf(.11,.045,strength)
+		var hue := float(posmod(key.x*53+key.y*29,17))/16.0
+		var c := stone.darkened(.18+.12*(1.0-strength)).lerp(EARTH,hue*.3)
+		_tile(ci,Rect2(p+Vector2(inset,inset),Vector2(STEP-inset*2,STEP-inset*2)),Color(c,.35+.6*strength))
 
 
 func _in_paving(pos: Vector2) -> bool:
@@ -330,7 +378,8 @@ func _hull_points(points: PackedVector2Array) -> PackedVector2Array:
 
 func _paving(ci: CanvasItem) -> void:
 	var rim := EARTH.lerp(GROUND_DARK,.28).lightened(.035)
-	_draw_paved_bed(ci,rim,MORTAR,Color(GROUND_DARK,.55))
+	_draw_paved_bed(ci,rim,MORTAR,Color(GROUND_DARK,.30))
+	_draw_fringe(ci,SETT.darkened(.17))
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
 		var p := _cell(key)

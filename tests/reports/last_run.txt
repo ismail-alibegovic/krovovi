@@ -87,4 +87,4 @@ PASS  test_localization.gd :: test_supported_languages
 PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
 
-88 tests, 88 passed, 0 failed, 31202 assertions, 427 ms
+88 tests, 88 passed, 0 failed, 31202 assertions, 1021 ms

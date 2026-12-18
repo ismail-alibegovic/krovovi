@@ -725,30 +725,24 @@ func _draw_reference_facade(paris: bool) -> void:
 				var xx := float(k)*13.0 - float(row % 2)*6.0
 				draw_rect(Rect2(xx, yy, 0.65, 17), _a(dark, 0.32))
 		if paris:
+			# Zinc mansard band with dormers above a stone cornice (decorative,
+			# on the wall plane below the roof rim; the landing top is unchanged).
+			_draw_paris_mansard(side, variant, trim, dark)
 			# Continuous cornice, corner quoins and a measured iron balcony rhythm.
 			for j in 9:
-				var y := 27.0 + j*17.5
+				var y := 42.0 + j*15.4
 				var width := 5.9 if j % 2 == 0 else 4.2
 				draw_rect(Rect2(0, y, width, 15.6), trim.darkened(0.08))
 				draw_rect(Rect2(100-width, y, width, 15.6), trim.darkened(0.08))
 			for x in range(6, 100, 7):
-				draw_rect(Rect2(x, 29, 2.5, 7.5), trim.darkened(0.28))
+				draw_rect(Rect2(x, 42, 2.5, 3.6), trim.darkened(0.28))
 		else:
-			# Painted boards, a shallow enclosed timber bay and restrained vine.
+			# Painted boards; the timber bay itself projects from the wall and
+			# is drawn after the wall planes (_draw_istanbul_bay).
 			for y in range(31, 186, 8):
 				draw_rect(Rect2(0, y, 100, 1.35), _a(dark, 0.47))
 				draw_rect(Rect2(0, y+1.4, 100, 0.8), _a(color.lightened(0.31), 0.55))
-			var left := 52.0 if side == 0 else 1.0
-			var right := 99.0 if side == 0 else 49.0
-			draw_rect(Rect2(left, 35, right-left, 92), _a(dark, 0.53))
-			draw_rect(Rect2(left+1.4, 35, right-left-2.8, 79), color.lightened(0.12))
-			for t in [0.17, 0.53, 0.84]:
-				var x := lerpf(left, right, t)
-				draw_colored_polygon(PackedVector2Array([Vector2(x-2.7, 111), Vector2(x+2.2, 111),
-					Vector2(x+0.8, 136), Vector2(x-1, 129)]), dark)
-			draw_rect(Rect2(left, 32, right-left, 7), trim.darkened(0.38))
-			draw_rect(Rect2(left, 111, right-left, 7), dark)
-		for y in [12.0, 119.0, 183.0]:
+		for y in ([119.0, 183.0] if paris else [12.0, 119.0, 183.0]):
 			draw_rect(Rect2(0, y, 100, 8), dark)
 			draw_rect(Rect2(0, y, 100, 3.2), trim)
 		for i in 3:
@@ -775,6 +769,73 @@ func _draw_reference_facade(paris: bool) -> void:
 				_mahala_window(Rect2(x-5.6, 144, 11.2, 43), x != 50.0, dark, frame)
 		draw_rect(Rect2(0, 232, 100, 4.2), _a(dark, 0.53))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not paris:
+		_draw_istanbul_bay(variant, main_color)
+
+
+## Paris top storey: zinc mansard with dormer windows, then a stone cornice.
+## Wall-plane coordinates (x 0..100 along the wall, y down from the rim).
+func _draw_paris_mansard(side: int, variant: int, trim: Color, dark: Color) -> void:
+	var zinc := Color("6b727f") if side == 0 else Color("596070")
+	draw_rect(Rect2(0, 0, 100, 37), zinc)
+	for x in range(4, 100, 6):
+		draw_rect(Rect2(x, 0, 0.7, 37), _a(zinc.darkened(0.35), 0.7))
+		draw_rect(Rect2(x + 0.8, 0, 0.5, 37), _a(zinc.lightened(0.28), 0.45))
+	draw_rect(Rect2(0, 0, 100, 2.4), zinc.lightened(0.24))
+	for i in 3:
+		var x := 18.5 + i * 31.5
+		var lit := (i + variant + side + 1) % 3 != 0
+		draw_rect(Rect2(x - 6.6, 11, 13.2, 23), zinc.lightened(0.12))
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 8.2, 11.5), Vector2(x + 8.2, 11.5), Vector2(x, 4.5)]), trim.darkened(0.10))
+		draw_rect(Rect2(x - 4.6, 14.5, 9.2, 17.5), dark)
+		draw_rect(Rect2(x - 3.5, 15.5, 7.0, 15.5), Color("f2c27c") if lit else Color("3a4252"))
+		draw_rect(Rect2(x - 0.3, 15.5, 0.6, 15.5), _a(dark, 0.8))
+		draw_rect(Rect2(x - 3.5, 22.5, 7.0, 0.6), _a(dark, 0.6))
+	# Cornice under the mansard.
+	draw_rect(Rect2(0, 36, 100, 4.0), trim.lightened(0.08))
+	draw_rect(Rect2(0, 40, 100, 2.0), _a(dark, 0.55))
+
+
+## Istanbul timber bay window (cumba): a closed box that projects from the
+## upper storey with brackets underneath. Decorative only: it sits below the
+## roof rim in canvas space and never on the landing surface.
+func _draw_istanbul_bay(variant: int, wall_color: Color) -> void:
+	var side := 1 if variant == 1 else 0
+	var s0 := 0.52 if side == 0 else 0.04
+	var s1 := 0.97 if side == 0 else 0.49
+	var depth_of := func(y: float) -> float: return y * def.facade_depth * 0.88 / 250.0
+	var y0 := 36.0
+	var y1 := 112.0
+	var proj := 0.24
+	var off := Iso.project(Vector2(0, proj) if side == 0 else Vector2(proj, 0)) - Iso.project(Vector2.ZERO)
+	var w := func(t: float, y: float) -> Vector2: return _wall_point(side, t, depth_of.call(y))
+	var timber: Color = [Color("b98352"), Color("8f4f3e"), Color("c9b08a")][variant]
+	var dark := Color("2f2626")
+	var end_s := s1 if side == 0 else s0
+	# Shadow cast on the wall under the bay, then brackets.
+	draw_colored_polygon(PackedVector2Array([w.call(s0, y1), w.call(s1, y1), w.call(s1, y1 + 24), w.call(s0, y1 + 24)]), _a(dark, 0.22))
+	for t in [0.12, 0.5, 0.88]:
+		var st := lerpf(s0, s1, t)
+		draw_colored_polygon(PackedVector2Array([w.call(st, y1), w.call(st, y1) + off, w.call(st, y1 + 2) + off, w.call(st, y1 + 22)]), dark.lightened(0.08))
+	# Visible end face, front face and lid.
+	draw_colored_polygon(PackedVector2Array([w.call(end_s, y0), w.call(end_s, y0) + off, w.call(end_s, y1) + off, w.call(end_s, y1)]), timber.darkened(0.30))
+	var f := func(t: float, y: float) -> Vector2: return w.call(lerpf(s0, s1, t), y) + off
+	draw_colored_polygon(PackedVector2Array([f.call(0.0, y0), f.call(1.0, y0), f.call(1.0, y1), f.call(0.0, y1)]), timber)
+	for y in range(int(y0) + 8, int(y1), 9):
+		draw_line(f.call(0.0, float(y)), f.call(1.0, float(y)), _a(timber.darkened(0.35), 0.45), 0.8, true)
+	for k in 3:
+		var a := 0.08 + float(k) * 0.31
+		var b := a + 0.22
+		var lit := (k + variant) % 3 != 1
+		var glass := Color("f3c27a") if lit else Color("394250")
+		draw_colored_polygon(PackedVector2Array([f.call(a - 0.02, y0 + 13), f.call(b + 0.02, y0 + 13), f.call(b + 0.02, y0 + 50), f.call(a - 0.02, y0 + 50)]), timber.lightened(0.25))
+		draw_colored_polygon(PackedVector2Array([f.call(a, y0 + 15), f.call(b, y0 + 15), f.call(b, y0 + 48), f.call(a, y0 + 48)]), glass)
+		draw_line(f.call((a + b) * 0.5, y0 + 15), f.call((a + b) * 0.5, y0 + 48), _a(dark, 0.7), 0.8, true)
+		draw_line(f.call(a, y0 + 28), f.call(b, y0 + 28), _a(dark, 0.55), 0.7, true)
+	draw_line(f.call(0.0, y1), f.call(1.0, y1), dark, 1.6, true)
+	var lid := PackedVector2Array([w.call(s0 - 0.015, y0), w.call(s1 + 0.015, y0), w.call(s1 + 0.015, y0) + off * 1.18, w.call(s0 - 0.015, y0) + off * 1.18])
+	draw_colored_polygon(lid, Color("9a5a45").lerp(wall_color, 0.15))
+	draw_line(lid[2], lid[3], _a(Color("d39a7a"), 0.7), 1.0, true)
 
 
 func _draw_reference_iron(x: float, y: float, half: float, iron: Color) -> void:
