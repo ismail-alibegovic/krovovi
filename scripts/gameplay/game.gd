@@ -267,11 +267,14 @@ func _roof(absolute_index: int) -> Rooftop:
 func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
-	# One C-stage house only: Classic's garden landing, or the Endless
-	# starting roof. Ranked, other routes and other cities are unchanged.
-	roof.mahala_showcase = city_id == "sarajevo" and ranked_ticket.is_empty() and (
-		(route_id == "main" and geometry.step_index == 3)
-		or (route_id == "endless" and geometry.step_index == 0))
+	# Separate visual samples; do not replace the authoritative roof definition.
+	if city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
+		if geometry.step_index == (3 if route_id == "main" else 0):
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
+		elif geometry.step_index == 2:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.BAZAAR
+		elif geometry.step_index == 6:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.TOWNHOUSE
 	world.add_child(roof)
 	roof.setup(geometry)
 	if city_id != "sarajevo":

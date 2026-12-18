@@ -27,3 +27,21 @@ stone base, planters and vine. The wall graphics stay on fixed projection
 planes; the roof category, bounds, city selection and B gameplay code are
 byte-for-byte unchanged. It is a design adaptation, not the supplied image
 wrapped over the original geometry.
+
+## Sarajevo set: Baščaršija + Mahala + the city townhouse
+
+This revision supersedes the original single-house placement above.
+Two additional facade profiles adapt Ismail's first and third reference
+images: an illuminated low copper shop with a kilim and a layered city
+house with green plaster, limestone quoins, arched windows and flower boxes.
+The approved Mahala renderer is unchanged. All facades reuse the existing
+rigid wall planes, materials and roof geometry; silhouettes may differ in
+the facade, but the top surfaces have not been replaced or reshaped.
+
+Placement for review: Classic landings 2, 3 and 6; Sarajevo Endless start
+(Mahala), 2 and 6. The placement function excludes other cities, ranked,
+Daily, Weekly, Friend and Bonus modes. No gameplay definitions, camera or
+cat code changed. A six-jump run checks all three placements and the
+identity of every route roof definition (18 points on that run); the
+separate gallery captures those same objects without gameplay foreground
+occlusion. No production merge or publish.

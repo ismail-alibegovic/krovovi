@@ -1,6 +1,6 @@
 extends Node
-## Capture the unchanged Classic jump onto the Sarajevo architecture sample.
-const RUN := 3
+## Capture six unchanged Classic jumps, landing on all three facade samples.
+const RUN := 6
 const SEED := 1729
 var main: Main
 var game: Game
@@ -60,12 +60,15 @@ func _run() -> void:
 	main.backdrop.set_city("sarajevo")
 	game = main.game
 	game.start_run("main", SEED)
-	var target := game._roof(3)
-	if not target.mahala_showcase or game._roof(0).mahala_showcase or game._roof(2).mahala_showcase:
-		_checks.append("exactly one showcase roof in Classic")
-	var original := game.route_manager.roofs[3]
-	if target.geometry != original or target.def != original.def:
-		_checks.append("appearance diverges from authoritative geometry")
+	var houses := {2: Rooftop.SarajevoFacade.BAZAAR, 3: Rooftop.SarajevoFacade.MAHALA,
+		6: Rooftop.SarajevoFacade.TOWNHOUSE}
+	for i in game.route_manager.roofs.size():
+		var roof := game._roof(i)
+		var original := game.route_manager.roofs[i]
+		if roof.sarajevo_facade != houses.get(i, Rooftop.SarajevoFacade.NONE):
+			_checks.append("unexpected facade at %d" % i)
+		if roof.geometry != original or roof.def != original.def:
+			_checks.append("changed authoritative geometry at %d" % i)
 	await frames(26)
 	await save_frame("01-ready")
 	for i in range(1, RUN + 1):
@@ -74,7 +77,7 @@ func _run() -> void:
 			break
 		var distance := game._next_center_distance()
 		hops.append(distance)
-		var target_charge := game.tuning.charge_time_for_distance(distance - (0.74 if i % 5 == 0 else 0.0))
+		var target_charge := game.tuning.charge_time_for_distance(distance)
 		send_space(true)
 		for _k in 110:
 			if game._hold >= target_charge - 0.5 / 60.0:
@@ -91,7 +94,7 @@ func _run() -> void:
 		if game.index != i:
 			_checks.append("missed at %d (%s)" % [i, game._failure_reason])
 			break
-		if i in [1, RUN]:
+		if i in [2, 3, RUN]:
 			await save_frame("%02d-landed" % i)
 		await frames(8)
 	print("C_CLIP: seed=%d rooftops=%d score=%d distance=%.3f..%.3f visible_in=%d visible_out=%d errors=%s" %

@@ -7,7 +7,8 @@ extends Node2D
 
 var def: RooftopDef
 var geometry: RooftopGeometry
-var mahala_showcase := false
+enum SarajevoFacade { NONE, MAHALA, BAZAAR, TOWNHOUSE }
+var sarajevo_facade := SarajevoFacade.NONE
 var _rng := RandomNumberGenerator.new()
 var _motion: RooftopMotion
 var _target_glow: Node2D
@@ -156,10 +157,11 @@ func _draw() -> void:
 	if def == null:
 		return
 	_rng.seed = 7919 + def.decor_seed * 104729 + int(def.id.hash() % 9973)
-	if mahala_showcase:
-		_draw_mahala_facade()
-	else:
-		_draw_facade()
+	match sarajevo_facade:
+		SarajevoFacade.MAHALA: _draw_mahala_facade()
+		SarajevoFacade.BAZAAR: _draw_bazaar_facade()
+		SarajevoFacade.TOWNHOUSE: _draw_sarajevo_townhouse_facade()
+		_: _draw_facade()
 	_draw_top_base()
 	match def.style:
 		RooftopDef.Style.TERRACOTTA:
@@ -388,6 +390,160 @@ func _mahala_leaf(c: Vector2, w: float, h: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-w, 0), c + Vector2(-w * 0.59, -h * 0.7),
 		c + Vector2(w * 0.18, -h), c + Vector2(w, -h * 0.28), c + Vector2(w * 0.83, h * 0.37),
 		c + Vector2(-w * 0.12, h * 0.57)]), color)
+
+
+## Draw only in existing wall planes. Different vertical budgets make
+## a low shop and a two-storey townhouse legible without moving the jump plane.
+func _sarajevo_wall_plane(side: int, depth_ratio: float) -> Transform2D:
+	var origin := _wall_point(side, 0.0, 0.0)
+	var axis := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
+	return Transform2D(axis, Vector2(0.0, def.facade_depth * Iso.Z_SCALE * depth_ratio / 250.0), origin)
+
+
+func _draw_bazaar_facade() -> void:
+	var corners := _top_corners()
+	var dusk := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(corners.L, corners.B, Color("c5a68a"), dusk)
+	_draw_wall_fade(corners.B, corners.R, Color("a48773"), dusk)
+	for side in 2:
+		var front := side == 0
+		draw_set_transform_matrix(_sarajevo_wall_plane(side, 0.81))
+		var wood := Color("694635") if front else Color("51372c")
+		var shade := Color("3d2a24") if front else Color("322320")
+		var amber := Color("b58355") if front else Color("936b48")
+		var lime := Color("cfb79b") if front else Color("a8917d")
+		draw_rect(Rect2(0, 24, 100, 191), lime)
+		_mahala_masonry(lime, 211.0, 2)
+		if front:
+			# Shopfront: recessed illuminated glass, a display ledge and central door.
+			draw_rect(Rect2(4, 37, 92, 174), shade)
+			draw_rect(Rect2(5, 40, 90, 165), wood)
+			for x in [9.0, 60.0]:
+				_bazaar_display(x, 31.0, shade, amber)
+			draw_rect(Rect2(41, 71, 18, 140), shade)
+			draw_rect(Rect2(43, 74, 14, 137), wood.darkened(0.13))
+			draw_rect(Rect2(45, 98, 10, 67), Color("b77d49"))
+			draw_rect(Rect2(45.9, 103, 8.2, 56), Color("e4b173"))
+			draw_rect(Rect2(53, 168, 1.5, 5.3), Color("f2c887"))
+			draw_rect(Rect2(38, 207, 24, 6.1), lime.darkened(0.16))
+			# Quiet copper-shop sign: no fabricated lettering or UI.
+			draw_rect(Rect2(31, 49, 38, 13), shade)
+			draw_rect(Rect2(35, 51, 30, 1.5), amber)
+			draw_rect(Rect2(44, 56, 12, 1.4), amber)
+		else:
+			_mahala_window(Rect2(57, 65, 14, 89), true, shade, amber)
+			_mahala_window(Rect2(78, 65, 14, 89), false, shade, amber)
+			_bazaar_kilim(17, 95, 20, 95)
+			draw_rect(Rect2(7, 200, 27, 7), wood)
+			for x in [9.0, 30.0]:
+				draw_rect(Rect2(x, 207, 2.1, 14), shade)
+		_mahala_eave(wood, shade, front)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _bazaar_display(x: float, w: float, shade: Color, amber: Color) -> void:
+	draw_rect(Rect2(x - 1, 72, w + 2, 126), shade)
+	draw_rect(Rect2(x, 75, w, 112), Color("b27343"))
+	draw_rect(Rect2(x + 1, 82, w - 2, 94), Color("d09452"))
+	for i in 5:
+		var u := x + 3.6 + float(i) * (w - 7.2) / 4.0
+		var size := 6.0 + float((i * 3) % 5) * 2.0
+		_bazaar_pot(Vector2(u, 167.0), 1.8 + float(i % 2) * 0.4, size)
+	for i in 4:
+		var u := x + 4.5 + float(i) * (w - 9.0) / 3.0
+		_bazaar_pot(Vector2(u, 130.0), 1.55, 7.5 + float(i % 3) * 2.0)
+	draw_rect(Rect2(x, 130, w, 3), shade)
+	draw_rect(Rect2(x, 167, w, 3.6), shade)
+	for i in [1, 2]:
+		draw_rect(Rect2(x + w * float(i) / 3.0, 76, 1.1, 103), shade)
+	draw_rect(Rect2(x - 1.4, 182, w + 2.8, 7), amber.darkened(0.19))
+
+
+func _bazaar_pot(center: Vector2, w: float, h: float) -> void:
+	var p := PackedVector2Array([center + Vector2(-w * 0.72, 0), center + Vector2(-w, -h * 0.42),
+		center + Vector2(-w * 0.38, -h * 0.76), center + Vector2(-w * 0.39, -h),
+		center + Vector2(w * 0.39, -h), center + Vector2(w * 0.38, -h * 0.76),
+		center + Vector2(w, -h * 0.46), center + Vector2(w * 0.73, 0)])
+	draw_colored_polygon(p, Color("795035"))
+	draw_line(center + Vector2(-w * 0.46, -h * 0.42), center + Vector2(-w * 0.34, -h * 0.15),
+		Color("f0bf76"), 0.60)
+
+
+func _bazaar_kilim(x: float, y: float, w: float, h: float) -> void:
+	draw_rect(Rect2(x - 1, y - 3, w + 2, h + 4), Color("563931"))
+	draw_rect(Rect2(x, y, w, h), Color("86493d"))
+	var border := Color("c79863")
+	draw_rect(Rect2(x + 1.3, y + 4, w - 2.6, h - 8), border, false, 0.78)
+	for i in 3:
+		var c := Vector2(x + w / 2.0, y + 19.0 + float(i) * 26.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(0, -10),
+			c + Vector2(5, 0), c + Vector2(0, 10)]), border)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-2, 0), c + Vector2(0, -5),
+			c + Vector2(2, 0), c + Vector2(0, 5)]), Color("5c6251"))
+	for i in 10:
+		draw_line(Vector2(x + float(i) * w / 10.0, y + h), Vector2(x + float(i) * w / 10.0, y + h + 3.4), border, 0.35)
+
+
+func _draw_sarajevo_townhouse_facade() -> void:
+	var corners := _top_corners()
+	var dusk := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(corners.L, corners.B, Color("a9a593"), dusk)
+	_draw_wall_fade(corners.B, corners.R, Color("878576"), dusk)
+	for side in 2:
+		var front := side == 0
+		draw_set_transform_matrix(_sarajevo_wall_plane(side, 0.90))
+		var sage := Color("8c9181") if front else Color("72786d")
+		var stone := Color("c2a98a") if front else Color("9b876f")
+		var dark := Color("5b5146") if front else Color("49433c")
+		var trim := stone.lightened(0.18)
+		draw_rect(Rect2(0, 16, 100, 208), sage)
+		draw_rect(Rect2(0, 131, 100, 103), stone.darkened(0.08))
+		# Limestone courses and corner quoins for a taller, distinct street face.
+		for y in [146, 166, 186, 207, 225]:
+			draw_rect(Rect2(0, y, 100, 1.6), _a(dark, 0.36))
+		for i in 9:
+			var y := 28.0 + float(i) * 22.3
+			var width := 6.7 if i % 2 == 0 else 4.9
+			draw_rect(Rect2(0.2, y, width, 19.0), stone)
+			draw_rect(Rect2(99.8 - width, y, width, 19.0), stone)
+			draw_rect(Rect2(0.2, y, width, 2.0), trim)
+			draw_rect(Rect2(99.8 - width, y, width, 2.0), trim)
+		for y in [15.0, 118.0]:
+			draw_rect(Rect2(0, y, 100, 10.0), dark)
+			draw_rect(Rect2(0, y + 1.5, 100, 4.8), stone)
+			draw_rect(Rect2(0, y + 1, 100, 2), trim)
+		draw_rect(Rect2(0, 231, 100, 8.3), dark)
+		draw_rect(Rect2(0, 230, 100, 3.0), stone)
+		var bays := PackedFloat32Array([17, 39, 61, 83]) if front else PackedFloat32Array([19, 50, 81])
+		for i in bays.size():
+			var x := bays[i]
+			_townhouse_window(x, 42, 6.5, 63, i != 1, stone, dark)
+			if i % 2 == 0:
+				_mahala_planter(x, 106.0, stone)
+		if front:
+			_townhouse_window(21, 154, 7.7, 55, true, stone, dark)
+			_townhouse_window(79, 154, 7.7, 55, false, stone, dark)
+			draw_colored_polygon(_mahala_arch_path(50, 11, 167, 28, 231), trim)
+			draw_colored_polygon(_mahala_arch_path(50, 8.6, 169, 24, 228), dark)
+			draw_rect(Rect2(43, 181, 14, 47), Color("6b4936"))
+			draw_rect(Rect2(49.8, 183, 0.65, 43), dark)
+			draw_rect(Rect2(51, 204, 1.2, 4), Color("dbaf6d"))
+		else:
+			for x in [20.0, 50.0, 80.0]:
+				_townhouse_window(x, 155, 7.4, 53, x != 50.0, stone, dark)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _townhouse_window(x: float, y: float, half: float, h: float, lit: bool, stone: Color, dark: Color) -> void:
+	var spring := y + 15.0
+	draw_colored_polygon(_mahala_arch_path(x, half + 1.6, spring, 18, y + h + 4.2), stone.lightened(0.11))
+	draw_colored_polygon(_mahala_arch_path(x, half, spring + 1.4, 14, y + h + 1.2), dark)
+	draw_colored_polygon(_mahala_arch_path(x, half - 1.05, spring + 3.2, 11.5, y + h - 1.0),
+		Color("dea165") if lit else Color("54565d"))
+	draw_rect(Rect2(x - 0.40, spring - 6, 0.80, h - 8.0), dark)
+	draw_rect(Rect2(x - half + 0.7, y + h * 0.53, half * 2.0 - 1.4, 2.5), dark)
+	draw_rect(Rect2(x - half - 2.0, y + h + 2.2, half * 2.0 + 4.0, 5), stone.lightened(0.18))
+	draw_rect(Rect2(x - half - 1.8, y + h + 7.2, half * 2.0 + 3.6, 2.2), dark)
 
 
 func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
