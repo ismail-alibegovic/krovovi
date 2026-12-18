@@ -94,8 +94,8 @@ func run() -> void:
 	main.menu.bonus_pressed.emit()
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.route_id == "bonus" and main.hud._progress_label.text == Loc.t("hud.progress", [0, 6]), "Bonus button must start a separate six-jump run")
-	_check(not main.sarajevo_horizon.visible, "Sarajevo horizon stays hidden in Bonus")
-	_check(not main.backdrop.is_sky_fade_enabled(), "Sarajevo backdrop fade stays off in Bonus")
+	_check(main.sarajevo_horizon.visible, "Sarajevo horizon shows in Bonus (street under every route)")
+	_check(main.backdrop.is_sky_fade_enabled() and main.game.city_ground() != null, "Bonus runs over the continuous street")
 	main._on_result_action("play_again")
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.route_id == "bonus" and main.hud._progress_label.text == Loc.t("hud.progress", [0, 6]), "Retry must preserve bonus route")

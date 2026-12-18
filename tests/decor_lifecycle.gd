@@ -129,7 +129,7 @@ func _run() -> void:
 		await main._show_menu()
 		_consistent("menu after " + city, false)
 
-	# Challenge routes use Sarajevo; Bonus keeps its own atmosphere.
+	# Challenge routes and Bonus use Sarajevo, with the street under them.
 	for mode in ["daily", "weekly", "friend"]:
 		main._route_id = mode
 		main._friend_seed = 1234
@@ -140,7 +140,7 @@ func _run() -> void:
 	main._route_id = "bonus"
 	await main._start_run(true)
 	_check(main.game.route_id == "bonus", "bonus starts")
-	_consistent("bonus", false)
+	_consistent("bonus", true, "sarajevo")
 	await main._show_menu()
 
 	# Ranked: the ticket city drives all three layers together.

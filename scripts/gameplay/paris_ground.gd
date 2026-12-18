@@ -89,9 +89,8 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 	for layer in [2, 1, 0]:
 		var pad := float(layer) * .105
 		_tile(ci, Rect2(r.position + Vector2(.05, .065), r.size + Vector2(.36 + pad, .30 + pad)), Color(.06, .065, .08, .18))
-	var depth := minf(float(data.depth), -GRADE)
 	var bottom := GRADE
-	var top := maxf(bottom, float(data.z) - depth * .72)
+	var top := _plinth_top(data)
 	var c: Color = LIMESTONE.lerp(data.wall, .18)
 	var l := Vector2(r.position.x, r.end.y)
 	var e := Vector2(r.end.x, r.position.y)
@@ -100,10 +99,10 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 		var b := r.end if side == 0 else e
 		var col := c if side == 0 else c.darkened(.2)
 		ci.draw_polygon(PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
-			PackedColorArray([Color(col, .6), Color(col, .6), col.darkened(.32), col.darkened(.32)]))
+			PackedColorArray([col.darkened(.06), col.darkened(.06), col.darkened(.32), col.darkened(.32)]))
 		ci.draw_colored_polygon(PackedVector2Array([_p(a, bottom + .09), _p(b, bottom + .09), _p(b, bottom), _p(a, bottom)]), Color(col.darkened(.45), .8))
 		for k in 3:
-			var z := bottom + .17 + float(k) * .11
+			var z := bottom + .13 + float(k) * .085
 			if z >= top:
 				break
 			ci.draw_line(_p(a, z), _p(b, z), Color(col.darkened(.38), .55), 1.3, true)

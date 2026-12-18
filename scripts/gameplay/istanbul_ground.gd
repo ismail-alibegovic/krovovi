@@ -90,9 +90,8 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 	for layer in [2, 1, 0]:
 		var pad := float(layer) * .105
 		_tile(ci, Rect2(r.position + Vector2(.05, .065), r.size + Vector2(.36 + pad, .30 + pad)), Color(.07, .06, .07, .18))
-	var depth := minf(float(data.depth), -GRADE)
 	var bottom := GRADE
-	var top := maxf(bottom, float(data.z) - depth * .72)
+	var top := _plinth_top(data)
 	var c: Color = BASE_STONE.lerp(data.wall, .20)
 	var l := Vector2(r.position.x, r.end.y)
 	var e := Vector2(r.end.x, r.position.y)
@@ -103,15 +102,15 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 ## Cut-stone base: courses with staggered vertical joints.
 func _ashlar(ci: CanvasItem, a: Vector2, b: Vector2, top: float, bottom: float, c: Color) -> void:
 	ci.draw_polygon(PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
-		PackedColorArray([Color(c, .58), Color(c, .58), c.darkened(.36), c.darkened(.36)]))
+		PackedColorArray([c.darkened(.05), c.darkened(.05), c.darkened(.36), c.darkened(.36)]))
 	var joint := Color(c.darkened(.42), .6)
 	var length := a.distance_to(b)
 	for row in 3:
-		var z0 := bottom + .07 + float(row) * .13
+		var z0 := bottom + .05 + float(row) * .1
 		if z0 >= top:
 			break
 		ci.draw_line(_p(a, z0), _p(b, z0), joint, 1.0, true)
-		var z1 := minf(z0 + .13, top)
+		var z1 := minf(z0 + .1, top)
 		var s := .18 + float(row % 2) * .2
 		while s < length:
 			var q := a.lerp(b, s / length)

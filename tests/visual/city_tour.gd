@@ -130,6 +130,8 @@ func _run() -> void:
 	Collection.ledger.commit(grant)
 	if not Collection.choose("city", city, true):
 		errors.append("cannot select city " + city)
+	if mode == "bonus":
+		Save.submit_run(12, 0, true, "main") # a finished main route unlocks Bonus
 	Loc.set_language("en")
 	main = TourMain.new()
 	add_child(main)

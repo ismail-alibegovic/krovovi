@@ -50,6 +50,41 @@ func _draw_jump_glow() -> void:
 		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [0.95, 0.26, 0.11][i]), 3.4 if i == 0 else 2.0, true)
 
 
+## Street level (z) when the house stands on the continuous city street, or NAN.
+## Grounded walls run opaque down to the stone plinth the street decor draws
+## (PLINTH units above the street) instead of dissolving into mist.
+var street_z := NAN
+const PLINTH := 0.3
+const STREET_SHADE := Color("2a2530")
+
+
+func set_grounded(p_street_z: float) -> void:
+	if is_nan(p_street_z) and is_nan(street_z) or p_street_z == street_z:
+		return
+	street_z = p_street_z
+	queue_redraw()
+
+
+func is_grounded() -> bool:
+	return not is_nan(street_z) and geometry != null
+
+
+## Facade height drawn by this roof: to the plinth when grounded.
+func wall_depth() -> float:
+	if is_grounded():
+		return maxf(0.4, geometry.elevation - street_z - PLINTH)
+	return def.facade_depth
+
+
+## Height the painted facade art is laid out on. Grounded walls that end
+## above the authored depth squeeze the art (at most to 88%) so doors and
+## windows never hang below the wall onto the street.
+func art_depth() -> float:
+	if is_grounded():
+		return clampf(wall_depth() / 0.9, def.facade_depth * 0.88, def.facade_depth)
+	return def.facade_depth
+
+
 ## City decor aerial haze (shared material) or null. Decorative only.
 func set_haze(mat: Material) -> void:
 	material = mat
@@ -425,7 +460,7 @@ func _mahala_leaf(c: Vector2, w: float, h: float, color: Color) -> void:
 func _sarajevo_wall_plane(side: int, depth_ratio: float) -> Transform2D:
 	var origin := _wall_point(side, 0.0, 0.0)
 	var axis := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
-	return Transform2D(axis, Vector2(0.0, def.facade_depth * Iso.Z_SCALE * depth_ratio / 250.0), origin)
+	return Transform2D(axis, Vector2(0.0, art_depth() * Iso.Z_SCALE * depth_ratio / 250.0), origin)
 
 
 func _draw_bazaar_facade() -> void:
@@ -810,7 +845,7 @@ func _draw_istanbul_bay(variant: int, wall_color: Color) -> void:
 	var side := 1 if variant == 1 else 0
 	var s0 := 0.52 if side == 0 else 0.04
 	var s1 := 0.97 if side == 0 else 0.49
-	var depth_of := func(y: float) -> float: return y * def.facade_depth * 0.88 / 250.0
+	var depth_of := func(y: float) -> float: return y * art_depth() * 0.88 / 250.0
 	var y0 := 36.0
 	var y1 := 112.0
 	var proj := 0.24
@@ -878,10 +913,15 @@ func _draw_paris_zinc() -> void:
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:
-	var fd := def.facade_depth
+	var fd := wall_depth()
 	var stops: Array[float] = [0.0, 0.42, 0.74, 1.0]
 	var alphas: Array[float] = [1.0, 0.95, 0.6, 0.0]
 	var tints: Array[float] = [0.08, 0.24, 0.52, 0.9]
+	if is_grounded():
+		# Solid wall to the plinth, a little darker where it meets the street.
+		alphas = [1.0, 1.0, 1.0, 1.0]
+		tints = [0.0, 0.04, 0.1, 0.24]
+		haze = STREET_SHADE
 	for i in stops.size() - 1:
 		var d0 := stops[i] * fd * Iso.Z_SCALE
 		var d1 := stops[i + 1] * fd * Iso.Z_SCALE
@@ -923,6 +963,8 @@ func _draw_facade_windows() -> void:
 			_draw_window_rows(1, def.depth, [1.3, 2.25, 3.15], 2, 0.5, true, 0.42, 0.58)
 			# Stone course lines.
 			for d in [0.9, 1.75, 2.6, 3.4]:
+				if is_grounded() and d > wall_depth():
+					continue
 				_line(_wall_point(0, 0.0, d), _wall_point(0, 1.0, d), _a(Pal.CHARCOAL, 0.16), 1.4)
 				_line(_wall_point(1, 0.0, d), _wall_point(1, 1.0, d), _a(Pal.CHARCOAL, 0.2), 1.4)
 	var _unused := wall
@@ -933,7 +975,11 @@ func _draw_window_rows(wall: int, wall_units: float, rows: Array, cols: int, lit
 	var d_top_offset := 0.05
 	for d_top_v in rows:
 		var d_top: float = float(d_top_v)
+		if is_grounded() and d_top + d_top_offset + win_h > wall_depth() - 0.06:
+			continue # this row would sit on the plinth or below the street
 		var fade := clampf(1.2 - d_top / (def.facade_depth * 0.92), 0.2, 1.0)
+		if is_grounded():
+			fade = maxf(fade, 0.92)
 		for c in cols:
 			var s_c := (float(c) + 0.5) / float(cols)
 			var lit := _rng.randf() < lit_chance

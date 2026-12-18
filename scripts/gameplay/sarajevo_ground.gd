@@ -332,9 +332,8 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 		var pad := float(layer)*.105
 		var shadow := Rect2(r.position+Vector2(.05,.065),r.size+Vector2(.36+pad,.30+pad))
 		_tile(ci,shadow,Color(.065,.061,.072,.18))
-	var depth := minf(float(data.depth),-GRADE)
 	var bottom := GRADE
-	var top := maxf(bottom, float(data.z)-depth*.72)
+	var top := _plinth_top(data)
 	var l := Vector2(r.position.x,r.end.y)
 	var b := r.end
 	var e := Vector2(r.end.x,r.position.y)
@@ -343,9 +342,16 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 	_plinth(ci,b,e,top,bottom,c.darkened(.19))
 
 
+## Top of the stone plinth: houses draw their walls down to Rooftop.PLINTH
+## above the street (grounded walls); the plinth fills the rest, with a
+## little overlap behind the wall.
+func _plinth_top(data: Dictionary) -> float:
+	return minf(float(data.z), GRADE + Rooftop.PLINTH + .04)
+
+
 func _plinth(ci: CanvasItem, a: Vector2,b: Vector2,top: float,bottom: float,c: Color) -> void:
 	ci.draw_polygon(PackedVector2Array([_p(a,top),_p(b,top),_p(b,bottom),_p(a,bottom)]),
-		PackedColorArray([Color(c,.52),Color(c,.52),c.darkened(.37),c.darkened(.37)]))
+		PackedColorArray([c.darkened(.08),c.darkened(.08),c.darkened(.34),c.darkened(.34)]))
 	for row in [0.08,.21]:
 		var z := minf(bottom+row,top)
 		ci.draw_line(_p(a,z),_p(b,z),Color(c.darkened(.31),.63),1.15,true)

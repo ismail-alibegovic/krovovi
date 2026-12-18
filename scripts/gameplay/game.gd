@@ -71,8 +71,10 @@ const CITY_GROUNDS := {
 	"istanbul": preload("res://scripts/gameplay/istanbul_ground.gd"),
 	"paris": preload("res://scripts/gameplay/paris_ground.gd"),
 }
-# Bonus keeps its intentionally different high-altitude atmosphere.
-const DECOR_ROUTES := ["main", "endless", "daily", "weekly", "friend"]
+# Every playable route has the continuous street under it (1.0 RC: the bottom
+# of the view is always street, Bonus included; Bonus elevations stay within
+# -0.25..0.85, well above street level).
+const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 ## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
 ## in step with the backdrop's distant city (Backdrop.DECOR_HORIZON).
@@ -309,6 +311,7 @@ func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 	world.add_child(roof)
 	roof.setup(geometry)
 	roof.set_haze(_roof_haze if _roof_haze_on else null)
+	roof.set_grounded(SARAJEVO_GRADE if _roof_haze_on else NAN)
 	if city_id != "sarajevo":
 		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
 	roof.set_jump_target(false)
@@ -390,6 +393,7 @@ func _sync_roof_haze() -> void:
 	for roof: Rooftop in all:
 		if is_instance_valid(roof):
 			roof.set_haze(_roof_haze if on else null)
+			roof.set_grounded(SARAJEVO_GRADE if on else NAN)
 
 
 func roof_haze_enabled() -> bool:
