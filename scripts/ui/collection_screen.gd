@@ -64,7 +64,7 @@ func _build_content() -> void:
 	_preview_roof.scale = Vector2.ONE * 0.71
 	_preview_roof.set_jump_target(false)
 	_cat_view = Cat.new()
-	_cat_view.scale = Vector2.ONE * 2.2
+	_cat_view.scale = Vector2.ONE * 1.65
 	_cat_view.set_state(Cat.State.RESTING)
 	_preview.add_child(_cat_view)
 	_frame = Panel.new()
@@ -125,8 +125,8 @@ func _layout_card() -> void:
 func _layout_preview() -> void:
 	var preview_scale := minf(_preview.size.x / 540.0, _preview.size.y / 282.0)
 	_preview_roof.scale = Vector2.ONE * 0.71 * preview_scale
-	_cat_view.scale = Vector2.ONE * 2.2 * preview_scale
-	_preview_roof.position = _preview.size * Vector2(0.50, 0.64)
+	_cat_view.scale = Vector2.ONE * 1.65 * preview_scale
+	_preview_roof.position = _preview.size * Vector2(0.50, 0.69)
 	_cat_view.position = _preview_roof.position + Vector2(-8, -4)
 
 
