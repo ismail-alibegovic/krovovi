@@ -10,8 +10,10 @@ const HUD_SCENE := preload("res://scenes/ui/hud.tscn")
 const PAUSE_SCENE := preload("res://scenes/ui/pause_menu.tscn")
 const GAME_OVER_SCENE := preload("res://scenes/ui/game_over_screen.tscn")
 const COMPLETE_SCENE := preload("res://scenes/ui/completion_screen.tscn")
+const SARAJEVO_HORIZON := preload("res://scripts/gameplay/sarajevo_horizon.gd")
 
 var backdrop: Backdrop
+var sarajevo_horizon: Node2D
 var game: Game
 var hud: Hud
 var menu: MainMenu
@@ -43,6 +45,10 @@ func _ready() -> void:
 	backdrop = Backdrop.new()
 	backdrop.name = "Backdrop"
 	add_child(backdrop)
+	sarajevo_horizon = SARAJEVO_HORIZON.new()
+	sarajevo_horizon.name = "SarajevoHorizon"
+	sarajevo_horizon.visible = false
+	backdrop.add_child(sarajevo_horizon)
 
 	game = GAME_SCENE.instantiate() as Game
 	game.name = "Game"
@@ -288,6 +294,7 @@ func _start_run(instant: bool = false) -> void:
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
+	_sync_sarajevo_horizon()
 	if not instant:
 		await _fade_to(0.0, 0.36)
 	_busy = false
@@ -304,6 +311,7 @@ func _show_menu() -> void:
 	await _fade_to(1.0, 0.22)
 	game.stop_run()
 	game.visible = false
+	_sync_sarajevo_horizon()
 	hud.visible = false
 	pause_menu.close_immediately()
 	game_over.close_immediately()
@@ -314,6 +322,15 @@ func _show_menu() -> void:
 	await _fade_to(0.0, 0.4)
 	_busy = false
 	_pause_after_transition = false
+
+
+func _sync_sarajevo_horizon() -> void:
+	if not is_instance_valid(sarajevo_horizon):
+		return
+	var active := game != null and game.visible and game.route_id in ["main", "endless"] and game.city_id == "sarajevo" and game.sarajevo_ground_enabled
+	sarajevo_horizon.visible = active
+	if backdrop != null:
+		backdrop.set_sky_fade(active)
 
 
 func _fade_to(alpha: float, duration: float) -> void:

@@ -8,6 +8,7 @@ extends RefCounted
 
 const SIDE_MARGIN := 40.0
 const MIN_ZOOM := 0.52
+const FIT_MARGIN := 28.0
 const MAX_ZOOM := 1.14
 const FOCUS_RATE := 3.6
 const ZOOM_RATE := 3.0
@@ -23,7 +24,6 @@ var zoom := 1.0
 var _target_focus := Vector2.ZERO
 var _target_zoom := 1.0
 var _anchor := Vector2(360.0, 700.0)
-var _pulse := 0.0
 var _ref_focus := Vector2.ZERO
 var _has_ref := false
 var _shake_t := 0.0
@@ -89,15 +89,44 @@ func update(delta: float) -> void:
 	var kz := 1.0 - exp(-ZOOM_RATE * delta)
 	focus = focus.lerp(_target_focus, kf)
 	zoom = lerpf(zoom, _target_zoom, kz)
-	if _pulse > 0.0:
-		_pulse = maxf(0.0, _pulse - delta * 2.6)
 	if _shake_t > 0.0:
 		_shake_t = maxf(0.0, _shake_t - delta)
 
 
-## Subtle celebratory zoom pulse on a perfect landing.
-func pulse(strength: float = 1.0) -> void:
-	_pulse = maxf(_pulse, strength)
+## Safety fit for the actual top surfaces at charge time. Uniform scale and
+## translation only; neither the roof mesh nor the gameplay pose is modified.
+func ensure_roofs_visible(roofs: Array) -> void:
+	if roofs.is_empty():
+		return
+	var safe := Rect2(Vector2(FIT_MARGIN, safe_top + 6.0),
+		Vector2(maxf(10.0, view_size.x - FIT_MARGIN * 2.0), maxf(10.0, view_size.y - safe_top - safe_bottom - 12.0)))
+	var bounds := top_bounds(roofs[0])
+	for k in range(1, roofs.size()):
+		bounds = bounds.merge(top_bounds(roofs[k]))
+	zoom = minf(zoom, minf(safe.size.x / maxf(1.0, bounds.size.x), safe.size.y / maxf(1.0, bounds.size.y)))
+	var top_left := _anchor + (bounds.position - focus) * zoom
+	var shift := Vector2(
+		clampf(top_left.x, safe.position.x, maxf(safe.position.x, safe.end.x - bounds.size.x * zoom)) - top_left.x,
+		clampf(top_left.y, safe.position.y, maxf(safe.position.y, safe.end.y - bounds.size.y * zoom)) - top_left.y)
+	focus -= shift / zoom
+
+
+static func top_bounds(roof: RooftopGeometry) -> Rect2:
+	var r := roof.def.top_rect_local()
+	var box := Rect2(Iso.project(roof.center + r.position, roof.elevation), Vector2.ZERO)
+	for p in [r.end, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y)]:
+		box = box.expand(Iso.project(roof.center + p, roof.elevation))
+	return box
+
+
+func roof_screen_bounds(roof: RooftopGeometry) -> Rect2:
+	var box := top_bounds(roof).grow(38.0)
+	box.size.y += roof.def.facade_depth * Iso.Z_SCALE
+	return Rect2(world_to_view(box.position), box.size * zoom)
+
+
+func roof_intersects_view(roof: RooftopGeometry) -> bool:
+	return roof_screen_bounds(roof).intersects(Rect2(Vector2.ZERO, view_size).grow(14.0))
 
 
 ## Small downward bump when the cat slips.
@@ -107,9 +136,8 @@ func bump(strength: float = 1.0) -> void:
 
 
 func apply(world: Node2D) -> void:
-	var pulse_mod := sin(_pulse * PI) * 0.032 * _pulse
-	var z := zoom * (1.0 + pulse_mod)
-	var offset := _anchor + Vector2(0.0, -3.0 * sin(_pulse * PI) * _pulse)
+	var z := zoom
+	var offset := _anchor
 	if _shake_t > 0.0:
 		offset.y += sin(_shake_t / 0.22 * PI * 3.0) * _shake_amp
 	world.scale = Vector2(z, z)
@@ -131,7 +159,6 @@ func pan() -> Vector2:
 
 func reset() -> void:
 	_has_ref = false
-	_pulse = 0.0
 	_shake_t = 0.0
 
 

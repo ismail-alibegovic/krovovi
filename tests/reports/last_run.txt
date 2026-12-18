@@ -48,6 +48,18 @@ PASS  test_route.gd :: test_route_passes_tuning_validation
 PASS  test_route.gd :: test_steps_are_cardinal_and_positive_gap
 PASS  test_route.gd :: test_tap_is_always_too_short
 PASS  test_route.gd :: test_varied_distances_and_directions
+PASS  test_endless_course.gd :: test_physical_margin_from_every_rim_corner
+PASS  test_endless_course.gd :: test_seed_replays_and_varies
+PASS  test_progression.gd :: test_city_and_costumes_do_not_change_jump_geometry
+PASS  test_progression.gd :: test_interrupt_and_corrupt_active_slot_recovers_prior_snapshot
+PASS  test_progression.gd :: test_no_ads_first_unlock_and_idempotent_purchase
+PASS  test_progression.gd :: test_superseded_run_cannot_award_and_two_corrupt_slots_fail_closed
+PASS  test_challenges.gd :: test_achievement_catalog_keys_unique_and_complete_in_both_locales
+PASS  test_challenges.gd :: test_daily_award_once_attempt_replay_clock_rollback_and_save_reload
+PASS  test_challenges.gd :: test_five_weekly_goals_allow_one_award_each
+PASS  test_challenges.gd :: test_preserves_m2_inventory_and_migrates_counts_only_once
+PASS  test_challenges.gd :: test_superseded_week_and_friend_code_never_pay
+PASS  test_challenges.gd :: test_utc_midnight_and_monday_boundaries
 PASS  test_frame_rate.gd :: test_analytic_landing_does_not_drift_with_frame_rate
 PASS  test_frame_rate.gd :: test_charge_clamps_at_maximum_hold
 PASS  test_frame_rate.gd :: test_distance_for_identical_charge_time_is_identical_at_any_fps
@@ -75,4 +87,4 @@ PASS  test_localization.gd :: test_supported_languages
 PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
 
-76 tests, 76 passed, 0 failed, 1157 assertions, 184 ms
+88 tests, 88 passed, 0 failed, 31202 assertions, 427 ms

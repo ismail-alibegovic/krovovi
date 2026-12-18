@@ -6,6 +6,7 @@ extends Control
 ## shift slightly with the camera pan so gameplay stays the focus.
 
 const HORIZON := 0.58
+const SKY_FADE_SHADER := preload("res://scripts/gameplay/sky_fade.gdshader")
 
 class Building:
 	var x := 0.0
@@ -45,6 +46,8 @@ var _rng := RandomNumberGenerator.new()
 
 
 var _city_id := "sarajevo"
+var _sky_fade := false
+var _sky_fade_material: ShaderMaterial
 
 
 func set_city(id: String) -> void:
@@ -52,6 +55,27 @@ func set_city(id: String) -> void:
 		return
 	_city_id = id
 	queue_redraw()
+
+
+## Sarajevo Classic/Endless decor only: dissolve the backdrop's lower matte painting
+## into the full-bleed ground plane drawn behind it. Other cities, the menu
+## and collection previews keep the original backdrop untouched.
+func set_sky_fade(enabled: bool) -> void:
+	if _sky_fade == enabled:
+		return
+	_sky_fade = enabled
+	if enabled:
+		if _sky_fade_material == null:
+			_sky_fade_material = ShaderMaterial.new()
+			_sky_fade_material.shader = SKY_FADE_SHADER
+		material = _sky_fade_material
+	else:
+		material = null
+	queue_redraw()
+
+
+func is_sky_fade_enabled() -> bool:
+	return _sky_fade
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,6 +250,11 @@ func _draw() -> void:
 	_draw_hills(w, horizon)
 	_draw_ground_haze(w, h, horizon)
 	for i in _layers.size():
+		# Sarajevo Classic/Endless decor: keep only the far, hazy skyline layer so the
+		# hand-drawn ridge/hillside silhouette carries the horizon instead of
+		# big generic skyline blocks crowding the foreground roofs.
+		if _sky_fade and i > 0:
+			continue
 		_draw_layer(_layers[i], i, w, h, horizon)
 		if i == 1:
 			_draw_city_landmark(w, horizon)

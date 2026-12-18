@@ -31,7 +31,7 @@ func _draw() -> void:
 		return
 	if not _puffs.is_empty():
 		_draw_smoke()
-	if not _bulbs.is_empty():
+	if not _bulbs.is_empty() and roof.def.city_detail != "paris":
 		_draw_twinkle()
 
 

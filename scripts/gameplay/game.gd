@@ -22,6 +22,14 @@ const EARLY_EDGE_RELIEF := 0.14
 var route_id: String = "main"
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
+# The authoritative simulation still holds the same 2+2 sequence. A separate
+# render-only runway extends ahead; new nodes appear well outside the frame.
+const VISUAL_AHEAD := 20
+var _preview_roofs: Dictionary = {}
+var _preview_tail_state := 0
+var _retired_roofs: Array[Rooftop] = []
+var stream_visible_insertions := 0
+var stream_visible_removals := 0
 const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
@@ -48,7 +56,6 @@ const PERFECT_HOLD := 0.62
 const TEETER_TIME := 0.9
 const FALL_TIME := 1.02
 const CELEBRATE_TIME := 1.75
-const CAMERA_DELAY := 0.3
 
 var tuning: JumpTuning
 var route_manager: RouteManager
@@ -56,6 +63,9 @@ var score := ScoreManager.new()
 var camera := CameraRig.new()
 var input: InputController
 var world: Node2D
+const SARAJEVO_GROUND = preload("res://scripts/gameplay/sarajevo_ground.gd")
+var sarajevo_ground_enabled := true
+var _sarajevo_ground: Node2D
 var fx: FeedbackFx
 
 var rooftops: Array[Rooftop] = []
@@ -142,6 +152,7 @@ func set_view_size(view: Vector2) -> void:
 	_configure_camera(view)
 	if _active:
 		camera.set_target(_camera_roofs(), true)
+		camera.ensure_roofs_visible(_camera_roofs())
 		camera.apply(world)
 
 
@@ -186,6 +197,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	cat.set_costume(_run_cat, _run_scarf)
 	_collection_run = Collection.reserve_run() if route_id != "friend" else 0
 	_clear_world()
+	stream_visible_insertions = 0
+	stream_visible_removals = 0
 	score.reset()
 	index = 0
 	state = State.IDLE
@@ -225,6 +238,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		route_manager = RouteManager.new(route)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
+
 	rooftops[1].set_jump_target(true)
 	current_ground = rooftops[0].geometry.landing_center
 	cat.rotation = 0.0
@@ -240,7 +254,10 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	camera.reset()
 	_configure_camera(get_viewport_rect().size)
 	camera.set_target(_camera_roofs(), true)
+	camera.ensure_roofs_visible(_camera_roofs())
 	camera.apply(world)
+	_sync_visual_runway(true)
+	_sync_sarajevo_ground()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
@@ -252,18 +269,112 @@ func _roof(absolute_index: int) -> Rooftop:
 	return rooftops[relative] if relative >= 0 and relative < rooftops.size() else null
 
 
-func _add_roof(geometry: RooftopGeometry) -> void:
+func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
+	# Separate visual samples; do not replace the authoritative roof definition.
+	if city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
+		if geometry.step_index == (3 if route_id == "main" else 0):
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
+		elif geometry.step_index == 2:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.BAZAAR
+		elif geometry.step_index == 4:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.AVLIJA
+		elif geometry.step_index == 5:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.DOKSAT
+		elif geometry.step_index == 6:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.TOWNHOUSE
 	world.add_child(roof)
+	roof.setup(geometry)
 	if city_id != "sarajevo":
-		roof.setup(geometry)
 		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
-	else:
-		roof.setup(geometry)
-	roof.z_index = 100 + (rooftops.size() - 2) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
-	rooftops.append(roof)
 	roof.set_jump_target(false)
+	return roof
+
+
+func _add_roof(geometry: RooftopGeometry) -> void:
+	var roof: Rooftop = _preview_roofs.get(geometry.step_index)
+	if roof == null:
+		roof = _make_roof(geometry)
+	else:
+		# Hand the existing picture to the original generator without rebuilding
+		# the facade, moving its child nodes, or creating a second roof.
+		_preview_roofs.erase(geometry.step_index)
+		roof.geometry = geometry
+		roof.position = Iso.project(geometry.center, geometry.elevation)
+	roof.z_index = 120 + (geometry.step_index - _first_roof) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	rooftops.append(roof)
+
+
+func _sync_visual_runway(initial: bool = false) -> void:
+	if course == null or rooftops.is_empty():
+		return
+	var ghost := EndlessCourse.new(course.seed_value)
+	ghost._state = course._state
+	var geometry: RooftopGeometry = rooftops.back().geometry
+	if not _preview_roofs.is_empty():
+		var furthest := int(_preview_roofs.keys().max())
+		var tail: Rooftop = _preview_roofs[furthest]
+		geometry = tail.geometry
+		ghost._state = _preview_tail_state
+	var limit := mini(index + VISUAL_AHEAD, _challenge_total) if _challenge_total > 0 else index + VISUAL_AHEAD
+	while geometry.step_index < limit:
+		geometry = ghost.next(geometry, tuning)
+		if geometry == null:
+			break
+		if not _preview_roofs.has(geometry.step_index):
+			var roof := _make_roof(geometry)
+			if not initial and camera.roof_intersects_view(geometry):
+				stream_visible_insertions += 1
+			_preview_roofs[geometry.step_index] = roof
+	_preview_tail_state = ghost._state
+	_stream_layers()
+
+
+func _stream_layers() -> void:
+	for roof in rooftops:
+		roof.z_index = 120 + (roof.geometry.step_index - _first_roof) * 2
+	for roof: Rooftop in _preview_roofs.values():
+		roof.z_index = 120 + (roof.geometry.step_index - _first_roof) * 2
+	for roof in _retired_roofs:
+		roof.z_index = 120 + (roof.geometry.step_index - _first_roof) * 2
+
+
+func _sync_sarajevo_ground() -> void:
+	var enabled := sarajevo_ground_enabled and city_id == "sarajevo" and route_id in ["main", "endless"] and ranked_ticket.is_empty()
+	if not enabled:
+		return
+	if _sarajevo_ground == null or not is_instance_valid(_sarajevo_ground):
+		_sarajevo_ground = SARAJEVO_GROUND.new()
+		_sarajevo_ground.name = "SarajevoGround"
+		world.add_child(_sarajevo_ground)
+		world.move_child(_sarajevo_ground, 0)
+	var ground_roofs: Array[RooftopGeometry] = []
+	if course == null and route_manager != null:
+		ground_roofs = route_manager.roofs.duplicate()
+	else:
+		for roof: Rooftop in rooftops:
+			ground_roofs.append(roof.geometry)
+		# Keep the cobbled patch tied to nearby procedural roofs. Distant preview
+		# roofs are only art prefetch; including all of them would pave far beyond
+		# the visible run and create a huge decorative hull.
+		for roof: Rooftop in _preview_roofs.values():
+			if roof.geometry.step_index <= index + 4:
+				ground_roofs.append(roof.geometry)
+	ground_roofs.sort_custom(func(a: RooftopGeometry, b: RooftopGeometry) -> bool: return a.step_index < b.step_index)
+	_sarajevo_ground.configure(ground_roofs)
+
+
+func _cull_retired_roofs() -> void:
+	# Removing an offscreen facade changes neither the view nor the landing data.
+	for i in range(_retired_roofs.size() - 1, -1, -1):
+		var roof := _retired_roofs[i]
+		if camera.roof_screen_bounds(roof.geometry).end.y < -96.0:
+			if camera.roof_intersects_view(roof.geometry):
+				stream_visible_removals += 1
+			_retired_roofs.remove_at(i)
+			world.remove_child(roof)
+			roof.queue_free()
 
 
 func _extend_endless() -> bool:
@@ -279,13 +390,15 @@ func _extend_endless() -> bool:
 func _advance_endless() -> bool:
 	while _first_roof < index - ENDLESS_BEHIND:
 		var old: Rooftop = rooftops.pop_front()
-		world.remove_child(old)
-		old.queue_free()
+		_retired_roofs.append(old)
 		_first_roof += 1
 	if index % REBASE_INTERVAL == 0:
 		var shift := _roof(index).geometry.center
 		var pixels := Iso.project(shift)
-		for roof in rooftops:
+		var shifted: Array = rooftops.duplicate()
+		shifted.append_array(_preview_roofs.values())
+		shifted.append_array(_retired_roofs)
+		for roof: Rooftop in shifted:
 			roof.geometry.center -= shift
 			roof.geometry.landing_rect.position -= shift
 			roof.geometry.landing_center -= shift
@@ -293,9 +406,11 @@ func _advance_endless() -> bool:
 		current_ground -= shift
 		camera.translate_origin(pixels)
 		fx.translate_origin(pixels)
-	for i in rooftops.size():
-		rooftops[i].z_index = 100 + i * 2
-	return _extend_endless()
+	var valid := _extend_endless()
+	_sync_visual_runway()
+	_sync_sarajevo_ground()
+	_cull_retired_roofs()
+	return valid
 
 
 func _total_jumps() -> int:
@@ -349,6 +464,16 @@ func set_paused(paused: bool) -> void:
 
 
 func _clear_world() -> void:
+	if is_instance_valid(_sarajevo_ground):
+		_sarajevo_ground.hide()
+		_sarajevo_ground.queue_free()
+	_sarajevo_ground = null
+	for old: Rooftop in _preview_roofs.values():
+		old.queue_free()
+	_preview_roofs.clear()
+	for old in _retired_roofs:
+		old.queue_free()
+	_retired_roofs.clear()
 	for r in rooftops:
 		if is_instance_valid(r):
 			r.queue_free()
@@ -463,6 +588,7 @@ func _launch_jump() -> void:
 	state = State.AIRBORNE
 	state_time = 0.0
 	cat.set_charge(0.0)
+	cat.flight_progress = 0.0
 	cat.set_state(Cat.State.TAKEOFF)
 	Audio.stop_charge()
 	Audio.play_sfx("takeoff", 0.05, -3.0, 0.95 + 0.2 * tuning.distance_norm(distance))
@@ -473,6 +599,7 @@ func _launch_jump() -> void:
 func _update_airborne(delta: float) -> void:
 	_flight_t += delta
 	var k := clampf(_flight_t / _flight_time, 0.0, 1.0)
+	cat.flight_progress = k
 	var arc := JumpCalculator.arc_point(_flight_from, _flight_dir, _flight_dist, _flight_apex, k)
 	var ground: Vector2 = arc["ground"]
 	var z: float = arc["z"]
@@ -540,7 +667,6 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		cat.set_state(Cat.State.PERFECT)
 		Audio.play_landing(true)
 		Audio.play_sfx("perfect", 0.03, -2.0)
-		camera.pulse(1.0)
 		fx.dust(feet, 1.0)
 		fx.perfect(feet + Vector2(0, -8))
 	else:
@@ -560,7 +686,6 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		Audio.play_sfx("perfect_combo", 0.02, -1.0)
 		fx.bonus_confetti(feet + Vector2(0.0, -16.0))
 		fx.popup(Loc.t("feedback.gain", [bonus]), feet + Vector2(74.0, -78.0), Pal.CREAM, 30, 0.12)
-		camera.pulse(0.8)
 	Audio.haptic("perfect" if perfect else "landing")
 
 	# Live best announcement.
@@ -584,11 +709,12 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	if perfect:
 		perfect_feedback.emit(streak_count, bonus)
 
-	# Move the camera once the landing pose has settled.
+	# Start the glide at contact, not after the player can already charge.
 	if _at_route_end():
 		_cam_pending = 0.34
 	else:
-		_cam_pending = CAMERA_DELAY
+		_cam_pending = -1.0
+		camera.set_target(_camera_roofs())
 	_refresh_hints()
 
 
@@ -670,6 +796,9 @@ func _process(delta: float) -> void:
 			if state_time >= CELEBRATE_TIME:
 				_finish_run("complete", true)
 
+	if state == State.IDLE or state == State.CHARGING:
+		camera.ensure_roofs_visible(_camera_roofs())
+	_cull_retired_roofs()
 	camera.apply(world)
 
 
@@ -697,7 +826,6 @@ func _start_celebration() -> void:
 	state = State.CELEBRATING
 	state_time = 0.0
 	cat.set_state(Cat.State.CELEBRATE)
-	camera.pulse(1.0)
 	Audio.play_sfx("complete", 0.0, -1.0)
 	fx.bonus_confetti(Iso.project(current_ground, _current_elevation()) + Vector2(0.0, -30.0))
 	Audio.haptic("perfect")
