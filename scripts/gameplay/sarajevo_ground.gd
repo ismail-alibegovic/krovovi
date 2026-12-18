@@ -1,140 +1,228 @@
 extends Node2D
-## Finishing detail for Classic Sarajevo only. The ground is projected by the
-## same Iso transform as the approved roofs. This is not a renderer or route.
-const GRADE := -2.62
-const PAVING := Color("67615b")
-const JOINT := Color("544e4b")
-const CURB := Color("84766a")
-const CORE := Color("3b393e")
+## Decor only. No input or references to the camera, route, player or random generator.
+## Keep the production configure signature, so this replaces only the existing ground.
+const GRADE := -2.58
+const STEP := 0.32
+const EARTH := Color("504a48")
+const GROUND_DARK := Color("2a2d3a")
+const SETT := Color("7a6d60")
+const MORTAR := Color("4f4b4b")
+const CURB := Color("978472")
 var houses: Array[Dictionary] = []
-var passages: Array[Rect2] = []
-var junctions: Array[Rect2] = []
+var streets: Dictionary = {}
+var walkways: Dictionary = {}
+var trees: Array[Vector2] = []
+var lamps: Array[Vector2] = []
+var limits: Rect2
 
 
 func configure(roofs: Array[RooftopGeometry]) -> void:
+	houses.clear()
+	streets.clear()
+	walkways.clear()
+	trees.clear()
+	lamps.clear()
 	if roofs.is_empty():
+		queue_redraw()
 		return
 	for r in roofs:
 		var size := Vector2(r.def.width,r.def.depth)
-		var foot := Rect2(r.center-size*.5,size)
-		houses.append({"foot":foot, "depth":r.def.facade_depth, "height":r.elevation, "stone":r.def.wall_color})
-	for i in range(1, houses.size()):
-		var a: Rect2 = houses[i-1].foot
-		var b: Rect2 = houses[i].foot
+		var box := Rect2(r.center-size*.5,size)
+		if houses.is_empty():
+			limits = box
+		else:
+			limits = limits.merge(box)
+		houses.append({"rect":box,"wall":r.def.wall_color,"depth":r.def.facade_depth,"z":r.elevation})
+	# Connect each cross-alley to its two eaves. The eave strips connect to the
+	# next corner on the same street; no grey apron is painted per building.
+	for data in houses:
+		var r: Rect2 = data.rect
+		_raster(Rect2(r.position.x-.32, r.end.y+.06, r.size.x+.72, .54), walkways)
+		_raster(Rect2(r.end.x+.06, r.position.y-.28, .53, r.size.y+.67), walkways)
+	for i in range(1,houses.size()):
+		var a: Rect2 = houses[i-1].rect
+		var b: Rect2 = houses[i].rect
 		var shift := b.get_center()-a.get_center()
-		var cross := absf(shift.x) > absf(shift.y)
-		if cross and absf(shift.y) < .1:
-			var right := b if shift.x>0 else a
-			var left := a if shift.x>0 else b
-			var gap := right.position.x-left.end.x
-			if gap > .28 and gap < 4.25:
-				var start := maxf(left.position.y,right.position.y)-.23
-				var end := maxf(left.end.y,right.end.y)
-				var width := minf(gap-.12,1.25)
-				var x := left.end.x+(gap-width)*.5
-				passages.append(Rect2(x,start,width,end-start+.92))
-				junctions.append(Rect2(left.position.x,end+.23,right.end.x-left.position.x,.69))
-		elif not cross and absf(shift.x) < .1:
-			var front := b if shift.y>0 else a
-			var back := a if shift.y>0 else b
-			var gap := front.position.y-back.end.y
-			if gap > .28 and gap < 4.25:
-				var start := maxf(front.position.x,back.position.x)-.23
-				var end := maxf(front.end.x,back.end.x)
-				var width := minf(gap-.12,1.25)
-				var y := back.end.y+(gap-width)*.5
-				passages.append(Rect2(start,y,end-start+.92,width))
-				junctions.append(Rect2(end+.23,back.position.y,.69,front.end.y-back.position.y))
+		if absf(shift.x)>absf(shift.y) and absf(shift.y)<.1:
+			var l := a if shift.x>0 else b
+			var r := b if shift.x>0 else a
+			var space := r.position.x-l.end.x
+			if space < .35:
+				continue
+			var y0 := minf(l.position.y,r.position.y)-.72
+			var y1 := maxf(l.end.y,r.end.y)+1.48
+			_raster(Rect2(l.end.x-.12,y0,space+.24,y1-y0),streets)
+			_raster(Rect2(l.position.x-.26,y1-.98,r.end.x-l.position.x+.93,.82),streets)
+			_prop(Vector2(l.end.x+.30, y1-.94), false, i)
+			_prop(Vector2(r.position.x-.18, y1+.36), true, i)
+		elif absf(shift.x)<.1:
+			var n := a if shift.y>0 else b
+			var s := b if shift.y>0 else a
+			var space := s.position.y-n.end.y
+			if space < .35:
+				continue
+			var x0 := minf(n.position.x,s.position.x)-.63
+			var x1 := maxf(n.end.x,s.end.x)+1.50
+			_raster(Rect2(x0,n.end.y-.13,x1-x0,space+.24),streets)
+			_raster(Rect2(x1-.98,n.position.y-.24,.82,s.end.y-n.position.y+.92),streets)
+			_prop(Vector2(x1-.92,n.end.y+.28), false, i)
+			_prop(Vector2(x1+.30,s.position.y-.28), true, i)
 	queue_redraw()
+
+
+func _prop(pos: Vector2, tree: bool, i: int) -> void:
+	if tree and i%3 != 1:
+		return
+	if not tree and i%2 != 0:
+		return
+	if _inside_house(pos,.42):
+		return
+	if tree:
+		trees.append(pos)
+	else:
+		lamps.append(pos)
+
+
+func _inside_house(p: Vector2, margin: float = 0.0) -> bool:
+	for h in houses:
+		var r: Rect2 = h.rect
+		if r.grow(margin).has_point(p):
+			return true
+	return false
+
+
+func _raster(rect: Rect2, cells: Dictionary) -> void:
+	for y in range(floori(rect.position.y/STEP), ceili(rect.end.y/STEP)):
+		for x in range(floori(rect.position.x/STEP), ceili(rect.end.x/STEP)):
+			var key := Vector2i(x,y)
+			var pos := (Vector2(key)+Vector2(.5,.5))*STEP
+			if rect.has_point(pos) and not _inside_house(pos,-.08):
+				cells[key] = true
 
 
 func _p(p: Vector2, z: float = GRADE) -> Vector2:
 	return Iso.project(p,z)
 
 
-func _corners(r: Rect2) -> PackedVector2Array:
-	return PackedVector2Array([_p(r.position),_p(Vector2(r.end.x,r.position.y)),_p(r.end),_p(Vector2(r.position.x,r.end.y))])
-
-
-func _tile(r: Rect2, c: Color) -> void:
-	draw_colored_polygon(_corners(r),c)
+func _tile(rect: Rect2, col: Color) -> void:
+	var a := rect.position
+	var b := rect.end
+	draw_colored_polygon(PackedVector2Array([_p(a),_p(Vector2(b.x,a.y)),_p(b),_p(Vector2(a.x,b.y))]), col)
 
 
 func _draw() -> void:
 	if houses.is_empty():
 		return
-	# Soft terrain apron, connecting the same contiguous plots to the hillside.
-	# Alpha belongs to the outer margin only; the passages have no floating sides.
-	for d in houses:
-		var f: Rect2 = d.foot
-		_plot(f.grow(.55),1.45)
-	for r in passages:
-		_plot(r.grow(.48),.63)
-	for r in junctions:
-		_plot(r.grow(.33),.49)
-	for d in houses:
-		var f: Rect2 = d.foot
-		_paving(Rect2(Vector2(f.position.x,f.end.y-.12),Vector2(f.size.x+.28,.47)),false)
-		_paving(Rect2(Vector2(f.end.x-.12,f.position.y),Vector2(.46,f.size.y+.25)),false)
-	for r in junctions:
-		_paving(r,false)
-	for r in passages:
-		_paving(r,true)
-	for d in houses:
-		_at_foot(d)
+	_terrain()
+	for key: Vector2i in streets:
+		_sett(key, false)
+	for key: Vector2i in walkways:
+		_sett(key, true)
+	for data in houses:
+		_foundation(data)
+	for pos in lamps:
+		_lamp(pos)
+	for pos in trees:
+		_tree(pos)
 
 
-func _plot(r: Rect2, feather: float) -> void:
-	# Broad feather wraps all four sides, so no outlines terminate over empty sky.
-	var inner := _corners(r)
-	var out := _corners(r.grow(feather))
-	draw_colored_polygon(inner,CORE)
-	var clear := Color(CORE,0)
-	for i in 4:
-		var j := (i+1)%4
-		draw_polygon(PackedVector2Array([inner[i],inner[j],out[j],out[i]]),
-			PackedColorArray([CORE,CORE,clear,clear]))
+func _terrain() -> void:
+	# A single continuous apron for the block: weighted edges let it recede, but
+	# leave solid ground under and between the buildings, with no per-plot seams.
+	var footprint := PackedVector2Array()
+	for data in houses:
+		var box: Rect2 = data.rect
+		box = box.grow(.92)
+		for uv in [box.position,Vector2(box.end.x,box.position.y),box.end,Vector2(box.position.x,box.end.y)]:
+			footprint.append(_p(uv))
+	var outline := Geometry2D.convex_hull(footprint)
+	if outline.size() < 4:
+		return
+	outline.resize(outline.size()-1)
+	var middle := Vector2.ZERO
+	for pt in outline:
+		middle += pt / float(outline.size())
+	var interior := Color(EARTH.lerp(GROUND_DARK,.43), .84)
+	var clear := Color(GROUND_DARK,0)
+	draw_colored_polygon(outline,interior)
+	for i in outline.size():
+		var j := (i+1)%outline.size()
+		var a := outline[i]
+		var b := outline[j]
+		if a.distance_squared_to(b) < 0.001:
+			continue
+		var oa := middle + (a-middle)*1.25
+		var ob := middle + (b-middle)*1.25
+		draw_polygon(PackedVector2Array([a,b,ob,oa]),PackedColorArray([interior,interior,clear,clear]))
+	# Small paved forecourts at door thresholds. Darker and less contrast than roofs.
+	for data in houses:
+		var r: Rect2 = data.rect
+		_tile(Rect2(r.position.x+.16,r.end.y-.21,r.size.x*.69,.35),EARTH.lightened(.10))
+		_tile(Rect2(r.end.x-.05,r.position.y+.23,.30,r.size.y*.64),EARTH.lightened(.032))
 
 
-func _paving(r: Rect2, primary: bool) -> void:
-	_tile(r,JOINT)
-	var step := Vector2(.39,.47)
-	for row in ceili(r.size.y/step.y):
-		var y := r.position.y+row*step.y
-		for col in range(-1,ceili(r.size.x/step.x)):
-			var x := r.position.x+col*step.x+(step.x*.5 if row%2 else 0.0)
-			var left := maxf(x,r.position.x)
-			var right := minf(x+step.x,r.end.x)
-			var h := minf(step.y,r.end.y-y)
-			if right-left < .06 or h < .06:
-				continue
-			var tint := float(posmod(row*41+col*23+row*col*9,19))/18.0
-			var colr := PAVING.darkened(.05).lerp(CURB,tint*.34)
-			if not primary:
-				colr = colr.darkened(.14)
-			_tile(Rect2(left+.015,y+.023,right-left-.032,h-.038),colr)
-	if primary:
-		var c := _corners(r)
-		for i in [1,3] if r.size.y>r.size.x else [0,2]:
-			draw_line(c[i],c[(i+1)%4],Color(CURB,.57),1.65,true)
+func _sett(key: Vector2i, sidewalk: bool) -> void:
+	var p := Vector2(key)*STEP
+	var hue := float(posmod(key.x*71+key.y*97+key.x*key.y*17,23))/22.0
+	var stone := SETT.lerp(CURB,hue*.40) if sidewalk else SETT.darkened(.08).lerp(CURB,hue*.24)
+	_tile(Rect2(p,Vector2(STEP,STEP)),MORTAR)
+	var inset := .018 if sidewalk else .023
+	_tile(Rect2(p+Vector2(inset,inset),Vector2(STEP-inset*1.7,STEP-inset*1.7)),stone)
+	if sidewalk:
+		var near_u := not walkways.has(key+Vector2i.RIGHT) and streets.has(key+Vector2i.RIGHT)
+		var near_v := not walkways.has(key+Vector2i.DOWN) and streets.has(key+Vector2i.DOWN)
+		if near_u:
+			draw_line(_p(p+Vector2(STEP,0)),_p(p+Vector2(STEP,STEP)),Color(CURB,.72),1.2,true)
+		if near_v:
+			draw_line(_p(p+Vector2(0,STEP)),_p(p+Vector2(STEP,STEP)),Color(CURB,.67),1.2,true)
 
 
-func _at_foot(d: Dictionary) -> void:
-	var f: Rect2 = d.foot
-	var drop := minf(float(d.depth),-GRADE)
-	var top := maxf(GRADE, float(d.height)-drop*.77)
-	var l := Vector2(f.position.x,f.end.y)
-	var b := f.end
-	var r := Vector2(f.end.x,f.position.y)
-	_tile(Rect2(f.position+Vector2(.08,.08),f.size+Vector2(.25,.24)),Color(.08,.07,.09,.30))
-	var wall: Color = d.stone
-	var plinth := Color("70635a").lerp(wall,.14)
-	_wall(l,b,top,plinth)
-	_wall(b,r,top,plinth.darkened(.18))
+func _foundation(data: Dictionary) -> void:
+	var r: Rect2 = data.rect
+	# Slight eastward evening shadow attaches to actual footprint, not a screen rectangle.
+	for layer in [2,1,0]:
+		var pad := float(layer)*.105
+		var shadow := Rect2(r.position+Vector2(.05,.065),r.size+Vector2(.36+pad,.30+pad))
+		_tile(shadow,Color(.065,.061,.072,.18))
+	var depth := minf(float(data.depth),-GRADE)
+	var bottom := GRADE
+	var top := maxf(bottom, float(data.z)-depth*.72)
+	var l := Vector2(r.position.x,r.end.y)
+	var b := r.end
+	var e := Vector2(r.end.x,r.position.y)
+	var c: Color = Color("897462").lerp(data.wall,.27)
+	_plinth(l,b,top,bottom,c)
+	_plinth(b,e,top,bottom,c.darkened(.19))
 
 
-func _wall(a: Vector2,b: Vector2,top: float,c: Color) -> void:
-	draw_polygon(PackedVector2Array([_p(a,top),_p(b,top),_p(b),_p(a)]),
-		PackedColorArray([Color(c,0.66),Color(c,0.66),c.darkened(.30),c.darkened(.30)]))
-	var z := minf(GRADE+.16,top)
-	draw_line(_p(a,z),_p(b,z),Color(c.darkened(.25),.84),1.05,true)
+func _plinth(a: Vector2,b: Vector2,top: float,bottom: float,c: Color) -> void:
+	draw_polygon(PackedVector2Array([_p(a,top),_p(b,top),_p(b,bottom),_p(a,bottom)]),
+		PackedColorArray([Color(c,.52),Color(c,.52),c.darkened(.37),c.darkened(.37)]))
+	for row in [0.08,.21]:
+		var z := minf(bottom+row,top)
+		draw_line(_p(a,z),_p(b,z),Color(c.darkened(.31),.63),1.15,true)
+
+
+func _lamp(g: Vector2) -> void:
+	var pos := _p(g)
+	draw_set_transform(pos,0,Vector2(1,.31))
+	for i in range(4,0,-1):
+		draw_circle(Vector2.ZERO,i*5.6,Color(.91,.57,.27,.030),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+	var tip := _p(g,GRADE+.63)
+	draw_line(pos,tip,Color("514745"),2,true)
+	draw_rect(Rect2(tip-Vector2(2.1,0.8),Vector2(4.2,4.7)),Color("bc9062"))
+	draw_colored_polygon(PackedVector2Array([tip+Vector2(-3.6,-.4),tip+Vector2(3.6,-.4),tip+Vector2(0,-3.2)]),Color("4f4744"))
+
+
+func _tree(g: Vector2) -> void:
+	var pos := _p(g)
+	draw_set_transform(pos,0,Vector2(1,.3))
+	draw_circle(Vector2(4,2),16,Color(.10,.10,.14,.22),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+	var tip := _p(g,GRADE+.52)
+	draw_line(pos,tip,Color("615049"),2.8,true)
+	for i in 8:
+		var a := float(i)*2.40
+		var p := tip+Vector2(cos(a),sin(a)*.72)*sqrt(float(i))*3.3
+		draw_circle(p,8.3-float(i%3),Color("48564a").lerp(Color("66705a"),float((i*7)%11)/16.0),true,-1,true)

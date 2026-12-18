@@ -73,11 +73,18 @@ func _run() -> void:
 	main.hud.set_pause_enabled(true)
 	main.backdrop.set_city("sarajevo")
 	game.start_run("main",SEED,1797558000)
+	main._sync_sarajevo_horizon()
 	var geometry_before: Array = []
 	for r in game.route_manager.roofs:
 		geometry_before.append([r.center.x,r.center.y,r.elevation,r.landing_rect.position.x,r.landing_rect.position.y,r.landing_rect.size.x,r.landing_rect.size.y])
 	if is_instance_valid(game._sarajevo_ground) != polish:
 		errors.append("wrong decor state")
+	elif not is_instance_valid(main.sarajevo_horizon) or main.sarajevo_horizon.get_parent() != main.backdrop:
+		errors.append("horizon missing from backdrop")
+	elif main.sarajevo_horizon.original != main.backdrop:
+		errors.append("horizon not bound to backdrop")
+	elif main.sarajevo_horizon.visible != polish:
+		errors.append("wrong horizon state")
 	else:
 		await get_tree().create_timer(.45).timeout
 		_shot("00-ready")
@@ -107,5 +114,5 @@ func _run() -> void:
 			after.append([r.center.x,r.center.y,r.elevation,r.landing_rect.position.x,r.landing_rect.position.y,r.landing_rect.size.x,r.landing_rect.size.y])
 		if geometry_before != after:
 			errors.append("authoritative geometry changed")
-	print("FINISH_REVIEW ",JSON.stringify({"polish":polish,"landed":result,"geometry":geometry_before,"error":errors}))
+	print("FINISH_REVIEW ",JSON.stringify({"polish":polish,"horizon":main.sarajevo_horizon.visible,"landed":result,"geometry":geometry_before,"error":errors}))
 	get_tree().quit(0 if errors.is_empty() and result.size()==12 else 1)
