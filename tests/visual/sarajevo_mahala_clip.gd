@@ -1,5 +1,5 @@
 extends Node
-## Capture six unchanged Classic jumps, landing on all three facade samples.
+## Capture six unchanged Classic jumps, landing on all five facade samples.
 const RUN := 6
 const SEED := 1729
 var main: Main
@@ -61,6 +61,7 @@ func _run() -> void:
 	game = main.game
 	game.start_run("main", SEED)
 	var houses := {2: Rooftop.SarajevoFacade.BAZAAR, 3: Rooftop.SarajevoFacade.MAHALA,
+		4: Rooftop.SarajevoFacade.AVLIJA, 5: Rooftop.SarajevoFacade.DOKSAT,
 		6: Rooftop.SarajevoFacade.TOWNHOUSE}
 	for i in game.route_manager.roofs.size():
 		var roof := game._roof(i)
@@ -94,7 +95,7 @@ func _run() -> void:
 		if game.index != i:
 			_checks.append("missed at %d (%s)" % [i, game._failure_reason])
 			break
-		if i in [2, 3, RUN]:
+		if i in [2, 3, 4, 5, RUN]:
 			await save_frame("%02d-landed" % i)
 		await frames(8)
 	print("C_CLIP: seed=%d rooftops=%d score=%d distance=%.3f..%.3f visible_in=%d visible_out=%d errors=%s" %

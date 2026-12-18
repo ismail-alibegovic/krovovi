@@ -15,6 +15,8 @@ func _run() -> void:
 		[2, Rooftop.SarajevoFacade.BAZAAR, "01-Bascarsija"],
 		[3, Rooftop.SarajevoFacade.MAHALA, "02-Mahala"],
 		[6, Rooftop.SarajevoFacade.TOWNHOUSE, "03-Gradska-kuca"],
+		[4, Rooftop.SarajevoFacade.AVLIJA, "04-Avlija"],
+		[5, Rooftop.SarajevoFacade.DOKSAT, "05-Doksat"],
 	]
 	var view := get_viewport().get_visible_rect().size
 	var bg := ColorRect.new()

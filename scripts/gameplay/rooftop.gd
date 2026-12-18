@@ -7,7 +7,7 @@ extends Node2D
 
 var def: RooftopDef
 var geometry: RooftopGeometry
-enum SarajevoFacade { NONE, MAHALA, BAZAAR, TOWNHOUSE }
+enum SarajevoFacade { NONE, MAHALA, BAZAAR, TOWNHOUSE, AVLIJA, DOKSAT }
 var sarajevo_facade := SarajevoFacade.NONE
 var _rng := RandomNumberGenerator.new()
 var _motion: RooftopMotion
@@ -64,6 +64,8 @@ func _ready() -> void:
 
 
 func _ensure_motion() -> void:
+	if sarajevo_facade in [SarajevoFacade.AVLIJA, SarajevoFacade.DOKSAT]:
+		return # These two roofs replace the old style-specific decorative prop.
 	if def == null or _motion != null and is_instance_valid(_motion):
 		return
 	if def.style == RooftopDef.Style.FLAT_CHIMNEY or def.style == RooftopDef.Style.GARDEN:
@@ -161,7 +163,17 @@ func _draw() -> void:
 		SarajevoFacade.MAHALA: _draw_mahala_facade()
 		SarajevoFacade.BAZAAR: _draw_bazaar_facade()
 		SarajevoFacade.TOWNHOUSE: _draw_sarajevo_townhouse_facade()
+		SarajevoFacade.AVLIJA: _draw_avlija_facade()
+		SarajevoFacade.DOKSAT: _draw_doksat_facade()
 		_: _draw_facade()
+	if sarajevo_facade == SarajevoFacade.AVLIJA:
+		_draw_sarajevo_roof_material(false)
+		_draw_rim()
+		return
+	if sarajevo_facade == SarajevoFacade.DOKSAT:
+		_draw_sarajevo_roof_material(true)
+		_draw_rim()
+		return
 	_draw_top_base()
 	match def.style:
 		RooftopDef.Style.TERRACOTTA:
@@ -544,6 +556,134 @@ func _townhouse_window(x: float, y: float, half: float, h: float, lit: bool, sto
 	draw_rect(Rect2(x - half + 0.7, y + h * 0.53, half * 2.0 - 1.4, 2.5), dark)
 	draw_rect(Rect2(x - half - 2.0, y + h + 2.2, half * 2.0 + 4.0, 5), stone.lightened(0.18))
 	draw_rect(Rect2(x - half - 1.8, y + h + 7.2, half * 2.0 + 3.6, 2.2), dark)
+
+
+## Light stone courtyard wall and low heavy timber gate. Everything is
+## drawn inside the original facade. The roof above remains one clear plane.
+func _draw_avlija_facade() -> void:
+	var c := _top_corners()
+	var dusk := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(c.L, c.B, Color("cbbba4"), dusk)
+	_draw_wall_fade(c.B, c.R, Color("998976"), dusk)
+	for side in 2:
+		var front := side == 0
+		draw_set_transform_matrix(_sarajevo_wall_plane(side, 0.90))
+		var stone := Color("c0ac91") if front else Color("9b8b77")
+		var light := stone.lightened(0.14)
+		var dark := Color("534139") if front else Color("43352e")
+		var wood := Color("72513e") if front else Color("5c4030")
+		draw_rect(Rect2(0, 17, 100, 166), stone.lightened(0.07))
+		for i in 60:
+			var u := float((i * 37) % 96) + 1.5
+			var v := 43.0 + float((i * 47) % 130)
+			draw_rect(Rect2(u, v, 0.75 + float(i % 4) * 0.38, 1.2 + float(i % 3)), _a(dark, 0.10))
+		draw_rect(Rect2(0, 19, 100, 13), stone.darkened(0.20))
+		draw_rect(Rect2(0, 19, 100, 3.0), light)
+		draw_rect(Rect2(0, 28, 100, 4.0), _a(dark, 0.44))
+		_mahala_masonry(stone, 181.0, 4)
+		if front:
+			draw_colored_polygon(_mahala_arch_path(46, 24, 132, 54, 237), stone.darkened(0.24))
+			draw_colored_polygon(_mahala_arch_path(46, 21, 133, 48, 233), light)
+			draw_colored_polygon(_mahala_arch_path(46, 17.3, 136, 39, 232), dark)
+			draw_colored_polygon(_mahala_arch_path(46, 15.4, 138, 37, 229), wood)
+			for j in range(1, 9):
+				var b := -14.0 + float(j) * 3.2
+				var crown := 138.0 - 36.0 * sqrt(maxf(0, 1.0 - pow(b / 15.1, 2)))
+				draw_rect(Rect2(46.0 + b, crown, 0.63, 228.0 - crown), dark)
+			draw_rect(Rect2(44.9, 104, 1.7, 125), dark)
+			draw_rect(Rect2(31, 172, 30, 4.4), dark.lightened(0.08))
+			draw_rect(Rect2(43.6, 174, 1.45, 8.5), Color("d8a976"))
+			draw_rect(Rect2(47.4, 174, 1.45, 8.5), Color("d8a976"))
+			_mahala_vine(85.0, 198.0)
+		else:
+			for x in [29.0, 70.0]:
+				_mahala_window(Rect2(x - 5.7, 75, 11.4, 55), true, dark, wood.lightened(0.28))
+			_mahala_vine(12.0, 195.0)
+			_mahala_vine(80.0, 211.0)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Different silhouette from the approved Mahala: a single enclosed timber
+## bay on the corner, with open plaster spanning the rest of each wall.
+func _draw_doksat_facade() -> void:
+	var c := _top_corners()
+	var dusk := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(c.L, c.B, Color("c8b99b"), dusk)
+	_draw_wall_fade(c.B, c.R, Color("a28d77"), dusk)
+	for side in 2:
+		var front := side == 0
+		var face := _sarajevo_wall_plane(side, 0.90)
+		draw_set_transform_matrix(face)
+		var plaster := Color("d0b899") if front else Color("a58b75")
+		var fir := Color("77503a") if front else Color("5d3c31")
+		var dark := Color("422b26") if front else Color("362723")
+		var frame := Color("af855e") if front else Color("927053")
+		draw_rect(Rect2(0, 16, 100, 197), plaster)
+		_mahala_masonry(plaster, 211.0, 2)
+		draw_rect(Rect2(0, 20, 100, 9), dark)
+		draw_rect(Rect2(0, 20, 100, 2.9), fir.lightened(0.18))
+		var left := 51.0 if front else 0.0
+		var right := 100.0 if front else 65.0
+		draw_rect(Rect2(left - 1.0, 103, right - left + 1.0, 40), _a(dark, 0.25))
+		var ornament := face
+		ornament.origin += Vector2(-1.1 if front else 1.1, 3.0)
+		draw_set_transform_matrix(ornament)
+		draw_rect(Rect2(left, 38, right - left, 84), fir)
+		draw_rect(Rect2(left, 34, right - left, 10), dark)
+		draw_rect(Rect2(left, 111, right - left, 12), dark)
+		draw_rect(Rect2(left, 113, right - left, 2.6), frame)
+		for i in range(1, 15):
+			var x := lerpf(left, right, float(i) / 15.0)
+			draw_rect(Rect2(x, 44, 0.41, 66), _a(dark, 0.48))
+		for i in 2:
+			var x := lerpf(left + 4.5, right - 4.5, float(i + 1) / 3.0)
+			_mahala_window(Rect2(x - 7.3, 49, 14.6, 52), true, dark, frame)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 2.6, 122), Vector2(x + 2.6, 122),
+				Vector2(x + 0.9, 139), Vector2(x - 1.0, 143)]), dark)
+		draw_set_transform_matrix(face)
+		_mahala_window(Rect2(16.0 if front else 79.0, 59, 12.0, 49), false, dark, frame)
+		_mahala_window(Rect2(14.0 if front else 70.0, 152, 13.0, 44), true, dark, frame)
+		_mahala_planter(20.0 if front else 77.0, 196.0, fir)
+		if front:
+			_mahala_door(dark, fir, plaster, frame)
+			_mahala_window(Rect2(76.0, 153, 12.0, 45), false, dark, frame)
+		else:
+			_mahala_window(Rect2(29.0, 153, 12.0, 45), false, dark, frame)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Flat stone slabs versus dark slate strips. Patterning is entirely
+## coplanar and kept inside the real top bounds, leaving the landing marker
+## at the authoritative centre with the same intensity and world position.
+func _draw_sarajevo_roof_material(slate: bool) -> void:
+	var r := def.top_rect_local()
+	var base := Color("58646c") if slate else Color("b5a697")
+	draw_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
+	var row_h := 0.34 if slate else 0.67
+	var cell_w := 0.75 if slate else 1.05
+	var rows := ceili(r.size.y / row_h)
+	var cols := ceili(r.size.x / cell_w) + 2
+	for row in rows:
+		var y := r.position.y + float(row) * row_h
+		for col in cols:
+			var x := r.position.x + (float(col) - 0.5 * float(row % 2)) * cell_w
+			var cell := _clipped_cell(r, x + 0.012, x + cell_w - 0.016, y + 0.012, y + row_h - 0.015)
+			if cell.size() < 4:
+				continue
+			var tone := float((row * 53 + col * 17) % 9) / 8.0
+			var tile := base.lerp(base.lightened(0.17), tone).lerp(base.darkened(0.28), 0.11)
+			draw_colored_polygon(cell, tile)
+			draw_polyline(PackedVector2Array([cell[0], cell[1]]), _a(base.darkened(0.34), 0.63), 1.02, true)
+			if not slate:
+				draw_polyline(PackedVector2Array([cell[1], cell[2], cell[3]]), _a(base.lightened(0.25), 0.53), 0.98, true)
+	# Shallow colour trim, no added height or non-walkable obstacles.
+	for band in [
+		Rect2(r.position, Vector2(r.size.x, 0.135)),
+		Rect2(r.position, Vector2(0.135, r.size.y))]:
+		draw_colored_polygon(_clipped_cell(r, band.position.x, band.end.x, band.position.y, band.end.y),
+			base.darkened(0.20) if slate else Color("966750"))
+	var marker := geometry.landing_center - geometry.center
+	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.66), base.darkened(0.25), Pal.CREAM)
 
 
 func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:

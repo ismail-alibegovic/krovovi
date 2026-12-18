@@ -273,6 +273,10 @@ func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
 		elif geometry.step_index == 2:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.BAZAAR
+		elif geometry.step_index == 4:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.AVLIJA
+		elif geometry.step_index == 5:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.DOKSAT
 		elif geometry.step_index == 6:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.TOWNHOUSE
 	world.add_child(roof)

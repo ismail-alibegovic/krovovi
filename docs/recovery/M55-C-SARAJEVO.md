@@ -45,3 +45,15 @@ cat code changed. A six-jump run checks all three placements and the
 identity of every route roof definition (18 points on that run); the
 separate gallery captures those same objects without gameplay foreground
 occlusion. No production merge or publish.
+
+## Two additional playable roof treatments: avlija and doksat
+
+Classic and Sarajevo Endless have an avlija-inspired gate/stone wall (step
+4) and a timber doksat facade (step 5). They introduce a light staggered
+stone roof versus a dark slate-striped roof. In both cases the pattern is
+coplanar, clipped to the existing top rectangle, and the target stays at
+the original landing center. The treatment replaces only that tile's former
+decorative props; generator, collision, jump input/time, camera and all
+previously approved sample geometries remain unchanged. The five silhouettes
+appear in the visual gallery and the six-jump test verifies the real
+Classic route resource for each roof. Builds remain local previews only.
