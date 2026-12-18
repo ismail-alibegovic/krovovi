@@ -20,6 +20,10 @@ const CURB := Color("978472")
 const PLANE_PAD := 48.0
 const BASE_GRID := 2.4
 const PLANE_Z := -20
+# World phase of the far-plane lattice. It equals the approved Classic layout
+# (lines through the Classic plane corner), and stays fixed while Endless
+# streams roofs, so the lattice no longer slides when the hull changes.
+const GRID_PHASE := Vector2(2.2, 0.5)
 const BLEND_SHADER := preload("res://scripts/gameplay/ground_blend.gdshader")
 
 class DetailsLayer extends Node2D:
@@ -43,13 +47,28 @@ var tiles: Dictionary = {}
 var trees: Array[Vector2] = []
 var lamps: Array[Vector2] = []
 var limits: Rect2
+## Accumulated Endless rebase shift (kept as two doubles). Tile keys, cobble
+## colours and the lattice are computed in this un-rebased frame so a rebase
+## never re-quantizes or recolours the paving. Classic always uses zero.
+var origin_x := 0.0
+var origin_y := 0.0
 var _base_rect := Rect2()
 var _hull_rim := PackedVector2Array()
 var _hull_paved := PackedVector2Array()
+## Endless only: pave the union of hulls over each [member window] consecutive
+## roofs instead of one hull over all of them, so a roof entering or leaving
+## the stream only changes the paving next to that roof. 0 = one hull
+## (Classic, the approved layout).
+var window := 0
+var _rims: Array[PackedVector2Array] = []
+var _paveds: Array[PackedVector2Array] = []
+var _paved_boxes: Array[Rect2] = []
 var _details: DetailsLayer
 
 
-func configure(roofs: Array[RooftopGeometry]) -> void:
+func configure(roofs: Array[RooftopGeometry], p_origin_x: float = 0.0, p_origin_y: float = 0.0) -> void:
+	origin_x = p_origin_x
+	origin_y = p_origin_y
 	z_as_relative = false
 	z_index = PLANE_Z
 	houses.clear()
@@ -68,16 +87,19 @@ func configure(roofs: Array[RooftopGeometry]) -> void:
 			limits = box
 		else:
 			limits = limits.merge(box)
-		houses.append({"rect":box,"wall":r.def.wall_color,"depth":r.def.facade_depth,"z":r.elevation})
+		houses.append({"rect":box,"wall":r.def.wall_color,"depth":r.def.facade_depth,"z":r.elevation,"step":r.step_index})
 	# Connect each cross-alley to its two eaves. The eave strips connect to the
 	# next corner on the same street; the paved block below joins every piece.
 	for data in houses:
 		var r: Rect2 = data.rect
 		_raster(Rect2(r.position.x-.32, r.end.y+.06, r.size.x+.72, .54), walkways)
 		_raster(Rect2(r.end.x+.06, r.position.y-.28, .53, r.size.y+.67), walkways)
-	for i in range(1,houses.size()):
-		var a: Rect2 = houses[i-1].rect
-		var b: Rect2 = houses[i].rect
+	for h in range(1,houses.size()):
+		# Props alternate by route step, not by list position, so a retiring
+		# Endless roof never toggles lamps or trees on the visible block.
+		var i := int(houses[h].step)
+		var a: Rect2 = houses[h-1].rect
+		var b: Rect2 = houses[h].rect
 		var shift := b.get_center()-a.get_center()
 		if absf(shift.x)>absf(shift.y) and absf(shift.y)<.1:
 			var l := a if shift.x>0 else b
@@ -118,9 +140,11 @@ func _redraw_layers() -> void:
 		_details.queue_redraw()
 
 
-func _hull(grow: float) -> PackedVector2Array:
+func _hull(grow: float, from: int = 0, count: int = -1) -> PackedVector2Array:
 	var pts := PackedVector2Array()
-	for data in houses:
+	var last := houses.size() if count < 0 else mini(houses.size(), from+count)
+	for i in range(from, last):
+		var data: Dictionary = houses[i]
 		var box: Rect2 = (data.rect as Rect2).grow(grow)
 		pts.append(box.position)
 		pts.append(Vector2(box.end.x,box.position.y))
@@ -139,23 +163,61 @@ func _build_ground() -> void:
 	_base_rect = limits.grow(PLANE_PAD)
 	_hull_rim = _hull(1.75)
 	_hull_paved = _hull(1.05)
+	_rims.clear()
+	_paveds.clear()
+	_paved_boxes.clear()
 	tiles.clear()
-	if _hull_paved.size() < 3:
-		return
+	if window <= 0 or houses.size() <= window:
+		if _hull_paved.size() < 3:
+			return
+		_rims.append(_hull_rim)
+		_paveds.append(_hull_paved)
+	else:
+		for k in houses.size()-window+1:
+			var paved := _hull(1.05, k, window)
+			if paved.size() < 3:
+				continue
+			_rims.append(_hull(1.75, k, window))
+			_paveds.append(paved)
 	var min_p := Vector2(INF,INF)
 	var max_p := Vector2(-INF,-INF)
-	for p in _hull_paved:
-		min_p = Vector2(minf(min_p.x,p.x),minf(min_p.y,p.y))
-		max_p = Vector2(maxf(max_p.x,p.x),maxf(max_p.y,p.y))
-	for y in range(floori(min_p.y/STEP),ceili(max_p.y/STEP)):
-		for x in range(floori(min_p.x/STEP),ceili(max_p.x/STEP)):
+	for hull in _paveds:
+		var box := Rect2(hull[0], Vector2.ZERO)
+		for p in hull:
+			box = box.expand(p)
+			min_p = Vector2(minf(min_p.x,p.x),minf(min_p.y,p.y))
+			max_p = Vector2(maxf(max_p.x,p.x),maxf(max_p.y,p.y))
+		_paved_boxes.append(box)
+	for y in range(floori((min_p.y+origin_y)/STEP),ceili((max_p.y+origin_y)/STEP)):
+		for x in range(floori((min_p.x+origin_x)/STEP),ceili((max_p.x+origin_x)/STEP)):
 			var key := Vector2i(x,y)
-			var pos := (Vector2(key)+Vector2(.5,.5))*STEP
+			var pos := _cell(key)+Vector2(.5,.5)*STEP
 			if _inside_house(pos,.02):
 				continue
-			if not Geometry2D.is_point_in_polygon(pos,_hull_paved):
+			if not _in_paving(pos):
 				continue
 			tiles[key] = 2 if walkways.has(key) else (1 if streets.has(key) else 0)
+
+
+func _in_paving(pos: Vector2) -> bool:
+	for i in _paveds.size():
+		if _paved_boxes[i].has_point(pos) and Geometry2D.is_point_in_polygon(pos,_paveds[i]):
+			return true
+	return false
+
+
+## Rim band, its outline and the mortar bed under the paving, for one hull
+## (Classic) or the union of window hulls (Endless).
+func _draw_paved_bed(ci: CanvasItem, rim: Color, mortar: Color, outline: Color) -> void:
+	for hull in _rims:
+		ci.draw_colored_polygon(_hull_points(hull),rim)
+	for hull in _rims:
+		var rim_line := _hull_points(hull)
+		if rim_line.size() >= 3:
+			rim_line.append(rim_line[0])
+			ci.draw_polyline(rim_line,outline,1.6,true)
+	for hull in _paveds:
+		ci.draw_colored_polygon(_hull_points(hull),mortar)
 
 
 func _prop(pos: Vector2, tree: bool, i: int) -> void:
@@ -179,11 +241,16 @@ func _inside_house(p: Vector2, margin: float = 0.0) -> bool:
 	return false
 
 
+## Local (rebased) position of a tile corner for a world-anchored tile key.
+func _cell(key: Vector2i) -> Vector2:
+	return Vector2(float(key.x)*STEP-origin_x, float(key.y)*STEP-origin_y)
+
+
 func _raster(rect: Rect2, cells: Dictionary) -> void:
-	for y in range(floori(rect.position.y/STEP), ceili(rect.end.y/STEP)):
-		for x in range(floori(rect.position.x/STEP), ceili(rect.end.x/STEP)):
+	for y in range(floori((rect.position.y+origin_y)/STEP), ceili((rect.end.y+origin_y)/STEP)):
+		for x in range(floori((rect.position.x+origin_x)/STEP), ceili((rect.end.x+origin_x)/STEP)):
 			var key := Vector2i(x,y)
-			var pos := (Vector2(key)+Vector2(.5,.5))*STEP
+			var pos := _cell(key)+Vector2(.5,.5)*STEP
 			if rect.has_point(pos) and not _inside_house(pos,-.08):
 				cells[key] = true
 
@@ -211,20 +278,26 @@ func _draw() -> void:
 	draw_polygon(PackedVector2Array([a,b,c,d]),PackedColorArray([far,mid,near,mid]))
 	var joint := Color(GROUND_DARK,.30)
 	var shine := Color(CURB,.055)
-	var u := r.position.x
+	var u := r.position.x+_grid_offset(r.position.x,origin_x,GRID_PHASE.x)
 	while u <= r.end.x+.001:
 		var off := _p(Vector2(u,r.position.y))
 		var off2 := _p(Vector2(u+.045,r.position.y))-off
 		draw_line(_p(Vector2(u,r.position.y))+off2,_p(Vector2(u,r.end.y))+off2,shine,1.0,true)
 		draw_line(_p(Vector2(u,r.position.y)),_p(Vector2(u,r.end.y)),joint,1.1,true)
 		u += BASE_GRID
-	var v := r.position.y
+	var v := r.position.y+_grid_offset(r.position.y,origin_y,GRID_PHASE.y)
 	while v <= r.end.y+.001:
 		var off := _p(Vector2(r.position.x,v))
 		var off2 := _p(Vector2(r.position.x,v+.045))-off
 		draw_line(_p(Vector2(r.position.x,v))+off2,_p(Vector2(r.end.x,v))+off2,shine,1.0,true)
 		draw_line(_p(Vector2(r.position.x,v)),_p(Vector2(r.end.x,v)),joint,1.1,true)
 		v += BASE_GRID
+
+
+## Distance from [param start] to the first lattice line at or after it.
+func _grid_offset(start: float, offset: float, phase: float) -> float:
+	var k := fposmod(phase-offset-start, BASE_GRID)
+	return 0.0 if k > BASE_GRID-.0005 or k < .0005 else k
 
 
 # ---------------------------------------------------------------------------
@@ -257,15 +330,10 @@ func _hull_points(points: PackedVector2Array) -> PackedVector2Array:
 
 func _paving(ci: CanvasItem) -> void:
 	var rim := EARTH.lerp(GROUND_DARK,.28).lightened(.035)
-	ci.draw_colored_polygon(_hull_points(_hull_rim),rim)
-	ci.draw_colored_polygon(_hull_points(_hull_paved),MORTAR)
-	var rim_line := _hull_points(_hull_rim)
-	if rim_line.size() >= 3:
-		rim_line.append(rim_line[0])
-		ci.draw_polyline(rim_line,Color(GROUND_DARK,.55),1.6,true)
+	_draw_paved_bed(ci,rim,MORTAR,Color(GROUND_DARK,.55))
 	for key: Vector2i in tiles:
 		var kind: int = tiles[key]
-		var p := Vector2(key)*STEP
+		var p := _cell(key)
 		var hue := float(posmod(key.x*71+key.y*97+key.x*key.y*17,23))/22.0
 		var stone: Color
 		if kind == 2:

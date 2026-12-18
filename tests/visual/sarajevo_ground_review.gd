@@ -63,7 +63,7 @@ func _run() -> void:
 	add_child(main)
 	await get_tree().create_timer(.20).timeout
 	game = main.game
-	game.sarajevo_ground_enabled = polish
+	game.city_decor_enabled = polish
 	main._route_id = "main"
 	main.menu.hide()
 	main.menu.release_menu_focus()
@@ -73,11 +73,11 @@ func _run() -> void:
 	main.hud.set_pause_enabled(true)
 	main.backdrop.set_city("sarajevo")
 	game.start_run("main",SEED,1797558000)
-	main._sync_sarajevo_horizon()
+	main._sync_city_horizon()
 	var geometry_before: Array = []
 	for r in game.route_manager.roofs:
 		geometry_before.append([r.center.x,r.center.y,r.elevation,r.landing_rect.position.x,r.landing_rect.position.y,r.landing_rect.size.x,r.landing_rect.size.y])
-	if is_instance_valid(game._sarajevo_ground) != polish:
+	if (game.city_ground() != null) != polish:
 		errors.append("wrong decor state")
 	elif not is_instance_valid(main.sarajevo_horizon) or main.sarajevo_horizon.get_parent() != main.backdrop:
 		errors.append("horizon missing from backdrop")

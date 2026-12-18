@@ -11,6 +11,19 @@ source material:
   particles, UI cards, buttons, icons, splash image and the app icon are drawn
   procedurally in GDScript or generated as SVG/PNG for this project
   (`assets/ui/`). No stock images, no AI image generators, no traced references.
+- **City skylines (Istanbul, Paris)** – `assets/art/skylines/*.png` are 2D
+  sprites rendered from original, stylised 3D scenes modelled from primitives
+  by `tools/art/skylines.py` in Blender (bpy 5.3.1, Cycles CPU, orthographic
+  camera) and graded into the game palette by `tools/art/skyline_grade.py`
+  (Pillow). Fixed seeds; no external models, textures or reference images.
+  Regenerate with `python-with-bpy tools/art/skylines.py` (or
+  `blender -b -P tools/art/skylines.py`). The landmarks are generic
+  silhouettes (domed mosques, a round stone tower, a lattice tower, a ribbed
+  dome, a hilltop basilica), not copies of drawings or photographs.
+- **City streets (Istanbul, Paris)** – cobbles, setts, pavements, house
+  bases, lamps, trees, fountains, benches, columns and café tables are drawn
+  procedurally in `scripts/gameplay/istanbul_ground.gd` and
+  `scripts/gameplay/paris_ground.gd`.
 - **Sound effects** – 12 WAV files in `assets/audio/sfx/` synthesised from
   scratch with numpy by `tools/generate_audio.py` (charge loop, takeoff, air
   loop, landing, perfect, perfect combo, teeter, fall, new best, route complete,
@@ -47,7 +60,8 @@ texts are next to the font files in `assets/fonts/`.
 | Python | 3.x | PSF | Test/asset scripts |
 | numpy | – | BSD-3-Clause | Audio synthesis |
 | ffmpeg | 9.0.2 | LGPL/GPL (tool only) | OGG encoding of the music loop |
-| Pillow (PIL) | 11.3.0 | HPND | Icon/splash/image sizing utilities |
+| Pillow (PIL) | 11.3.0 | HPND | Icon/splash/image sizing utilities, skyline grading |
+| Blender (bpy module from PyPI) | 5.3.1 | GPL-3.0 (tool only; renders are our own work) | Rendering the Istanbul/Paris skyline sprites |
 | Node.js | v26 | MIT | Running the web test |
 | Playwright | 1.66.0 | Apache-2.0 | Browser automation for the web test (dev dependency only, not shipped) |
 | Chromium (Chrome for Testing) | 1255 | BSD-style | Headless browser used by the web test |

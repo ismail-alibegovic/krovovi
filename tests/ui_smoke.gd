@@ -104,12 +104,13 @@ func run() -> void:
 	main._start_endless()
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.route_id == "endless" and main.game.city_id == "sarajevo", "Endless starts in selected Sarajevo")
-	_check(is_instance_valid(main.game._sarajevo_ground) and main.game._sarajevo_ground.houses.size() >= 4, "Sarajevo ground follows nearby Endless roofs")
+	_check(is_instance_valid(main.game.city_ground()) and main.game.city_ground().houses.size() >= 4, "Sarajevo ground follows nearby Endless roofs")
 	_check(main.sarajevo_horizon.visible and main.backdrop.is_sky_fade_enabled(), "Sarajevo horizon blend is enabled in Endless")
-	var initial_ground_roofs: int = main.game._sarajevo_ground.houses.size()
+	var initial_ground_roofs: int = main.game.city_ground().houses.size()
 	main.game.index = 1
 	_check(main.game._advance_endless(), "Endless can advance while updating Sarajevo ground")
-	_check(main.game._sarajevo_ground.houses.size() > initial_ground_roofs, "Sarajevo ground streams with newly visible Endless roofs")
+	var steps: Array = main.game.city_ground().houses.map(func(h: Dictionary) -> int: return int(h.step))
+	_check(main.game.city_ground().houses.size() >= initial_ground_roofs and int(steps.max()) >= main.game.index + 4, "Sarajevo ground streams with newly visible Endless roofs")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.save_path))
 	print("UI_SMOKE: %d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)

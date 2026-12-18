@@ -1,0 +1,257 @@
+extends Node
+## Decor lifecycle across every mode and transition, plus Endless streaming
+## and rebase stability of the decorative ground. Real Main scene, own save.
+##
+##   godot --headless --fixed-fps 60 --path . res://tests/decor_lifecycle.tscn
+##
+## Invariant checked after every transition: the city ground exists exactly
+## when the active city's horizon is visible and the Backdrop fade is on, and
+## never more than one ground node or horizon is live.
+
+const SARAJEVO_GROUND := preload("res://scripts/gameplay/sarajevo_ground.gd")
+const ISTANBUL_GROUND := preload("res://scripts/gameplay/istanbul_ground.gd")
+const PARIS_GROUND := preload("res://scripts/gameplay/paris_ground.gd")
+
+var failures := 0
+var checks := 0
+var main: Main
+
+
+func _check(value: bool, description: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(description)
+		print("FAIL ", description)
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _ground_nodes() -> int:
+	var n := 0
+	for child in main.game.world.get_children():
+		if child.name.begins_with("CityGround") or child.has_method("_draw_details"):
+			n += 1
+	return n
+
+
+func _visible_horizons() -> Array:
+	var out := []
+	for id: String in main.city_horizons:
+		var node: Node2D = main.city_horizons[id]
+		if is_instance_valid(node) and node.visible:
+			out.append(id)
+	return out
+
+
+## Ground, horizon and fade agree; [param expect] says whether decor is on.
+func _consistent(label: String, expect: bool, city: String = "") -> void:
+	var ground := main.game.city_ground()
+	var horizons := _visible_horizons()
+	_check((ground != null) == expect, label + ": ground " + ("on" if expect else "off"))
+	_check((horizons.size() == 1) == expect and horizons.size() <= 1, label + ": horizon " + ("on" if expect else "off") + " " + str(horizons))
+	_check(main.backdrop.is_sky_fade_enabled() == expect and (main.backdrop.material != null) == expect, label + ": backdrop fade " + ("on" if expect else "off"))
+	_check(_ground_nodes() == (1 if expect else 0), label + ": one ground node at most (%d)" % _ground_nodes())
+	if expect and city != "":
+		_check(horizons == [city], label + ": horizon belongs to " + city + " " + str(horizons))
+		var script: Script = {"sarajevo": SARAJEVO_GROUND, "istanbul": ISTANBUL_GROUND, "paris": PARIS_GROUND}[city]
+		_check(ground != null and ground.get_script() == script, label + ": ground style is " + city)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _run() -> void:
+	Save.save_path = "user://krovovi_decor_lifecycle.cfg"
+	Save.reset_all()
+	Save.mark_tutorial_done()
+	Save.set_value("music_on", false, false)
+	Save.set_value("sfx_on", false, false)
+	Save.set_value("haptics_on", false, false)
+	Collection.ledger.path = "user://decor_lifecycle_inventory"
+	for slot in [".0", ".1"]:
+		DirAccess.remove_absolute(Collection.ledger.path + slot)
+	Collection.ledger.read()
+	var grant := Collection.ledger.state.duplicate(true)
+	grant.coins = 5000
+	Collection.ledger.commit(grant)
+	Loc.set_language("en")
+	main = preload("res://scenes/main/main.tscn").instantiate() as Main
+	add_child(main)
+	await _wait(0.3)
+	_consistent("menu at boot", false)
+
+	# Classic Sarajevo, pause, focus loss, resume.
+	main._route_id = "main"
+	await main._start_run(true)
+	_consistent("classic", true, "sarajevo")
+	var first_ground := main.game.city_ground()
+	main._open_pause()
+	_consistent("classic paused", true, "sarajevo")
+	main.pause_menu.close_immediately()
+	main._resume() if main.has_method("_resume") else main.game.set_paused(false)
+	main.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _wait(0.1)
+	_consistent("classic after focus loss", true, "sarajevo")
+	main.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	main.pause_menu.close_immediately()
+	main.game.set_paused(false)
+	_consistent("classic resumed", true, "sarajevo")
+	# Game over keeps the scene behind the card; retry rebuilds one ground.
+	main.game._finish_run("fall", true)
+	await _wait(0.1)
+	_consistent("classic game over", true, "sarajevo")
+	main._on_result_action("play_again")
+	await _wait(1.0)
+	_consistent("classic retry", true, "sarajevo")
+	_check(main.game.city_ground() != first_ground, "retry builds a fresh ground")
+	await main._show_menu()
+	_consistent("back to menu", false)
+	await _wait(0.1)
+	_check(not is_instance_valid(first_ground), "old ground is freed")
+
+	# Collection from the menu never shows gameplay decor.
+	main.collection_screen.show_collection()
+	await _wait(0.2)
+	_consistent("collection open", false)
+	main.collection_screen.close_immediately()
+	_consistent("collection closed", false)
+
+	# Endless in each city; switching cities swaps ground and horizon.
+	for city in ["istanbul", "paris", "sarajevo", "istanbul"]:
+		_check(Collection.choose("city", city, true), "select " + city)
+		main._route_id = "endless"
+		await main._start_run(true)
+		_consistent("endless " + city, true, city)
+		await main._show_menu()
+		_consistent("menu after " + city, false)
+
+	# Challenge routes use Sarajevo; Bonus keeps its own atmosphere.
+	for mode in ["daily", "weekly", "friend"]:
+		main._route_id = mode
+		main._friend_seed = 1234
+		await main._start_run(true)
+		_consistent(mode, true, "sarajevo")
+		await main._show_menu()
+	Save.submit_run(12, 0, true, "main")
+	main._route_id = "bonus"
+	await main._start_run(true)
+	_check(main.game.route_id == "bonus", "bonus starts")
+	_consistent("bonus", false)
+	await main._show_menu()
+
+	# Ranked: the ticket city drives all three layers together.
+	for city in ["sarajevo", "paris"]:
+		main._next_ranked = {"id": "decor_qa", "seed": 777, "target": 0, "ruleset": 1, "mode": "endless", "city": city, "board_period": 1}
+		main._route_id = "endless"
+		await main._start_run(true)
+		_check(not main.game.ranked_ticket.is_empty(), "ranked ticket active")
+		_consistent("ranked " + city, true, city)
+		main.game.stop_run()
+		await main._show_menu()
+		_consistent("menu after ranked " + city, false)
+
+	await _stream_stability()
+	print("DECOR_LIFECYCLE: %d checks, %d failed" % [checks, failures])
+	get_tree().quit(1 if failures else 0)
+
+
+## Streams 70 Endless roofs per city (two rebases) without jumping and checks
+## that the paving stays world-anchored and bounded, and that nothing inside
+## the visible street zone changes at the moment the ground is rebuilt.
+func _stream_stability() -> void:
+	for city in ["sarajevo", "istanbul", "paris"]:
+		Collection.choose("city", city, true)
+		main._route_id = "endless"
+		await main._start_run(true)
+		var game := main.game
+		var previous := {}
+		var previous_props := {}
+		var shared := 0
+		var rebase_shared := 1.0
+		var max_tiles := 0
+		var max_houses := 0
+		var phase_x := -1.0
+		var phase_ok := true
+		var tile_pops := 0
+		var visible_tiles := 0
+		var prop_pops := 0
+		for i in range(1, 71):
+			game.index = i
+			_check(game._advance_endless(), "%s advances at %d" % [city, i])
+			var ground := game.city_ground()
+			if ground == null:
+				_check(false, "%s ground missing at %d" % [city, i])
+				break
+			var now: Dictionary = ground.tiles
+			max_tiles = maxi(max_tiles, now.size())
+			max_houses = maxi(max_houses, ground.houses.size())
+			# Same camera as the frame before the rebuild: compare what the
+			# player sees in the street zone (lower part of the view).
+			var xf: Transform2D = game.world.get_global_transform_with_canvas()
+			var view := get_viewport().get_visible_rect().size
+			var common := 0
+			var keys := {}
+			for key in now:
+				keys[key] = true
+			for key in previous:
+				keys[key] = true
+			for key: Vector2i in keys:
+				if previous.has(key) and now.has(key):
+					common += 1
+				var centre: Vector2 = ground._cell(key) + Vector2(.5, .5) * ground.STEP
+				var screen: Vector2 = xf * ground._p(centre)
+				if screen.y < view.y * 0.62 or screen.y > view.y + 10.0 or screen.x < -10.0 or screen.x > view.x + 10.0:
+					continue
+				visible_tiles += 1
+				if not previous.is_empty() and (previous.get(key, -1) != now.get(key, -1)):
+					tile_pops += 1
+			shared += common
+			if i % Game.REBASE_INTERVAL == 0 and not previous.is_empty():
+				rebase_shared = minf(rebase_shared, float(common) / float(previous.size()))
+			# The lattice phase in the un-rebased frame never changes.
+			var start: float = ground._base_rect.position.x
+			var first: float = start + ground._grid_offset(start, ground.origin_x, ground.GRID_PHASE.x) + ground.origin_x
+			var phase := fposmod(first, ground.BASE_GRID)
+			if phase_x < 0.0:
+				phase_x = phase
+			elif absf(phase - phase_x) > 0.002 and absf(absf(phase - phase_x) - ground.BASE_GRID) > 0.002:
+				phase_ok = false
+			# Street furniture visible in the street zone must not vanish
+			# unless a building now covers it.
+			if "props" in ground:
+				var props_now := {}
+				for p in ground.props:
+					var abs_pos: Vector2 = p.pos + Vector2(ground.origin_x, ground.origin_y)
+					props_now[Vector2i(roundi(abs_pos.x * 100.0), roundi(abs_pos.y * 100.0))] = p.kind
+				for key in previous_props:
+					if props_now.has(key):
+						continue
+					var pos := Vector2(key) / 100.0 - Vector2(ground.origin_x, ground.origin_y)
+					var screen: Vector2 = xf * ground._p(pos)
+					if screen.y < view.y * 0.62 or screen.y > view.y + 20.0 or screen.x < -20.0 or screen.x > view.x + 20.0:
+						continue
+					var covered := false
+					for shape in ground._occluders:
+						if not Geometry2D.intersect_polygons(ground._footprint(str(previous_props[key]), pos), shape).is_empty():
+							covered = true
+					if not covered:
+						prop_pops += 1
+				previous_props = props_now
+			previous = now.duplicate()
+			# Follow the run like real play so retired roofs leave the view.
+			game.camera.set_target(game._camera_roofs(), true)
+			game.camera.apply(game.world)
+		_check(phase_ok, "%s lattice stays world-anchored" % city)
+		_check(rebase_shared > 0.6, "%s paving survives rebase (%.2f shared)" % [city, rebase_shared])
+		_check(visible_tiles > 1000 and float(tile_pops) / float(visible_tiles) < 0.005, "%s visible paving stable (%d/%d changed)" % [city, tile_pops, visible_tiles])
+		_check(max_tiles < 3600, "%s paving bounded (%d tiles)" % [city, max_tiles])
+		_check(max_houses <= 24, "%s ground houses bounded (%d)" % [city, max_houses])
+		_check(prop_pops == 0, "%s no visible street furniture pops (%d)" % [city, prop_pops])
+		_check(_ground_nodes() == 1, "%s one ground node after streaming" % city)
+		print("STREAM %s tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d" % [city, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops])
+		main.game.stop_run()
+		await main._show_menu()

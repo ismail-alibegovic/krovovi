@@ -63,9 +63,23 @@ var score := ScoreManager.new()
 var camera := CameraRig.new()
 var input: InputController
 var world: Node2D
-const SARAJEVO_GROUND = preload("res://scripts/gameplay/sarajevo_ground.gd")
-var sarajevo_ground_enabled := true
-var _sarajevo_ground: Node2D
+# Decorative city ground (full-bleed plane + paved block + street props). The
+# Sarajevo layer is the approved reference; Istanbul and Paris extend it with
+# their own materials. Decor never touches route data, scoring or physics.
+const CITY_GROUNDS := {
+	"sarajevo": preload("res://scripts/gameplay/sarajevo_ground.gd"),
+	"istanbul": preload("res://scripts/gameplay/istanbul_ground.gd"),
+	"paris": preload("res://scripts/gameplay/paris_ground.gd"),
+}
+# Bonus keeps its intentionally different high-altitude atmosphere.
+const DECOR_ROUTES := ["main", "endless", "daily", "weekly", "friend"]
+const SARAJEVO_GRADE := -2.58 # street level used by every city ground
+const ENDLESS_PAVING_WINDOW := 4
+var city_decor_enabled := true
+var _city_ground: Node2D
+# Sum of Endless rebase shifts (doubles), so decor stays world-anchored.
+var _decor_origin_x := 0.0
+var _decor_origin_y := 0.0
 var fx: FeedbackFx
 
 var rooftops: Array[Rooftop] = []
@@ -197,6 +211,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	cat.set_costume(_run_cat, _run_scarf)
 	_collection_run = Collection.reserve_run() if route_id != "friend" else 0
 	_clear_world()
+	_decor_origin_x = 0.0
+	_decor_origin_y = 0.0
 	stream_visible_insertions = 0
 	stream_visible_removals = 0
 	score.reset()
@@ -257,7 +273,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	camera.ensure_roofs_visible(_camera_roofs())
 	camera.apply(world)
 	_sync_visual_runway(true)
-	_sync_sarajevo_ground()
+	_sync_city_ground()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
@@ -340,29 +356,81 @@ func _stream_layers() -> void:
 		roof.z_index = 120 + (roof.geometry.step_index - _first_roof) * 2
 
 
-func _sync_sarajevo_ground() -> void:
-	var enabled := sarajevo_ground_enabled and city_id == "sarajevo" and route_id in ["main", "endless"] and ranked_ticket.is_empty()
-	if not enabled:
+## Single source of truth for the decorative city layers. Ground (here),
+## horizon and backdrop fade (Main) all follow this, in every mode.
+func city_decor_active() -> bool:
+	return city_decor_enabled and visible and CITY_GROUNDS.has(city_id) and route_id in DECOR_ROUTES
+
+
+func city_ground() -> Node2D:
+	return _city_ground if is_instance_valid(_city_ground) else null
+
+
+func _sync_city_ground() -> void:
+	if not city_decor_active():
+		_free_city_ground()
 		return
-	if _sarajevo_ground == null or not is_instance_valid(_sarajevo_ground):
-		_sarajevo_ground = SARAJEVO_GROUND.new()
-		_sarajevo_ground.name = "SarajevoGround"
-		world.add_child(_sarajevo_ground)
-		world.move_child(_sarajevo_ground, 0)
+	if _city_ground == null or not is_instance_valid(_city_ground) or _city_ground.get_meta("city", "") != city_id:
+		_free_city_ground()
+		_city_ground = CITY_GROUNDS[city_id].new()
+		_city_ground.name = "CityGround"
+		_city_ground.set_meta("city", city_id)
+		world.add_child(_city_ground)
+		world.move_child(_city_ground, 0)
 	var ground_roofs: Array[RooftopGeometry] = []
 	if course == null and route_manager != null:
 		ground_roofs = route_manager.roofs.duplicate()
 	else:
+		# Retired roofs stay on screen until _cull_retired_roofs removes them.
+		# Keep the paving under those whose street level is still in the lower
+		# part of the view, where the near ground is drawn (it dissolves into
+		# the horizon band above ~54% of the screen height).
+		for roof: Rooftop in _retired_roofs:
+			if _street_visible(roof.geometry):
+				ground_roofs.append(roof.geometry)
 		for roof: Rooftop in rooftops:
 			ground_roofs.append(roof.geometry)
-		# Keep the cobbled patch tied to nearby procedural roofs. Distant preview
-		# roofs are only art prefetch; including all of them would pave far beyond
-		# the visible run and create a huge decorative hull.
+		# Preview roofs are art prefetch. Pave those near the run and any whose
+		# street is on screen or about to scroll in, so a preview building is
+		# never shown without its street. Endless paves a union of local hulls
+		# (window), which keeps this cheap and stops wedges of paving from
+		# sweeping in or out when the set of roofs changes.
 		for roof: Rooftop in _preview_roofs.values():
-			if roof.geometry.step_index <= index + 4:
+			if roof.geometry.step_index <= index + 4 or _street_ahead(roof.geometry):
 				ground_roofs.append(roof.geometry)
 	ground_roofs.sort_custom(func(a: RooftopGeometry, b: RooftopGeometry) -> bool: return a.step_index < b.step_index)
-	_sarajevo_ground.configure(ground_roofs)
+	_city_ground.window = 0 if course == null else ENDLESS_PAVING_WINDOW
+	_city_ground.configure(ground_roofs, _decor_origin_x, _decor_origin_y)
+
+
+func _street_visible(geometry: RooftopGeometry) -> bool:
+	var corner := geometry.center + Vector2(geometry.def.width, geometry.def.depth) * 0.5
+	var base: Vector2 = camera.world_to_view(Iso.project(corner, SARAJEVO_GRADE))
+	return base.y > camera.view_size.y * 0.5
+
+
+## Street of a preview roof is on screen, or within about one jump below it
+## (the camera follows the cat after each landing).
+func _street_ahead(geometry: RooftopGeometry) -> bool:
+	var corner := geometry.center - Vector2(geometry.def.width, geometry.def.depth) * 0.5
+	var base: Vector2 = camera.world_to_view(Iso.project(corner, SARAJEVO_GRADE))
+	return base.y < camera.view_size.y + 420.0 * camera.zoom
+
+
+## Frees the decorative ground when decor is no longer active (Main calls
+## this together with the horizon/fade update).
+func release_city_decor() -> void:
+	if not city_decor_active():
+		_free_city_ground()
+
+
+func _free_city_ground() -> void:
+	if is_instance_valid(_city_ground):
+		_city_ground.hide()
+		if _city_ground.get_parent() != null:
+			_city_ground.get_parent().remove_child(_city_ground)
+		_city_ground.queue_free()
+	_city_ground = null
 
 
 func _cull_retired_roofs() -> void:
@@ -404,12 +472,14 @@ func _advance_endless() -> bool:
 			roof.geometry.landing_center -= shift
 			roof.position -= pixels
 		current_ground -= shift
+		_decor_origin_x += shift.x
+		_decor_origin_y += shift.y
 		camera.translate_origin(pixels)
 		fx.translate_origin(pixels)
 	var valid := _extend_endless()
 	_sync_visual_runway()
-	_sync_sarajevo_ground()
 	_cull_retired_roofs()
+	_sync_city_ground()
 	return valid
 
 
@@ -464,10 +534,7 @@ func set_paused(paused: bool) -> void:
 
 
 func _clear_world() -> void:
-	if is_instance_valid(_sarajevo_ground):
-		_sarajevo_ground.hide()
-		_sarajevo_ground.queue_free()
-	_sarajevo_ground = null
+	_free_city_ground()
 	for old: Rooftop in _preview_roofs.values():
 		old.queue_free()
 	_preview_roofs.clear()

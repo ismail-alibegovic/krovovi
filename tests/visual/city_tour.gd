@@ -100,12 +100,15 @@ func _decor_nodes() -> int:
 
 
 func _sample(i: int) -> Dictionary:
-	var ground: Node2D = game.city_ground() if game.has_method("city_ground") else game._sarajevo_ground
+	# Falls back to the pre-1.0-finalization field so baselines can be captured
+	# from older commits with the same harness.
+	var ground: Node2D = game.city_ground() if game.has_method("city_ground") else game.get("_sarajevo_ground")
 	if not is_instance_valid(ground):
 		ground = null
 	var tiles := 0 if ground == null else int(ground.tiles.size())
 	return {"jump": i, "score": game.score.score, "roofs": game.rooftops.size(),
 		"preview": game._preview_roofs.size(), "retired": game._retired_roofs.size(),
+		"retired_visible": game._retired_roofs.filter(func(r: Rooftop) -> bool: return game.camera.roof_intersects_view(r.geometry)).size(),
 		"world": game.world.get_child_count(), "decor": _decor_nodes(), "tiles": tiles,
 		"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))}
@@ -133,6 +136,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.3).timeout
 	game = main.game
 	main._route_id = mode
+	seed(seed_value) # Endless draws its course seed from the global RNG
 	await main._start_run(true)
 	if game.city_id != city and mode == "endless":
 		errors.append("city mismatch %s" % game.city_id)
@@ -140,7 +144,7 @@ func _run() -> void:
 	await _shot("00-start")
 	_recording = true
 	var landed := 0
-	var worst := {"decor": 0, "tiles": 0, "world": 0}
+	var worst := {"decor": 0, "tiles": 0, "world": 0, "retired_visible": 0}
 	var first_objects := -1
 	for i in range(1, jumps + 1):
 		if not await _wait_for(func() -> bool: return game.state == Game.State.IDLE or not game.is_running()):
