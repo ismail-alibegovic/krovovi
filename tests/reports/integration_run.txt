@@ -7,58 +7,55 @@ PASS  music_toggle_on
 PASS  music_toggle_off
 PASS  sfx_toggle_on
 PASS  sfx_toggle_off
-PASS  play_button_starts_run
-PASS  tutorial_shown_first_run
-PASS  rapid_tap_launches_short_jump state=2 dist=1.10
-PASS  short_jump_ends_in_game_over
-PASS  short_message_matches_failed_jump
-PASS  zero_roofs_on_first_failure
+FAIL  play_button_starts_run
+FAIL  tutorial_shown_first_run
+FAIL  rapid_tap_launches_short_jump state=0 dist=0.00
+FAIL  short_jump_ends_in_game_over
+FAIL  short_message_matches_failed_jump
+FAIL  zero_roofs_on_first_failure
 PASS  game_over_score_zero
 PASS  tutorial_not_marked_after_failure
-PASS  play_again_starts_fresh_run
-PASS  tutorial_shown_again
-PASS  touch_starts_charge
-PASS  second_touch_ignored
+FAIL  play_again_starts_fresh_run
+FAIL  tutorial_shown_again
+FAIL  touch_starts_charge
+FAIL  second_touch_ignored
 PASS  touch_cancel_aborts_charge
-PASS  space_jump_lands_perfect state=4 score=2
-PASS  tutorial_done_after_first_success
-PASS  hud_roof_progress
-PASS  hud_score_updated
-PASS  hud_best_live
-PASS  perfect_hint_on_second_jump
-PASS  pause_button_opens_pause
-PASS  input_ignored_while_paused
+auto_jump: never reached IDLE (state=0)
+FAIL  space_jump_lands_perfect state=0 score=0
+FAIL  tutorial_done_after_first_success
+FAIL  hud_roof_progress
+FAIL  hud_score_updated
+FAIL  hud_best_live
+FAIL  perfect_hint_on_second_jump
+FAIL  pause_button_opens_pause
+FAIL  input_ignored_while_paused
 PASS  resume_restores_game
 PASS  score_kept_after_resume
-PASS  no_phantom_jump_after_resume index=1
-PASS  space_charge_after_pause_resume state=1 held=key focus=<Object#null>
-PASS  space_charge_cancelled_cleanly
-PASS  focus_loss_auto_pauses
+FAIL  no_phantom_jump_after_resume index=0
+FAIL  space_charge_after_pause_resume state=0 held= focus=@BaseButton@7:<BaseButton#117591508822>
+FAIL  space_charge_cancelled_cleanly
+FAIL  focus_loss_auto_pauses
 PASS  resume_after_focus_loss
-PASS  charge_before_focus_loss
-PASS  focus_loss_mid_charge_pauses_and_cancels
+FAIL  charge_before_focus_loss
+FAIL  focus_loss_mid_charge_pauses_and_cancels
 PASS  resume_after_cancelled_charge_idle
-PASS  charge_works_after_resume
+FAIL  charge_works_after_resume
 PASS  abort_charge_returns_to_idle
-PASS  pause_restart_resets_run
-PASS  pause_menu_returns_to_menu
-PASS  entered_run_after_menu running=true busy=false
-PASS  returning_player_has_no_tutorial
-PASS  final_main_landing_is_normal
-PASS  full_route_completes j1:P(s=2) j2:P(s=4) j3:P(s=9) j4:P(s=11) j5:P(s=13) j6:P(s=18) j7:P(s=20) j8:P(s=22) j9:P(s=27) j10:P(s=29) j11:P(s=31) j12:N(s=32)
-PASS  full_route_score_math score=32 expected=32 perfects=11 streak=0
-PASS  completion_shows_score
-PASS  completion_perfect_count
-PASS  best_persisted
-PASS  new_record_flagged
-PASS  run_counted_as_completed
-PASS  completion_replay_resets
-PASS  menu_records_stay_separate
-PASS  bonus_unlock_survives_reload
-PASS  bonus_starts_with_independent_score
-PASS  bonus_route_completes
-PASS  bonus_perfects_and_score
-PASS  separate_records_survive_reload
-PASS  repeated_restart_stable
+FAIL  pause_restart_resets_run
+FAIL  pause_menu_returns_to_menu
+FAIL  entered_run_after_menu running=false busy=false
+FAIL  returning_player_has_no_tutorial
+FAIL  full_route_completes j1:X(s=0)
+FAIL  full_route_score_math score=0 expected=2 perfects=0 streak=0
+FAIL  completion_shows_score
+FAIL  completion_perfect_count
+FAIL  best_persisted
+FAIL  new_record_flagged
+FAIL  run_counted_as_completed
+FAIL  completion_replay_resets
+FAIL  menu_records_stay_separate
+FAIL  bonus_unlock_survives_reload
+FAIL  bonus_starts_with_independent_score
+FAIL  repeated_restart_stable
 
-62 checks, 0 failed
+58 checks, 41 failed

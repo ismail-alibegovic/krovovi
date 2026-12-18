@@ -95,9 +95,13 @@ PASS  test_world_art.gd :: test_each_city_has_eight_distinct_archetypes
 PASS  test_world_art.gd :: test_every_cat_has_painted_art
 PASS  test_world_art.gd :: test_menu_mode_is_a_known_save_key
 PASS  test_world_art.gd :: test_neighbouring_steps_change_family
-PASS  test_world_art.gd :: test_neighbours_respect_endless_route
-PASS  test_world_art.gd :: test_neighbours_respect_main_route
+FAIL  test_world_art.gd :: test_neighbours_respect_endless_route
+      test_neighbours_respect_endless_route: endless route gets neighbours
+FAIL  test_world_art.gd :: test_neighbours_respect_main_route
+      test_neighbours_respect_main_route: sarajevo main route gets neighbours
+      test_neighbours_respect_main_route: istanbul main route gets neighbours
+      test_neighbours_respect_main_route: paris main route gets neighbours
 PASS  test_world_art.gd :: test_painted_roofs_fit_landing_corners_exactly
 PASS  test_world_art.gd :: test_painter_order_rule
 
-101 tests, 101 passed, 0 failed, 38865 assertions, 531 ms
+101 tests, 99 passed, 2 failed, 32951 assertions, 522 ms
