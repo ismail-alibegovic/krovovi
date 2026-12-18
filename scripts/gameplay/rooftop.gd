@@ -166,6 +166,13 @@ func _draw() -> void:
 		SarajevoFacade.AVLIJA: _draw_avlija_facade()
 		SarajevoFacade.DOKSAT: _draw_doksat_facade()
 		_: _draw_facade()
+	if def.city_detail == "paris":
+		# Zinc seams and the stone terrace share the original landing plane.
+		_draw_paris_zinc()
+		if def.style == RooftopDef.Style.FLAT_CHIMNEY:
+			_draw_chimney(Vector2(-def.width * 0.5 + 0.44, -def.depth * 0.5 + 0.42), 1.12, 0.3)
+		_draw_rim()
+		return
 	if sarajevo_facade == SarajevoFacade.AVLIJA:
 		_draw_sarajevo_roof_material(false)
 		_draw_rim()
@@ -195,6 +202,9 @@ func _draw() -> void:
 # Facade
 # ---------------------------------------------------------------------------
 func _draw_facade() -> void:
+	if def.city_detail in ["istanbul", "paris"]:
+		_draw_reference_facade(def.city_detail == "paris")
+		return
 	var hw := def.width * 0.5
 	var hd := def.depth * 0.5
 	var L := _w(-hw, hd)
@@ -215,7 +225,6 @@ func _draw_facade() -> void:
 	# Windows and per-style facade features.
 	_draw_facade_windows()
 	_draw_facade_details()
-	_draw_city_trim(L, B, R)
 
 
 ## Mahala review: artwork is made in the rigid wall planes. The small
@@ -686,36 +695,118 @@ func _draw_sarajevo_roof_material(slate: bool) -> void:
 	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.66), base.darkened(0.25), Pal.CREAM)
 
 
-func _draw_city_trim(left: Vector2, corner: Vector2, right: Vector2) -> void:
-	if def.city_detail.is_empty():
-		return
-	for side: Array in [[left, corner], [corner, right]]:
-		var a: Vector2 = side[0]
-		var b: Vector2 = side[1]
-		if def.city_detail == "istanbul":
-			# Projecting timber lattice on the upper façade, not the jump plane.
-			var rail := Vector2(0, 18)
-			var lower := Vector2(0, 35)
-			var timber := _a(def.wall_color.darkened(0.51), 0.72)
-			draw_line(a.lerp(b, 0.08) + rail, a.lerp(b, 0.92) + rail, timber, 3.8, true)
-			draw_line(a.lerp(b, 0.10) + lower, a.lerp(b, 0.90) + lower, timber, 2.5, true)
-			for n in range(1, 10):
-				var q := a.lerp(b, n / 10.0)
-				draw_line(q + rail, q + lower, timber, 1.8, true)
-				if n < 9:
-					draw_line(q + rail, a.lerp(b, (n + 1) / 10.0) + lower, timber, 1.05, true)
-		elif def.city_detail == "paris":
-			# Continuous limestone band and wrought-iron window balconies.
-			var stone := _a(def.wall_color.lightened(0.32), 0.85)
-			var iron := _a(Pal.DEEP_NAVY, 0.69)
-			draw_line(a + Vector2(0, 10), b + Vector2(0, 10), stone, 3.1, true)
-			draw_line(a + Vector2(0, 67), b + Vector2(0, 67), stone, 2.7, true)
-			for j in range(1, 4):
-				var q := a.lerp(b, j / 4.0) + Vector2(0, 49)
-				draw_line(q - Vector2(11, 2), q + Vector2(11, 2), iron, 2.0, true)
-				draw_line(q - Vector2(11, -7), q + Vector2(11, 11), iron, 1.5, true)
-				for x in [-8, -4, 0, 4, 8]:
-					draw_line(q + Vector2(x, x * 0.16), q + Vector2(x, 9 + x * 0.16), iron, 1.0, true)
+## The supplied building references are interpreted on the original wall planes.
+## No decorations are added to the playable roof or to collision geometry.
+func _draw_reference_facade(paris: bool) -> void:
+	var corners := _top_corners()
+	var variant := geometry.step_index % 3
+	var main_color: Color
+	if paris:
+		main_color = [Color("c4aa8e"), Color("a66c60"), Color("ac9b87")][variant]
+	else:
+		main_color = [Color("586973"), Color("667269"), Color("795b4e")][variant]
+	var stone := Color("b3a18b") if paris else Color("a7977f")
+	var shade := Pal.mix(Pal.LAVENDER, Pal.TWILIGHT, 0.35)
+	_draw_wall_fade(corners.L, corners.B, main_color, shade)
+	_draw_wall_fade(corners.B, corners.R, main_color.darkened(0.24), shade)
+	for side in 2:
+		var face := _sarajevo_wall_plane(side, 0.88)
+		draw_set_transform_matrix(face)
+		var color := main_color if side == 0 else main_color.darkened(0.24)
+		var trim := stone.lightened(0.16) if side == 0 else stone.darkened(0.11)
+		var dark := Color("514038") if paris else Color("303941")
+		var frame := trim if paris else trim.lerp(color, 0.44)
+		draw_rect(Rect2(0, 12, 100, 219), color)
+		draw_rect(Rect2(0, 187, 100, 57), trim.darkened(0.22))
+		for row in 3:
+			var yy := 188.0 + float(row)*18.0
+			draw_rect(Rect2(0, yy, 100, 1.6), _a(dark, 0.45))
+			for k in range(1, 8):
+				var xx := float(k)*13.0 - float(row % 2)*6.0
+				draw_rect(Rect2(xx, yy, 0.65, 17), _a(dark, 0.32))
+		if paris:
+			# Continuous cornice, corner quoins and a measured iron balcony rhythm.
+			for j in 9:
+				var y := 27.0 + j*17.5
+				var width := 5.9 if j % 2 == 0 else 4.2
+				draw_rect(Rect2(0, y, width, 15.6), trim.darkened(0.08))
+				draw_rect(Rect2(100-width, y, width, 15.6), trim.darkened(0.08))
+			for x in range(6, 100, 7):
+				draw_rect(Rect2(x, 29, 2.5, 7.5), trim.darkened(0.28))
+		else:
+			# Painted boards, a shallow enclosed timber bay and restrained vine.
+			for y in range(31, 186, 8):
+				draw_rect(Rect2(0, y, 100, 1.35), _a(dark, 0.47))
+				draw_rect(Rect2(0, y+1.4, 100, 0.8), _a(color.lightened(0.31), 0.55))
+			var left := 52.0 if side == 0 else 1.0
+			var right := 99.0 if side == 0 else 49.0
+			draw_rect(Rect2(left, 35, right-left, 92), _a(dark, 0.53))
+			draw_rect(Rect2(left+1.4, 35, right-left-2.8, 79), color.lightened(0.12))
+			for t in [0.17, 0.53, 0.84]:
+				var x := lerpf(left, right, t)
+				draw_colored_polygon(PackedVector2Array([Vector2(x-2.7, 111), Vector2(x+2.2, 111),
+					Vector2(x+0.8, 136), Vector2(x-1, 129)]), dark)
+			draw_rect(Rect2(left, 32, right-left, 7), trim.darkened(0.38))
+			draw_rect(Rect2(left, 111, right-left, 7), dark)
+		for y in [12.0, 119.0, 183.0]:
+			draw_rect(Rect2(0, y, 100, 8), dark)
+			draw_rect(Rect2(0, y, 100, 3.2), trim)
+		for i in 3:
+			var x := 18.5 + i*31.5
+			var lit := (i + variant + side) % 3 != 2
+			if paris:
+				_townhouse_window(x, 46, 6.8, 49, lit, trim, dark)
+				_draw_reference_iron(x, 92.0, 10.1, dark)
+			else:
+				_mahala_window(Rect2(x-7.2, 50, 14.4, 48), lit, dark, frame)
+		if side == 0:
+			var arch := _mahala_arch_path(50, 11.8, 166, 27, 231)
+			draw_colored_polygon(arch, trim)
+			draw_colored_polygon(_mahala_arch_path(50, 8.6, 168, 20, 229), dark)
+			draw_rect(Rect2(43.3, 174, 13.4, 54), Color("624638") if not paris else dark.lightened(0.14))
+			draw_rect(Rect2(49.8, 174, 0.55, 53), dark)
+			draw_rect(Rect2(52.2, 201, 0.78, 3.8), Color("dcb174"))
+			if not paris and variant != 2:
+				_mahala_vine(80.0, 208.0)
+			for x in [19.0, 81.0]:
+				_mahala_window(Rect2(x-5.6, 141, 11.2, 44), x < 50, dark, frame)
+		else:
+			for x in [19.0, 50.0, 81.0]:
+				_mahala_window(Rect2(x-5.6, 144, 11.2, 43), x != 50.0, dark, frame)
+		draw_rect(Rect2(0, 232, 100, 4.2), _a(dark, 0.53))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_reference_iron(x: float, y: float, half: float, iron: Color) -> void:
+	draw_rect(Rect2(x-half, y+10.5, half*2, 1.95), iron)
+	draw_rect(Rect2(x-half, y, half*2, 1.75), iron)
+	for j in 7:
+		var u := x-half+float(j)*half/3.0
+		draw_rect(Rect2(u, y+1.4, 0.60, 9.6), iron)
+		if j < 6:
+			draw_line(Vector2(u, y+3), Vector2(u+half/3.0, y+8), iron, 0.57)
+
+
+func _draw_paris_zinc() -> void:
+	var r := def.top_rect_local()
+	var base := Color("6b727f")
+	draw_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
+	var inset := r.grow(-0.22)
+	if inset.size.x > 0.0 and inset.size.y > 0.0:
+		draw_colored_polygon(_clipped_cell(r, inset.position.x, inset.end.x, inset.position.y, inset.end.y),
+			base.lightened(0.13))
+	for col in ceili(r.size.x/0.45):
+		var x := r.position.x + float(col)*0.45
+		var x_end := minf(r.end.x, x+0.43)
+		if x_end-x < 0.03:
+			continue
+		var value := base.lerp(base.lightened(0.23), float((col*11)%7)/8.0)
+		draw_colored_polygon(_clipped_cell(r, x, x_end, r.position.y+0.025, r.end.y-0.055), value)
+		draw_line(_w(x, r.position.y+0.03), _w(x, r.end.y-0.07), _a(base.darkened(0.47), 0.63), 1.0, true)
+		draw_line(_w(x+0.023, r.position.y+0.03), _w(x+0.023, r.end.y-0.07),
+			_a(base.lightened(0.45), 0.52), 0.72, true)
+	var marker := geometry.landing_center - geometry.center
+	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.73), base.darkened(0.25), Pal.CREAM)
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:
