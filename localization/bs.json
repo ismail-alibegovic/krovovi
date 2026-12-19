@@ -185,6 +185,8 @@
 	"achievement.warm_threads.name": "Topli šal",
 	"achievement.warm_threads.desc": "Otključaj drugi šal.",
 	"online.heading": "Verifikovano online",
+	"online.email": "E-mail",
+	"online.password": "Lozinka",
 	"online.guest": "Nastavi kao gost",
 	"online.logout": "Odjavi se",
 	"online.login": "Prijavi se",

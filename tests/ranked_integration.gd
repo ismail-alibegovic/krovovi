@@ -77,4 +77,4 @@ func _run() -> void:
 	check(CloudProgress.restore(snapshot) and Collection.balance()==19,"retry does not add balances")
 	check(Online.enabled()==false,"no built-in endpoint or credentials")
 	print("RANKED_INTEGRATION: %d checks, %d failed" % [checks,failures])
-	get_tree().quit(0 if failures==0 else 1)
+	TestExit.quit(self, 0 if failures==0 else 1)

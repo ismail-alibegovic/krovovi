@@ -50,6 +50,48 @@ func _draw_jump_glow() -> void:
 		_target_glow.draw_polyline(outline, _a(Pal.AMBER, [0.95, 0.26, 0.11][i]), 3.4 if i == 0 else 2.0, true)
 
 
+## Street level (z) when the house stands on the continuous city street, or NAN.
+## Grounded walls run opaque down to the stone plinth the street decor draws
+## (PLINTH units above the street) instead of dissolving into mist.
+var street_z := NAN
+const PLINTH := 0.3
+const STREET_SHADE := Color("2a2530")
+
+
+func set_grounded(p_street_z: float) -> void:
+	if is_nan(p_street_z) and is_nan(street_z) or p_street_z == street_z:
+		return
+	street_z = p_street_z
+	queue_redraw()
+
+
+func is_grounded() -> bool:
+	return not is_nan(street_z) and geometry != null
+
+
+## Facade height drawn by this roof: to the plinth when grounded.
+func wall_depth() -> float:
+	if is_grounded():
+		return maxf(0.4, geometry.elevation - street_z - PLINTH)
+	return def.facade_depth
+
+
+## Height the painted facade art is laid out on. Grounded walls that end
+## above the authored depth squeeze the art (at most to 88%) so doors and
+## windows never hang below the wall onto the street.
+func art_depth() -> float:
+	if is_grounded():
+		return clampf(wall_depth() / 0.9, def.facade_depth * 0.88, def.facade_depth)
+	return def.facade_depth
+
+
+## City decor aerial haze (shared material) or null. Decorative only.
+func set_haze(mat: Material) -> void:
+	material = mat
+	if _motion != null and is_instance_valid(_motion):
+		_motion.use_parent_material = mat != null
+
+
 func setup(p_geometry: RooftopGeometry) -> void:
 	geometry = p_geometry
 	def = geometry.def
@@ -83,11 +125,23 @@ func _w(u: float, v: float, z: float = 0.0) -> Vector2:
 
 
 func _poly(pts: Array, col: Color) -> void:
-	draw_colored_polygon(PackedVector2Array(pts), col)
+	DrawBatch.colored_polygon(self, PackedVector2Array(pts), col)
 
 
 func _poly_cols(pts: Array, cols: Array) -> void:
-	draw_polygon(PackedVector2Array(pts), PackedColorArray(cols))
+	DrawBatch.polygon(self, PackedVector2Array(pts), PackedColorArray(cols))
+
+
+func _batch_rect(rect: Rect2, col: Color, filled: bool = true, width: float = -1.0) -> void:
+	DrawBatch.rect(self, rect, col, filled, width)
+
+
+func _batch_colored_polygon(points: PackedVector2Array, col: Color) -> void:
+	DrawBatch.colored_polygon(self, points, col)
+
+
+func _batch_polygon(points: PackedVector2Array, colors: PackedColorArray) -> void:
+	DrawBatch.polygon(self, points, colors)
 
 
 func _line(a: Vector2, b: Vector2, col: Color, width: float = 1.5) -> void:
@@ -145,9 +199,9 @@ func _draw_box(cu: float, cv: float, hu: float, hv: float, z_top: float, height:
 	var t1 := _w(cu + hu, cv - hv, z_top)
 	var t2 := _w(cu + hu, cv + hv, z_top)
 	var t3 := _w(cu - hu, cv + hv, z_top)
-	draw_colored_polygon(PackedVector2Array([t3, t2, t2 + drop, t3 + drop]), south_col)
-	draw_colored_polygon(PackedVector2Array([t2, t1, t1 + drop, t2 + drop]), east_col)
-	draw_colored_polygon(PackedVector2Array([t0, t1, t2, t3]), top_col)
+	_batch_colored_polygon(PackedVector2Array([t3, t2, t2 + drop, t3 + drop]), south_col)
+	_batch_colored_polygon(PackedVector2Array([t2, t1, t1 + drop, t2 + drop]), east_col)
+	_batch_colored_polygon(PackedVector2Array([t0, t1, t2, t3]), top_col)
 	if outline.a > 0.0:
 		_polyline([t0, t1, t2, t3], outline, 1.5, true)
 
@@ -248,41 +302,41 @@ func _draw_mahala_facade() -> void:
 		var ochre := Color("b48659") if front else Color("97704d")
 		var plaster := Color("d5c0a1") if front else Color("ac947f")
 		# Lime plaster and a masonry plinth. Keep every block on its wall plane.
-		draw_rect(Rect2(0, 73, 100, 150), plaster)
+		_batch_rect(Rect2(0, 73, 100, 150), plaster)
 		for n in 52:
 			var x := float((n * 47 + side * 11) % 97) + 1.0
 			var y := float((n * 29 + side * 5) % 87) + 133.0
 			var mark := plaster.darkened(0.15) if n % 3 != 0 else plaster.lightened(0.18)
-			draw_rect(Rect2(x, y, 0.5 + float(n % 4) * 0.32, 1.1 + float(n % 3)), _a(mark, 0.20))
+			_batch_rect(Rect2(x, y, 0.5 + float(n % 4) * 0.32, 1.1 + float(n % 3)), _a(mark, 0.20))
 		_mahala_masonry(plaster, 214.0, 2)
-		draw_rect(Rect2(0, 212, 100, 3), _a(dark, 0.20))
+		_batch_rect(Rect2(0, 212, 100, 3), _a(dark, 0.20))
 
 		# Recess behind the timber oriel, its underside and wooden brackets.
-		draw_rect(Rect2(0, 110, 100, 31), _a(dark, 0.19))
+		_batch_rect(Rect2(0, 110, 100, 31), _a(dark, 0.19))
 		for x in [9.0, 33.0, 66.0, 91.0]:
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 2.0, 112), Vector2(x + 2.0, 112),
+			_batch_colored_polygon(PackedVector2Array([Vector2(x - 2.0, 112), Vector2(x + 2.0, 112),
 				Vector2(x + 1.15, 129), Vector2(x - 0.3, 139), Vector2(x - 1.7, 138)]), dark)
 			draw_line(Vector2(x - 1.1, 119), Vector2(x - 0.4, 135), ochre.darkened(0.34), 0.45)
 
 		var cladding := face
 		cladding.origin += Vector2(-1.4 if front else 1.4, 2.0)
 		draw_set_transform_matrix(cladding)
-		draw_rect(Rect2(0.4, 18, 99.2, 99), timber)
+		_batch_rect(Rect2(0.4, 18, 99.2, 99), timber)
 		for i in range(1, 31):
 			var x := float(i) * 100.0 / 31.0
 			draw_line(Vector2(x, 26), Vector2(x, 115), _a(dark, 0.31), 0.37)
 			if i % 3 == 0:
 				draw_line(Vector2(x + 0.42, 29), Vector2(x + 0.42, 110), _a(ochre, 0.26), 0.23)
-		draw_rect(Rect2(0.4, 109, 99.2, 15), dark)
-		draw_rect(Rect2(0.4, 110, 99.2, 2.9), ochre.darkened(0.26))
-		draw_rect(Rect2(1, 122, 98, 2.65), timber.lightened(0.10))
+		_batch_rect(Rect2(0.4, 109, 99.2, 15), dark)
+		_batch_rect(Rect2(0.4, 110, 99.2, 2.9), ochre.darkened(0.26))
+		_batch_rect(Rect2(1, 122, 98, 2.65), timber.lightened(0.10))
 		var bays := PackedFloat32Array([14, 38, 62, 86]) if front else PackedFloat32Array([18, 50, 82])
 		for i in bays.size():
 			_mahala_window(Rect2(bays[i] - 7.5, 39, 15, 59), i != 1, dark, ochre)
 		for i in range(1, bays.size()):
 			var x := (bays[i - 1] + bays[i]) * 0.5
-			draw_rect(Rect2(x - 0.65, 30, 1.3, 78), dark)
-			draw_rect(Rect2(x + 0.50, 32, 0.5, 74), _a(ochre, 0.61))
+			_batch_rect(Rect2(x - 0.65, 30, 1.3, 78), dark)
+			_batch_rect(Rect2(x + 0.50, 32, 0.5, 74), _a(ochre, 0.61))
 
 		draw_set_transform_matrix(face)
 		# An unbroken clay-tile band hugs the original eave; only painted depth.
@@ -301,9 +355,9 @@ func _draw_mahala_facade() -> void:
 
 
 func _mahala_eave(timber: Color, dark: Color, front: bool) -> void:
-	draw_rect(Rect2(0.0, 12, 100.0, 18), dark)
-	draw_rect(Rect2(0.0, 24, 100.0, 5), timber)
-	draw_rect(Rect2(0.0, 26, 100.0, 3.6), timber.lightened(0.13))
+	_batch_rect(Rect2(0.0, 12, 100.0, 18), dark)
+	_batch_rect(Rect2(0.0, 24, 100.0, 5), timber)
+	_batch_rect(Rect2(0.0, 26, 100.0, 3.6), timber.lightened(0.13))
 	var clay := Color("a85437") if front else Color("814331")
 	var count := 29 if front else 24
 	var span := 100.0 / float(count)
@@ -313,17 +367,17 @@ func _mahala_eave(timber: Color, dark: Color, front: bool) -> void:
 		var points := PackedVector2Array([Vector2(x, 1.4), Vector2(x + span, 1.4),
 			Vector2(x + span - 0.16, 14), Vector2(x + span * 0.64, 19.5),
 			Vector2(x + span * 0.25, 19.5), Vector2(x + 0.1, 15)])
-		draw_colored_polygon(points, tile)
+		_batch_colored_polygon(points, tile)
 		draw_line(Vector2(x + span * 0.25, 4), Vector2(x + span * 0.28, 16.8), tile.lightened(0.25), 0.48)
 		draw_line(Vector2(x + span - 0.10, 3), Vector2(x + span - 0.18, 14.5), clay.darkened(0.32), 0.37)
-	draw_rect(Rect2(0, 3.0, 100, 2.5), _a(clay.lightened(0.30), 0.66))
+	_batch_rect(Rect2(0, 3.0, 100, 2.5), _a(clay.lightened(0.30), 0.66))
 
 
 func _mahala_masonry(plaster: Color, height: float, rows: int) -> void:
 	var mortar := plaster.darkened(0.43)
 	for row in rows:
 		var y := height + float(row) * 15.0
-		draw_rect(Rect2(0, y, 100, 14), _a(mortar, 0.84 - 0.09 * float(row)))
+		_batch_rect(Rect2(0, y, 100, 14), _a(mortar, 0.84 - 0.09 * float(row)))
 		for i in range(-1, 13):
 			var offset := 4.3 if row % 2 != 0 else 0.0
 			var left := clampf(float(i) * 8.55 + offset + 0.52, 0.3, 99.7)
@@ -331,8 +385,8 @@ func _mahala_masonry(plaster: Color, height: float, rows: int) -> void:
 			if right <= left:
 				continue
 			var color := plaster.darkened(0.255 + float((i * i + 3 * row) % 6) * 0.024)
-			draw_rect(Rect2(left, y + 1.25, right - left, 11.95), color)
-			draw_rect(Rect2(left + 0.15, y + 1.38, maxf(0.0, right - left - 0.30), 1.45), color.lightened(0.16))
+			_batch_rect(Rect2(left, y + 1.25, right - left, 11.95), color)
+			_batch_rect(Rect2(left + 0.15, y + 1.38, maxf(0.0, right - left - 0.30), 1.45), color.lightened(0.16))
 
 
 func _mahala_arch_path(center: float, half: float, spring: float, rise: float, bottom: float) -> PackedVector2Array:
@@ -346,9 +400,9 @@ func _mahala_arch_path(center: float, half: float, spring: float, rise: float, b
 
 func _mahala_door(dark: Color, timber: Color, plaster: Color, ochre: Color) -> void:
 	var frame := _mahala_arch_path(50.0, 11.1, 168.0, 28.0, 239.0)
-	draw_colored_polygon(frame, plaster.darkened(0.30))
-	draw_colored_polygon(_mahala_arch_path(50.0, 8.65, 170.0, 23.0, 237.5), dark)
-	draw_colored_polygon(_mahala_arch_path(50.0, 7.3, 170.5, 19.5, 235.5), timber.darkened(0.12))
+	_batch_colored_polygon(frame, plaster.darkened(0.30))
+	_batch_colored_polygon(_mahala_arch_path(50.0, 8.65, 170.0, 23.0, 237.5), dark)
+	_batch_colored_polygon(_mahala_arch_path(50.0, 7.3, 170.5, 19.5, 235.5), timber.darkened(0.12))
 	for i in range(1, frame.size() - 2, 2):
 		var edge := frame[i]
 		var toward := edge.lerp(Vector2(50.0, 172.0), 0.22)
@@ -356,37 +410,37 @@ func _mahala_door(dark: Color, timber: Color, plaster: Color, ochre: Color) -> v
 	for x in [45.2, 47.6, 50.0, 52.4, 54.8]:
 		var y := 170.5 - 19.0 * sqrt(maxf(0.0, 1.0 - pow((x - 50.0) / 7.4, 2)))
 		draw_line(Vector2(x, y + 2.9), Vector2(x, 234.0), _a(dark, 0.8), 0.46)
-	draw_rect(Rect2(43, 229.5, 14, 2.4), _a(ochre, 0.43))
-	draw_rect(Rect2(53.7, 196, 1.35, 3.65), Color("edc38b"))
-	draw_rect(Rect2(38.4, 236.5, 23.2, 6.2), plaster.darkened(0.19))
-	draw_rect(Rect2(39.6, 236.0, 20.8, 2.3), plaster.lightened(0.16))
+	_batch_rect(Rect2(43, 229.5, 14, 2.4), _a(ochre, 0.43))
+	_batch_rect(Rect2(53.7, 196, 1.35, 3.65), Color("edc38b"))
+	_batch_rect(Rect2(38.4, 236.5, 23.2, 6.2), plaster.darkened(0.19))
+	_batch_rect(Rect2(39.6, 236.0, 20.8, 2.3), plaster.lightened(0.16))
 	# Small amber porch lamp.
-	draw_rect(Rect2(34.0, 171, 2.8, 15), dark)
-	draw_rect(Rect2(34.45, 173, 1.9, 8), Color("f2bd73"))
-	draw_rect(Rect2(33.6, 169.1, 3.6, 4.0), dark)
+	_batch_rect(Rect2(34.0, 171, 2.8, 15), dark)
+	_batch_rect(Rect2(34.45, 173, 1.9, 8), Color("f2bd73"))
+	_batch_rect(Rect2(33.6, 169.1, 3.6, 4.0), dark)
 
 
 func _mahala_window(r: Rect2, lit: bool, dark: Color, ochre: Color) -> void:
-	draw_rect(Rect2(r.position + Vector2(0.6, 2.4), r.size + Vector2(0.7, 2.2)), _a(dark, 0.32))
-	draw_rect(r.grow(1.1), dark)
-	draw_rect(r, ochre.darkened(0.08))
+	_batch_rect(Rect2(r.position + Vector2(0.6, 2.4), r.size + Vector2(0.7, 2.2)), _a(dark, 0.32))
+	_batch_rect(r.grow(1.1), dark)
+	_batch_rect(r, ochre.darkened(0.08))
 	var glass := r.grow(-1.15)
-	draw_rect(glass, Color("d99555") if lit else Color("414653"))
+	_batch_rect(glass, Color("d99555") if lit else Color("414653"))
 	if lit:
 		var reflection := Rect2(glass.position + Vector2(1, 4), Vector2(glass.size.x * 0.70, glass.size.y - 8.0))
-		draw_rect(reflection, _a(Color("f8c580"), 0.58))
+		_batch_rect(reflection, _a(Color("f8c580"), 0.58))
 	for j in [1, 2]:
 		var x := glass.position.x + glass.size.x * float(j) / 3.0
-		draw_rect(Rect2(x, glass.position.y, 0.72, glass.size.y), dark)
+		_batch_rect(Rect2(x, glass.position.y, 0.72, glass.size.y), dark)
 	var middle := glass.get_center().y
-	draw_rect(Rect2(glass.position.x, middle - 1.4, glass.size.x, 2.5), dark)
-	draw_rect(Rect2(r.position.x - 1.0, r.end.y - 0.4, r.size.x + 2.0, 4.7), ochre.darkened(0.24))
+	_batch_rect(Rect2(glass.position.x, middle - 1.4, glass.size.x, 2.5), dark)
+	_batch_rect(Rect2(r.position.x - 1.0, r.end.y - 0.4, r.size.x + 2.0, 4.7), ochre.darkened(0.24))
 	draw_line(Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y), ochre.lightened(0.17), 0.55)
 
 
 func _mahala_planter(x: float, y: float, timber: Color) -> void:
-	draw_rect(Rect2(x - 7.8, y, 15.6, 6.3), timber.darkened(0.40))
-	draw_rect(Rect2(x - 7.9, y + 0.35, 15.8, 1.4), timber.darkened(0.14))
+	_batch_rect(Rect2(x - 7.8, y, 15.6, 6.3), timber.darkened(0.40))
+	_batch_rect(Rect2(x - 7.9, y + 0.35, 15.8, 1.4), timber.darkened(0.14))
 	for i in 10:
 		var u := x - 6.9 + float(i) * 1.46
 		var rise := 4.0 + float((i * 7) % 5) * 1.6
@@ -408,7 +462,7 @@ func _mahala_vine(x: float, y: float) -> void:
 
 
 func _mahala_leaf(c: Vector2, w: float, h: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-w, 0), c + Vector2(-w * 0.59, -h * 0.7),
+	_batch_colored_polygon(PackedVector2Array([c + Vector2(-w, 0), c + Vector2(-w * 0.59, -h * 0.7),
 		c + Vector2(w * 0.18, -h), c + Vector2(w, -h * 0.28), c + Vector2(w * 0.83, h * 0.37),
 		c + Vector2(-w * 0.12, h * 0.57)]), color)
 
@@ -418,7 +472,7 @@ func _mahala_leaf(c: Vector2, w: float, h: float, color: Color) -> void:
 func _sarajevo_wall_plane(side: int, depth_ratio: float) -> Transform2D:
 	var origin := _wall_point(side, 0.0, 0.0)
 	var axis := (_wall_point(side, 1.0, 0.0) - origin) / 100.0
-	return Transform2D(axis, Vector2(0.0, def.facade_depth * Iso.Z_SCALE * depth_ratio / 250.0), origin)
+	return Transform2D(axis, Vector2(0.0, art_depth() * Iso.Z_SCALE * depth_ratio / 250.0), origin)
 
 
 func _draw_bazaar_facade() -> void:
@@ -433,39 +487,39 @@ func _draw_bazaar_facade() -> void:
 		var shade := Color("3d2a24") if front else Color("322320")
 		var amber := Color("b58355") if front else Color("936b48")
 		var lime := Color("cfb79b") if front else Color("a8917d")
-		draw_rect(Rect2(0, 24, 100, 191), lime)
+		_batch_rect(Rect2(0, 24, 100, 191), lime)
 		_mahala_masonry(lime, 211.0, 2)
 		if front:
 			# Shopfront: recessed illuminated glass, a display ledge and central door.
-			draw_rect(Rect2(4, 37, 92, 174), shade)
-			draw_rect(Rect2(5, 40, 90, 165), wood)
+			_batch_rect(Rect2(4, 37, 92, 174), shade)
+			_batch_rect(Rect2(5, 40, 90, 165), wood)
 			for x in [9.0, 60.0]:
 				_bazaar_display(x, 31.0, shade, amber)
-			draw_rect(Rect2(41, 71, 18, 140), shade)
-			draw_rect(Rect2(43, 74, 14, 137), wood.darkened(0.13))
-			draw_rect(Rect2(45, 98, 10, 67), Color("b77d49"))
-			draw_rect(Rect2(45.9, 103, 8.2, 56), Color("e4b173"))
-			draw_rect(Rect2(53, 168, 1.5, 5.3), Color("f2c887"))
-			draw_rect(Rect2(38, 207, 24, 6.1), lime.darkened(0.16))
+			_batch_rect(Rect2(41, 71, 18, 140), shade)
+			_batch_rect(Rect2(43, 74, 14, 137), wood.darkened(0.13))
+			_batch_rect(Rect2(45, 98, 10, 67), Color("b77d49"))
+			_batch_rect(Rect2(45.9, 103, 8.2, 56), Color("e4b173"))
+			_batch_rect(Rect2(53, 168, 1.5, 5.3), Color("f2c887"))
+			_batch_rect(Rect2(38, 207, 24, 6.1), lime.darkened(0.16))
 			# Quiet copper-shop sign: no fabricated lettering or UI.
-			draw_rect(Rect2(31, 49, 38, 13), shade)
-			draw_rect(Rect2(35, 51, 30, 1.5), amber)
-			draw_rect(Rect2(44, 56, 12, 1.4), amber)
+			_batch_rect(Rect2(31, 49, 38, 13), shade)
+			_batch_rect(Rect2(35, 51, 30, 1.5), amber)
+			_batch_rect(Rect2(44, 56, 12, 1.4), amber)
 		else:
 			_mahala_window(Rect2(57, 65, 14, 89), true, shade, amber)
 			_mahala_window(Rect2(78, 65, 14, 89), false, shade, amber)
 			_bazaar_kilim(17, 95, 20, 95)
-			draw_rect(Rect2(7, 200, 27, 7), wood)
+			_batch_rect(Rect2(7, 200, 27, 7), wood)
 			for x in [9.0, 30.0]:
-				draw_rect(Rect2(x, 207, 2.1, 14), shade)
+				_batch_rect(Rect2(x, 207, 2.1, 14), shade)
 		_mahala_eave(wood, shade, front)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _bazaar_display(x: float, w: float, shade: Color, amber: Color) -> void:
-	draw_rect(Rect2(x - 1, 72, w + 2, 126), shade)
-	draw_rect(Rect2(x, 75, w, 112), Color("b27343"))
-	draw_rect(Rect2(x + 1, 82, w - 2, 94), Color("d09452"))
+	_batch_rect(Rect2(x - 1, 72, w + 2, 126), shade)
+	_batch_rect(Rect2(x, 75, w, 112), Color("b27343"))
+	_batch_rect(Rect2(x + 1, 82, w - 2, 94), Color("d09452"))
 	for i in 5:
 		var u := x + 3.6 + float(i) * (w - 7.2) / 4.0
 		var size := 6.0 + float((i * 3) % 5) * 2.0
@@ -473,11 +527,11 @@ func _bazaar_display(x: float, w: float, shade: Color, amber: Color) -> void:
 	for i in 4:
 		var u := x + 4.5 + float(i) * (w - 9.0) / 3.0
 		_bazaar_pot(Vector2(u, 130.0), 1.55, 7.5 + float(i % 3) * 2.0)
-	draw_rect(Rect2(x, 130, w, 3), shade)
-	draw_rect(Rect2(x, 167, w, 3.6), shade)
+	_batch_rect(Rect2(x, 130, w, 3), shade)
+	_batch_rect(Rect2(x, 167, w, 3.6), shade)
 	for i in [1, 2]:
-		draw_rect(Rect2(x + w * float(i) / 3.0, 76, 1.1, 103), shade)
-	draw_rect(Rect2(x - 1.4, 182, w + 2.8, 7), amber.darkened(0.19))
+		_batch_rect(Rect2(x + w * float(i) / 3.0, 76, 1.1, 103), shade)
+	_batch_rect(Rect2(x - 1.4, 182, w + 2.8, 7), amber.darkened(0.19))
 
 
 func _bazaar_pot(center: Vector2, w: float, h: float) -> void:
@@ -485,21 +539,21 @@ func _bazaar_pot(center: Vector2, w: float, h: float) -> void:
 		center + Vector2(-w * 0.38, -h * 0.76), center + Vector2(-w * 0.39, -h),
 		center + Vector2(w * 0.39, -h), center + Vector2(w * 0.38, -h * 0.76),
 		center + Vector2(w, -h * 0.46), center + Vector2(w * 0.73, 0)])
-	draw_colored_polygon(p, Color("795035"))
+	_batch_colored_polygon(p, Color("795035"))
 	draw_line(center + Vector2(-w * 0.46, -h * 0.42), center + Vector2(-w * 0.34, -h * 0.15),
 		Color("f0bf76"), 0.60)
 
 
 func _bazaar_kilim(x: float, y: float, w: float, h: float) -> void:
-	draw_rect(Rect2(x - 1, y - 3, w + 2, h + 4), Color("563931"))
-	draw_rect(Rect2(x, y, w, h), Color("86493d"))
+	_batch_rect(Rect2(x - 1, y - 3, w + 2, h + 4), Color("563931"))
+	_batch_rect(Rect2(x, y, w, h), Color("86493d"))
 	var border := Color("c79863")
-	draw_rect(Rect2(x + 1.3, y + 4, w - 2.6, h - 8), border, false, 0.78)
+	_batch_rect(Rect2(x + 1.3, y + 4, w - 2.6, h - 8), border, false, 0.78)
 	for i in 3:
 		var c := Vector2(x + w / 2.0, y + 19.0 + float(i) * 26.0)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(0, -10),
+		_batch_colored_polygon(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(0, -10),
 			c + Vector2(5, 0), c + Vector2(0, 10)]), border)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-2, 0), c + Vector2(0, -5),
+		_batch_colored_polygon(PackedVector2Array([c + Vector2(-2, 0), c + Vector2(0, -5),
 			c + Vector2(2, 0), c + Vector2(0, 5)]), Color("5c6251"))
 	for i in 10:
 		draw_line(Vector2(x + float(i) * w / 10.0, y + h), Vector2(x + float(i) * w / 10.0, y + h + 3.4), border, 0.35)
@@ -517,24 +571,24 @@ func _draw_sarajevo_townhouse_facade() -> void:
 		var stone := Color("c2a98a") if front else Color("9b876f")
 		var dark := Color("5b5146") if front else Color("49433c")
 		var trim := stone.lightened(0.18)
-		draw_rect(Rect2(0, 16, 100, 208), sage)
-		draw_rect(Rect2(0, 131, 100, 103), stone.darkened(0.08))
+		_batch_rect(Rect2(0, 16, 100, 208), sage)
+		_batch_rect(Rect2(0, 131, 100, 103), stone.darkened(0.08))
 		# Limestone courses and corner quoins for a taller, distinct street face.
 		for y in [146, 166, 186, 207, 225]:
-			draw_rect(Rect2(0, y, 100, 1.6), _a(dark, 0.36))
+			_batch_rect(Rect2(0, y, 100, 1.6), _a(dark, 0.36))
 		for i in 9:
 			var y := 28.0 + float(i) * 22.3
 			var width := 6.7 if i % 2 == 0 else 4.9
-			draw_rect(Rect2(0.2, y, width, 19.0), stone)
-			draw_rect(Rect2(99.8 - width, y, width, 19.0), stone)
-			draw_rect(Rect2(0.2, y, width, 2.0), trim)
-			draw_rect(Rect2(99.8 - width, y, width, 2.0), trim)
+			_batch_rect(Rect2(0.2, y, width, 19.0), stone)
+			_batch_rect(Rect2(99.8 - width, y, width, 19.0), stone)
+			_batch_rect(Rect2(0.2, y, width, 2.0), trim)
+			_batch_rect(Rect2(99.8 - width, y, width, 2.0), trim)
 		for y in [15.0, 118.0]:
-			draw_rect(Rect2(0, y, 100, 10.0), dark)
-			draw_rect(Rect2(0, y + 1.5, 100, 4.8), stone)
-			draw_rect(Rect2(0, y + 1, 100, 2), trim)
-		draw_rect(Rect2(0, 231, 100, 8.3), dark)
-		draw_rect(Rect2(0, 230, 100, 3.0), stone)
+			_batch_rect(Rect2(0, y, 100, 10.0), dark)
+			_batch_rect(Rect2(0, y + 1.5, 100, 4.8), stone)
+			_batch_rect(Rect2(0, y + 1, 100, 2), trim)
+		_batch_rect(Rect2(0, 231, 100, 8.3), dark)
+		_batch_rect(Rect2(0, 230, 100, 3.0), stone)
 		var bays := PackedFloat32Array([17, 39, 61, 83]) if front else PackedFloat32Array([19, 50, 81])
 		for i in bays.size():
 			var x := bays[i]
@@ -544,11 +598,11 @@ func _draw_sarajevo_townhouse_facade() -> void:
 		if front:
 			_townhouse_window(21, 154, 7.7, 55, true, stone, dark)
 			_townhouse_window(79, 154, 7.7, 55, false, stone, dark)
-			draw_colored_polygon(_mahala_arch_path(50, 11, 167, 28, 231), trim)
-			draw_colored_polygon(_mahala_arch_path(50, 8.6, 169, 24, 228), dark)
-			draw_rect(Rect2(43, 181, 14, 47), Color("6b4936"))
-			draw_rect(Rect2(49.8, 183, 0.65, 43), dark)
-			draw_rect(Rect2(51, 204, 1.2, 4), Color("dbaf6d"))
+			_batch_colored_polygon(_mahala_arch_path(50, 11, 167, 28, 231), trim)
+			_batch_colored_polygon(_mahala_arch_path(50, 8.6, 169, 24, 228), dark)
+			_batch_rect(Rect2(43, 181, 14, 47), Color("6b4936"))
+			_batch_rect(Rect2(49.8, 183, 0.65, 43), dark)
+			_batch_rect(Rect2(51, 204, 1.2, 4), Color("dbaf6d"))
 		else:
 			for x in [20.0, 50.0, 80.0]:
 				_townhouse_window(x, 155, 7.4, 53, x != 50.0, stone, dark)
@@ -557,14 +611,14 @@ func _draw_sarajevo_townhouse_facade() -> void:
 
 func _townhouse_window(x: float, y: float, half: float, h: float, lit: bool, stone: Color, dark: Color) -> void:
 	var spring := y + 15.0
-	draw_colored_polygon(_mahala_arch_path(x, half + 1.6, spring, 18, y + h + 4.2), stone.lightened(0.11))
-	draw_colored_polygon(_mahala_arch_path(x, half, spring + 1.4, 14, y + h + 1.2), dark)
-	draw_colored_polygon(_mahala_arch_path(x, half - 1.05, spring + 3.2, 11.5, y + h - 1.0),
+	_batch_colored_polygon(_mahala_arch_path(x, half + 1.6, spring, 18, y + h + 4.2), stone.lightened(0.11))
+	_batch_colored_polygon(_mahala_arch_path(x, half, spring + 1.4, 14, y + h + 1.2), dark)
+	_batch_colored_polygon(_mahala_arch_path(x, half - 1.05, spring + 3.2, 11.5, y + h - 1.0),
 		Color("dea165") if lit else Color("54565d"))
-	draw_rect(Rect2(x - 0.40, spring - 6, 0.80, h - 8.0), dark)
-	draw_rect(Rect2(x - half + 0.7, y + h * 0.53, half * 2.0 - 1.4, 2.5), dark)
-	draw_rect(Rect2(x - half - 2.0, y + h + 2.2, half * 2.0 + 4.0, 5), stone.lightened(0.18))
-	draw_rect(Rect2(x - half - 1.8, y + h + 7.2, half * 2.0 + 3.6, 2.2), dark)
+	_batch_rect(Rect2(x - 0.40, spring - 6, 0.80, h - 8.0), dark)
+	_batch_rect(Rect2(x - half + 0.7, y + h * 0.53, half * 2.0 - 1.4, 2.5), dark)
+	_batch_rect(Rect2(x - half - 2.0, y + h + 2.2, half * 2.0 + 4.0, 5), stone.lightened(0.18))
+	_batch_rect(Rect2(x - half - 1.8, y + h + 7.2, half * 2.0 + 3.6, 2.2), dark)
 
 
 ## Light stone courtyard wall and low heavy timber gate. Everything is
@@ -581,28 +635,28 @@ func _draw_avlija_facade() -> void:
 		var light := stone.lightened(0.14)
 		var dark := Color("534139") if front else Color("43352e")
 		var wood := Color("72513e") if front else Color("5c4030")
-		draw_rect(Rect2(0, 17, 100, 166), stone.lightened(0.07))
+		_batch_rect(Rect2(0, 17, 100, 166), stone.lightened(0.07))
 		for i in 60:
 			var u := float((i * 37) % 96) + 1.5
 			var v := 43.0 + float((i * 47) % 130)
-			draw_rect(Rect2(u, v, 0.75 + float(i % 4) * 0.38, 1.2 + float(i % 3)), _a(dark, 0.10))
-		draw_rect(Rect2(0, 19, 100, 13), stone.darkened(0.20))
-		draw_rect(Rect2(0, 19, 100, 3.0), light)
-		draw_rect(Rect2(0, 28, 100, 4.0), _a(dark, 0.44))
+			_batch_rect(Rect2(u, v, 0.75 + float(i % 4) * 0.38, 1.2 + float(i % 3)), _a(dark, 0.10))
+		_batch_rect(Rect2(0, 19, 100, 13), stone.darkened(0.20))
+		_batch_rect(Rect2(0, 19, 100, 3.0), light)
+		_batch_rect(Rect2(0, 28, 100, 4.0), _a(dark, 0.44))
 		_mahala_masonry(stone, 181.0, 4)
 		if front:
-			draw_colored_polygon(_mahala_arch_path(46, 24, 132, 54, 237), stone.darkened(0.24))
-			draw_colored_polygon(_mahala_arch_path(46, 21, 133, 48, 233), light)
-			draw_colored_polygon(_mahala_arch_path(46, 17.3, 136, 39, 232), dark)
-			draw_colored_polygon(_mahala_arch_path(46, 15.4, 138, 37, 229), wood)
+			_batch_colored_polygon(_mahala_arch_path(46, 24, 132, 54, 237), stone.darkened(0.24))
+			_batch_colored_polygon(_mahala_arch_path(46, 21, 133, 48, 233), light)
+			_batch_colored_polygon(_mahala_arch_path(46, 17.3, 136, 39, 232), dark)
+			_batch_colored_polygon(_mahala_arch_path(46, 15.4, 138, 37, 229), wood)
 			for j in range(1, 9):
 				var b := -14.0 + float(j) * 3.2
 				var crown := 138.0 - 36.0 * sqrt(maxf(0, 1.0 - pow(b / 15.1, 2)))
-				draw_rect(Rect2(46.0 + b, crown, 0.63, 228.0 - crown), dark)
-			draw_rect(Rect2(44.9, 104, 1.7, 125), dark)
-			draw_rect(Rect2(31, 172, 30, 4.4), dark.lightened(0.08))
-			draw_rect(Rect2(43.6, 174, 1.45, 8.5), Color("d8a976"))
-			draw_rect(Rect2(47.4, 174, 1.45, 8.5), Color("d8a976"))
+				_batch_rect(Rect2(46.0 + b, crown, 0.63, 228.0 - crown), dark)
+			_batch_rect(Rect2(44.9, 104, 1.7, 125), dark)
+			_batch_rect(Rect2(31, 172, 30, 4.4), dark.lightened(0.08))
+			_batch_rect(Rect2(43.6, 174, 1.45, 8.5), Color("d8a976"))
+			_batch_rect(Rect2(47.4, 174, 1.45, 8.5), Color("d8a976"))
 			_mahala_vine(85.0, 198.0)
 		else:
 			for x in [29.0, 70.0]:
@@ -627,27 +681,27 @@ func _draw_doksat_facade() -> void:
 		var fir := Color("77503a") if front else Color("5d3c31")
 		var dark := Color("422b26") if front else Color("362723")
 		var frame := Color("af855e") if front else Color("927053")
-		draw_rect(Rect2(0, 16, 100, 197), plaster)
+		_batch_rect(Rect2(0, 16, 100, 197), plaster)
 		_mahala_masonry(plaster, 211.0, 2)
-		draw_rect(Rect2(0, 20, 100, 9), dark)
-		draw_rect(Rect2(0, 20, 100, 2.9), fir.lightened(0.18))
+		_batch_rect(Rect2(0, 20, 100, 9), dark)
+		_batch_rect(Rect2(0, 20, 100, 2.9), fir.lightened(0.18))
 		var left := 51.0 if front else 0.0
 		var right := 100.0 if front else 65.0
-		draw_rect(Rect2(left - 1.0, 103, right - left + 1.0, 40), _a(dark, 0.25))
+		_batch_rect(Rect2(left - 1.0, 103, right - left + 1.0, 40), _a(dark, 0.25))
 		var ornament := face
 		ornament.origin += Vector2(-1.1 if front else 1.1, 3.0)
 		draw_set_transform_matrix(ornament)
-		draw_rect(Rect2(left, 38, right - left, 84), fir)
-		draw_rect(Rect2(left, 34, right - left, 10), dark)
-		draw_rect(Rect2(left, 111, right - left, 12), dark)
-		draw_rect(Rect2(left, 113, right - left, 2.6), frame)
+		_batch_rect(Rect2(left, 38, right - left, 84), fir)
+		_batch_rect(Rect2(left, 34, right - left, 10), dark)
+		_batch_rect(Rect2(left, 111, right - left, 12), dark)
+		_batch_rect(Rect2(left, 113, right - left, 2.6), frame)
 		for i in range(1, 15):
 			var x := lerpf(left, right, float(i) / 15.0)
-			draw_rect(Rect2(x, 44, 0.41, 66), _a(dark, 0.48))
+			_batch_rect(Rect2(x, 44, 0.41, 66), _a(dark, 0.48))
 		for i in 2:
 			var x := lerpf(left + 4.5, right - 4.5, float(i + 1) / 3.0)
 			_mahala_window(Rect2(x - 7.3, 49, 14.6, 52), true, dark, frame)
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 2.6, 122), Vector2(x + 2.6, 122),
+			_batch_colored_polygon(PackedVector2Array([Vector2(x - 2.6, 122), Vector2(x + 2.6, 122),
 				Vector2(x + 0.9, 139), Vector2(x - 1.0, 143)]), dark)
 		draw_set_transform_matrix(face)
 		_mahala_window(Rect2(16.0 if front else 79.0, 59, 12.0, 49), false, dark, frame)
@@ -667,7 +721,7 @@ func _draw_doksat_facade() -> void:
 func _draw_sarajevo_roof_material(slate: bool) -> void:
 	var r := def.top_rect_local()
 	var base := Color("58646c") if slate else Color("b5a697")
-	draw_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
+	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
 	var row_h := 0.34 if slate else 0.67
 	var cell_w := 0.75 if slate else 1.05
 	var rows := ceili(r.size.y / row_h)
@@ -681,7 +735,7 @@ func _draw_sarajevo_roof_material(slate: bool) -> void:
 				continue
 			var tone := float((row * 53 + col * 17) % 9) / 8.0
 			var tile := base.lerp(base.lightened(0.17), tone).lerp(base.darkened(0.28), 0.11)
-			draw_colored_polygon(cell, tile)
+			_batch_colored_polygon(cell, tile)
 			draw_polyline(PackedVector2Array([cell[0], cell[1]]), _a(base.darkened(0.34), 0.63), 1.02, true)
 			if not slate:
 				draw_polyline(PackedVector2Array([cell[1], cell[2], cell[3]]), _a(base.lightened(0.25), 0.53), 0.98, true)
@@ -689,7 +743,7 @@ func _draw_sarajevo_roof_material(slate: bool) -> void:
 	for band in [
 		Rect2(r.position, Vector2(r.size.x, 0.135)),
 		Rect2(r.position, Vector2(0.135, r.size.y))]:
-		draw_colored_polygon(_clipped_cell(r, band.position.x, band.end.x, band.position.y, band.end.y),
+		_batch_colored_polygon(_clipped_cell(r, band.position.x, band.end.x, band.position.y, band.end.y),
 			base.darkened(0.20) if slate else Color("966750"))
 	var marker := geometry.landing_center - geometry.center
 	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.66), base.darkened(0.25), Pal.CREAM)
@@ -716,41 +770,35 @@ func _draw_reference_facade(paris: bool) -> void:
 		var trim := stone.lightened(0.16) if side == 0 else stone.darkened(0.11)
 		var dark := Color("514038") if paris else Color("303941")
 		var frame := trim if paris else trim.lerp(color, 0.44)
-		draw_rect(Rect2(0, 12, 100, 219), color)
-		draw_rect(Rect2(0, 187, 100, 57), trim.darkened(0.22))
+		_batch_rect(Rect2(0, 12, 100, 219), color)
+		_batch_rect(Rect2(0, 187, 100, 57), trim.darkened(0.22))
 		for row in 3:
 			var yy := 188.0 + float(row)*18.0
-			draw_rect(Rect2(0, yy, 100, 1.6), _a(dark, 0.45))
+			_batch_rect(Rect2(0, yy, 100, 1.6), _a(dark, 0.45))
 			for k in range(1, 8):
 				var xx := float(k)*13.0 - float(row % 2)*6.0
-				draw_rect(Rect2(xx, yy, 0.65, 17), _a(dark, 0.32))
+				_batch_rect(Rect2(xx, yy, 0.65, 17), _a(dark, 0.32))
 		if paris:
+			# Zinc mansard band with dormers above a stone cornice (decorative,
+			# on the wall plane below the roof rim; the landing top is unchanged).
+			_draw_paris_mansard(side, variant, trim, dark)
 			# Continuous cornice, corner quoins and a measured iron balcony rhythm.
 			for j in 9:
-				var y := 27.0 + j*17.5
+				var y := 42.0 + j*15.4
 				var width := 5.9 if j % 2 == 0 else 4.2
-				draw_rect(Rect2(0, y, width, 15.6), trim.darkened(0.08))
-				draw_rect(Rect2(100-width, y, width, 15.6), trim.darkened(0.08))
+				_batch_rect(Rect2(0, y, width, 15.6), trim.darkened(0.08))
+				_batch_rect(Rect2(100-width, y, width, 15.6), trim.darkened(0.08))
 			for x in range(6, 100, 7):
-				draw_rect(Rect2(x, 29, 2.5, 7.5), trim.darkened(0.28))
+				_batch_rect(Rect2(x, 42, 2.5, 3.6), trim.darkened(0.28))
 		else:
-			# Painted boards, a shallow enclosed timber bay and restrained vine.
+			# Painted boards; the timber bay itself projects from the wall and
+			# is drawn after the wall planes (_draw_istanbul_bay).
 			for y in range(31, 186, 8):
-				draw_rect(Rect2(0, y, 100, 1.35), _a(dark, 0.47))
-				draw_rect(Rect2(0, y+1.4, 100, 0.8), _a(color.lightened(0.31), 0.55))
-			var left := 52.0 if side == 0 else 1.0
-			var right := 99.0 if side == 0 else 49.0
-			draw_rect(Rect2(left, 35, right-left, 92), _a(dark, 0.53))
-			draw_rect(Rect2(left+1.4, 35, right-left-2.8, 79), color.lightened(0.12))
-			for t in [0.17, 0.53, 0.84]:
-				var x := lerpf(left, right, t)
-				draw_colored_polygon(PackedVector2Array([Vector2(x-2.7, 111), Vector2(x+2.2, 111),
-					Vector2(x+0.8, 136), Vector2(x-1, 129)]), dark)
-			draw_rect(Rect2(left, 32, right-left, 7), trim.darkened(0.38))
-			draw_rect(Rect2(left, 111, right-left, 7), dark)
-		for y in [12.0, 119.0, 183.0]:
-			draw_rect(Rect2(0, y, 100, 8), dark)
-			draw_rect(Rect2(0, y, 100, 3.2), trim)
+				_batch_rect(Rect2(0, y, 100, 1.35), _a(dark, 0.47))
+				_batch_rect(Rect2(0, y+1.4, 100, 0.8), _a(color.lightened(0.31), 0.55))
+		for y in ([119.0, 183.0] if paris else [12.0, 119.0, 183.0]):
+			_batch_rect(Rect2(0, y, 100, 8), dark)
+			_batch_rect(Rect2(0, y, 100, 3.2), trim)
 		for i in 3:
 			var x := 18.5 + i*31.5
 			var lit := (i + variant + side) % 3 != 2
@@ -761,11 +809,11 @@ func _draw_reference_facade(paris: bool) -> void:
 				_mahala_window(Rect2(x-7.2, 50, 14.4, 48), lit, dark, frame)
 		if side == 0:
 			var arch := _mahala_arch_path(50, 11.8, 166, 27, 231)
-			draw_colored_polygon(arch, trim)
-			draw_colored_polygon(_mahala_arch_path(50, 8.6, 168, 20, 229), dark)
-			draw_rect(Rect2(43.3, 174, 13.4, 54), Color("624638") if not paris else dark.lightened(0.14))
-			draw_rect(Rect2(49.8, 174, 0.55, 53), dark)
-			draw_rect(Rect2(52.2, 201, 0.78, 3.8), Color("dcb174"))
+			_batch_colored_polygon(arch, trim)
+			_batch_colored_polygon(_mahala_arch_path(50, 8.6, 168, 20, 229), dark)
+			_batch_rect(Rect2(43.3, 174, 13.4, 54), Color("624638") if not paris else dark.lightened(0.14))
+			_batch_rect(Rect2(49.8, 174, 0.55, 53), dark)
+			_batch_rect(Rect2(52.2, 201, 0.78, 3.8), Color("dcb174"))
 			if not paris and variant != 2:
 				_mahala_vine(80.0, 208.0)
 			for x in [19.0, 81.0]:
@@ -773,16 +821,83 @@ func _draw_reference_facade(paris: bool) -> void:
 		else:
 			for x in [19.0, 50.0, 81.0]:
 				_mahala_window(Rect2(x-5.6, 144, 11.2, 43), x != 50.0, dark, frame)
-		draw_rect(Rect2(0, 232, 100, 4.2), _a(dark, 0.53))
+		_batch_rect(Rect2(0, 232, 100, 4.2), _a(dark, 0.53))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not paris:
+		_draw_istanbul_bay(variant, main_color)
+
+
+## Paris top storey: zinc mansard with dormer windows, then a stone cornice.
+## Wall-plane coordinates (x 0..100 along the wall, y down from the rim).
+func _draw_paris_mansard(side: int, variant: int, trim: Color, dark: Color) -> void:
+	var zinc := Color("6b727f") if side == 0 else Color("596070")
+	_batch_rect(Rect2(0, 0, 100, 37), zinc)
+	for x in range(4, 100, 6):
+		_batch_rect(Rect2(x, 0, 0.7, 37), _a(zinc.darkened(0.35), 0.7))
+		_batch_rect(Rect2(x + 0.8, 0, 0.5, 37), _a(zinc.lightened(0.28), 0.45))
+	_batch_rect(Rect2(0, 0, 100, 2.4), zinc.lightened(0.24))
+	for i in 3:
+		var x := 18.5 + i * 31.5
+		var lit := (i + variant + side + 1) % 3 != 0
+		_batch_rect(Rect2(x - 6.6, 11, 13.2, 23), zinc.lightened(0.12))
+		_batch_colored_polygon(PackedVector2Array([Vector2(x - 8.2, 11.5), Vector2(x + 8.2, 11.5), Vector2(x, 4.5)]), trim.darkened(0.10))
+		_batch_rect(Rect2(x - 4.6, 14.5, 9.2, 17.5), dark)
+		_batch_rect(Rect2(x - 3.5, 15.5, 7.0, 15.5), Color("f2c27c") if lit else Color("3a4252"))
+		_batch_rect(Rect2(x - 0.3, 15.5, 0.6, 15.5), _a(dark, 0.8))
+		_batch_rect(Rect2(x - 3.5, 22.5, 7.0, 0.6), _a(dark, 0.6))
+	# Cornice under the mansard.
+	_batch_rect(Rect2(0, 36, 100, 4.0), trim.lightened(0.08))
+	_batch_rect(Rect2(0, 40, 100, 2.0), _a(dark, 0.55))
+
+
+## Istanbul timber bay window (cumba): a closed box that projects from the
+## upper storey with brackets underneath. Decorative only: it sits below the
+## roof rim in canvas space and never on the landing surface.
+func _draw_istanbul_bay(variant: int, wall_color: Color) -> void:
+	var side := 1 if variant == 1 else 0
+	var s0 := 0.52 if side == 0 else 0.04
+	var s1 := 0.97 if side == 0 else 0.49
+	var depth_of := func(y: float) -> float: return y * art_depth() * 0.88 / 250.0
+	var y0 := 36.0
+	var y1 := 112.0
+	var proj := 0.24
+	var off := Iso.project(Vector2(0, proj) if side == 0 else Vector2(proj, 0)) - Iso.project(Vector2.ZERO)
+	var w := func(t: float, y: float) -> Vector2: return _wall_point(side, t, depth_of.call(y))
+	var timber: Color = [Color("b98352"), Color("8f4f3e"), Color("c9b08a")][variant]
+	var dark := Color("2f2626")
+	var end_s := s1 if side == 0 else s0
+	# Shadow cast on the wall under the bay, then brackets.
+	_batch_colored_polygon(PackedVector2Array([w.call(s0, y1), w.call(s1, y1), w.call(s1, y1 + 24), w.call(s0, y1 + 24)]), _a(dark, 0.22))
+	for t in [0.12, 0.5, 0.88]:
+		var st := lerpf(s0, s1, t)
+		_batch_colored_polygon(PackedVector2Array([w.call(st, y1), w.call(st, y1) + off, w.call(st, y1 + 2) + off, w.call(st, y1 + 22)]), dark.lightened(0.08))
+	# Visible end face, front face and lid.
+	_batch_colored_polygon(PackedVector2Array([w.call(end_s, y0), w.call(end_s, y0) + off, w.call(end_s, y1) + off, w.call(end_s, y1)]), timber.darkened(0.30))
+	var f := func(t: float, y: float) -> Vector2: return w.call(lerpf(s0, s1, t), y) + off
+	_batch_colored_polygon(PackedVector2Array([f.call(0.0, y0), f.call(1.0, y0), f.call(1.0, y1), f.call(0.0, y1)]), timber)
+	for y in range(int(y0) + 8, int(y1), 9):
+		draw_line(f.call(0.0, float(y)), f.call(1.0, float(y)), _a(timber.darkened(0.35), 0.45), 0.8, true)
+	for k in 3:
+		var a := 0.08 + float(k) * 0.31
+		var b := a + 0.22
+		var lit := (k + variant) % 3 != 1
+		var glass := Color("f3c27a") if lit else Color("394250")
+		_batch_colored_polygon(PackedVector2Array([f.call(a - 0.02, y0 + 13), f.call(b + 0.02, y0 + 13), f.call(b + 0.02, y0 + 50), f.call(a - 0.02, y0 + 50)]), timber.lightened(0.25))
+		_batch_colored_polygon(PackedVector2Array([f.call(a, y0 + 15), f.call(b, y0 + 15), f.call(b, y0 + 48), f.call(a, y0 + 48)]), glass)
+		draw_line(f.call((a + b) * 0.5, y0 + 15), f.call((a + b) * 0.5, y0 + 48), _a(dark, 0.7), 0.8, true)
+		draw_line(f.call(a, y0 + 28), f.call(b, y0 + 28), _a(dark, 0.55), 0.7, true)
+	draw_line(f.call(0.0, y1), f.call(1.0, y1), dark, 1.6, true)
+	var lid := PackedVector2Array([w.call(s0 - 0.015, y0), w.call(s1 + 0.015, y0), w.call(s1 + 0.015, y0) + off * 1.18, w.call(s0 - 0.015, y0) + off * 1.18])
+	_batch_colored_polygon(lid, Color("9a5a45").lerp(wall_color, 0.15))
+	draw_line(lid[2], lid[3], _a(Color("d39a7a"), 0.7), 1.0, true)
 
 
 func _draw_reference_iron(x: float, y: float, half: float, iron: Color) -> void:
-	draw_rect(Rect2(x-half, y+10.5, half*2, 1.95), iron)
-	draw_rect(Rect2(x-half, y, half*2, 1.75), iron)
+	_batch_rect(Rect2(x-half, y+10.5, half*2, 1.95), iron)
+	_batch_rect(Rect2(x-half, y, half*2, 1.75), iron)
 	for j in 7:
 		var u := x-half+float(j)*half/3.0
-		draw_rect(Rect2(u, y+1.4, 0.60, 9.6), iron)
+		_batch_rect(Rect2(u, y+1.4, 0.60, 9.6), iron)
 		if j < 6:
 			draw_line(Vector2(u, y+3), Vector2(u+half/3.0, y+8), iron, 0.57)
 
@@ -790,10 +905,10 @@ func _draw_reference_iron(x: float, y: float, half: float, iron: Color) -> void:
 func _draw_paris_zinc() -> void:
 	var r := def.top_rect_local()
 	var base := Color("6b727f")
-	draw_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
+	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
 	var inset := r.grow(-0.22)
 	if inset.size.x > 0.0 and inset.size.y > 0.0:
-		draw_colored_polygon(_clipped_cell(r, inset.position.x, inset.end.x, inset.position.y, inset.end.y),
+		_batch_colored_polygon(_clipped_cell(r, inset.position.x, inset.end.x, inset.position.y, inset.end.y),
 			base.lightened(0.13))
 	for col in ceili(r.size.x/0.45):
 		var x := r.position.x + float(col)*0.45
@@ -801,7 +916,7 @@ func _draw_paris_zinc() -> void:
 		if x_end-x < 0.03:
 			continue
 		var value := base.lerp(base.lightened(0.23), float((col*11)%7)/8.0)
-		draw_colored_polygon(_clipped_cell(r, x, x_end, r.position.y+0.025, r.end.y-0.055), value)
+		_batch_colored_polygon(_clipped_cell(r, x, x_end, r.position.y+0.025, r.end.y-0.055), value)
 		draw_line(_w(x, r.position.y+0.03), _w(x, r.end.y-0.07), _a(base.darkened(0.47), 0.63), 1.0, true)
 		draw_line(_w(x+0.023, r.position.y+0.03), _w(x+0.023, r.end.y-0.07),
 			_a(base.lightened(0.45), 0.52), 0.72, true)
@@ -810,10 +925,15 @@ func _draw_paris_zinc() -> void:
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:
-	var fd := def.facade_depth
+	var fd := wall_depth()
 	var stops: Array[float] = [0.0, 0.42, 0.74, 1.0]
 	var alphas: Array[float] = [1.0, 0.95, 0.6, 0.0]
 	var tints: Array[float] = [0.08, 0.24, 0.52, 0.9]
+	if is_grounded():
+		# Solid wall to the plinth, a little darker where it meets the street.
+		alphas = [1.0, 1.0, 1.0, 1.0]
+		tints = [0.0, 0.04, 0.1, 0.24]
+		haze = STREET_SHADE
 	for i in stops.size() - 1:
 		var d0 := stops[i] * fd * Iso.Z_SCALE
 		var d1 := stops[i + 1] * fd * Iso.Z_SCALE
@@ -855,6 +975,8 @@ func _draw_facade_windows() -> void:
 			_draw_window_rows(1, def.depth, [1.3, 2.25, 3.15], 2, 0.5, true, 0.42, 0.58)
 			# Stone course lines.
 			for d in [0.9, 1.75, 2.6, 3.4]:
+				if is_grounded() and d > wall_depth():
+					continue
 				_line(_wall_point(0, 0.0, d), _wall_point(0, 1.0, d), _a(Pal.CHARCOAL, 0.16), 1.4)
 				_line(_wall_point(1, 0.0, d), _wall_point(1, 1.0, d), _a(Pal.CHARCOAL, 0.2), 1.4)
 	var _unused := wall
@@ -865,7 +987,11 @@ func _draw_window_rows(wall: int, wall_units: float, rows: Array, cols: int, lit
 	var d_top_offset := 0.05
 	for d_top_v in rows:
 		var d_top: float = float(d_top_v)
+		if is_grounded() and d_top + d_top_offset + win_h > wall_depth() - 0.06:
+			continue # this row would sit on the plinth or below the street
 		var fade := clampf(1.2 - d_top / (def.facade_depth * 0.92), 0.2, 1.0)
+		if is_grounded():
+			fade = maxf(fade, 0.92)
 		for c in cols:
 			var s_c := (float(c) + 0.5) / float(cols)
 			var lit := _rng.randf() < lit_chance
@@ -909,7 +1035,7 @@ func _draw_wall_arch(wall: int, s_c: float, d_top: float, rs: float, rd: float, 
 		var ang := PI - PI * float(i) / float(steps)
 		pts.append(_wall_point(wall, s_c + cos(ang) * rs, d_top - sin(ang) * rd))
 	pts.append(_wall_point(wall, s_c + rs, d_top))
-	draw_colored_polygon(pts, col)
+	_batch_colored_polygon(pts, col)
 
 
 func _draw_facade_details() -> void:
@@ -936,7 +1062,7 @@ func _draw_townhouse_dormer() -> void:
 		_wall_point(0, s_c, d_top - 0.3),
 		_wall_point(0, s_c - s_half * 1.45, d_top),
 	])
-	draw_colored_polygon(pts, gable_col)
+	_batch_colored_polygon(pts, gable_col)
 	_polyline([pts[4], pts[3], pts[2]], _a(Pal.CREAM, 0.35), 2.0)
 	# Warm glass with cross mullions.
 	_poly(_wall_quad(0, s_c - s_half, d_top + 0.08, s_c + s_half, d_bot), _a(Pal.CHARCOAL, 0.55))
@@ -971,9 +1097,9 @@ func _draw_tower_clock() -> void:
 	for i in 3:
 		var grow := 1.0 + 0.16 * float(i + 1)
 		_poly(_wall_ellipse(0, s_c, d_c, rs * grow, rd * grow, 24), _a(Pal.AMBER, 0.055))
-	draw_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 1.06, rd * 1.06, 28), _a(Pal.mix(Pal.CHARCOAL, def.roof_color_alt, 0.3), 0.95))
-	draw_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 0.94, rd * 0.94, 28), def.accent_color)
-	draw_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 0.7, rd * 0.7, 24), _a(Pal.CREAM, 0.5))
+	_batch_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 1.06, rd * 1.06, 28), _a(Pal.mix(Pal.CHARCOAL, def.roof_color_alt, 0.3), 0.95))
+	_batch_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 0.94, rd * 0.94, 28), def.accent_color)
+	_batch_colored_polygon(_wall_ellipse(0, s_c, d_c, rs * 0.7, rd * 0.7, 24), _a(Pal.CREAM, 0.5))
 	# Tick marks at 12, 3, 6, 9.
 	var ticks := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
 	for t in ticks:
@@ -1260,7 +1386,7 @@ func _draw_garden() -> void:
 			if cell.size() < 4:
 				continue
 			var col := col_a if (r + c) % 2 == 0 else col_b
-			draw_colored_polygon(cell, _a(col, 0.82))
+			_batch_colored_polygon(cell, _a(col, 0.82))
 			# bevel highlight on the top edges of each tile
 			_line(cell[0], cell[3], _a(Pal.CREAM, 0.16), 1.4)
 	# Grout lines across the landing rect.
@@ -1385,7 +1511,7 @@ func _draw_skylight() -> void:
 				continue
 			var cell := _clipped_cell(lr, lr.position.x + c * tile, lr.position.x + (c + 1) * tile, lr.position.y + r * tile, lr.position.y + (r + 1) * tile)
 			if cell.size() >= 4:
-				draw_colored_polygon(cell, _a(Pal.shade(base, 0.1), 0.4))
+				_batch_colored_polygon(cell, _a(Pal.shade(base, 0.1), 0.4))
 	_poly([_w(lr.position.x, lr.position.y), _w(lr.end.x, lr.position.y), _w(lr.end.x, lr.end.y), _w(lr.position.x, lr.end.y)], _a(Pal.AMBER, 0.07))
 	for c in range(1, cols):
 		var u := lr.position.x + c * tile
@@ -1477,17 +1603,17 @@ func _draw_tower() -> void:
 
 func _draw_tower_rosette(c: Vector2) -> void:
 	var outline := _a(Pal.mix(Pal.TERRACOTTA, Pal.CHARCOAL, 0.25), 0.85)
-	draw_colored_polygon(_ground_circle(c, 0.68), _a(Pal.mix(Pal.CREAM, def.roof_color, 0.2), 0.8))
+	_batch_colored_polygon(_ground_circle(c, 0.68), _a(Pal.mix(Pal.CREAM, def.roof_color, 0.2), 0.8))
 	draw_polyline(_closed(_ground_circle(c, 0.68)), outline, 2.0, true)
-	draw_colored_polygon(_ground_circle(c, 0.56), _a(Pal.mix(Pal.TERRACOTTA, def.roof_color_alt, 0.35), 0.9))
+	_batch_colored_polygon(_ground_circle(c, 0.56), _a(Pal.mix(Pal.TERRACOTTA, def.roof_color_alt, 0.35), 0.9))
 	draw_polyline(_closed(_ground_circle(c, 0.56)), _a(Pal.CREAM, 0.4), 1.6, true)
 	# Eight-point star: two overlapping squares.
 	var r1 := 0.46
 	var r2 := 0.3
 	_poly([_w(c.x - r1, c.y), _w(c.x, c.y - r1), _w(c.x + r1, c.y), _w(c.x, c.y + r1)], _a(Pal.CREAM, 0.85))
 	_poly([_w(c.x - r2, c.y - r2), _w(c.x + r2, c.y - r2), _w(c.x + r2, c.y + r2), _w(c.x - r2, c.y + r2)], _a(Pal.mix(Pal.CREAM, def.accent_color, 0.4), 0.85))
-	draw_colored_polygon(_ground_circle(c, 0.16), _a(Pal.mix(Pal.TERRACOTTA, Pal.CHARCOAL, 0.3), 0.95))
-	draw_colored_polygon(_ground_circle(c, 0.07), Pal.AMBER)
+	_batch_colored_polygon(_ground_circle(c, 0.16), _a(Pal.mix(Pal.TERRACOTTA, Pal.CHARCOAL, 0.3), 0.95))
+	_batch_colored_polygon(_ground_circle(c, 0.07), Pal.AMBER)
 
 
 func _closed(pts: PackedVector2Array) -> PackedVector2Array:
