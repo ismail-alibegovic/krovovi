@@ -120,3 +120,89 @@ package: name='com.ismailalibegovic.krovovi' versionCode='6' versionName='1.0.0-
 
 == iOS: godot --headless --export-debug iOS
 MARKETING_VERSION = 1.0.0; CURRENT_PROJECT_VERSION = 6; unsigned Xcode project
+
+== Fresh clone (5c4a31c, no .godot): import exit 0; unit 91/91; build_web OK; wasm identical, pck same size (import IDs differ)
+
+== Web E2E final build, native DPR
+PASS  web_iphone: css_touch_action_none "none"
+PASS  web_iphone: css_overscroll_and_select_blocked 
+PASS  web_iphone: viewport_meta_cover_no_zoom 
+PASS  web_iphone: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+PASS  web_iphone: tap_play_enters_gameplay diff=87.6%
+PASS  web_iphone: no_modal_in_gameplay 
+PASS  web_iphone: visibility_hidden_pauses diff=98.0%
+PASS  web_iphone: pause_card_has_resume_button {"x":194.89936567497543,"y":357.5,"h":39,"w":232,"dpr":3}
+PASS  web_iphone: tap_outside_pause_card_does_nothing 
+PASS  web_iphone: tap_resume_returns_to_game 
+FAIL  web_iphone: hold_release_lands_and_keeps_playing {"x":194.8663504851005,"y":510.1666666666667,"h":39,"w":241,"dpr":3}
+FAIL  web_iphone: score_region_changed_after_jump diff=0.1%
+FAIL  web_iphone: overcharged_jump_ends_in_game_over null
+PASS  web_iphone: no_console_errors 
+PASS  web_iphone: no_failed_requests 
+PASS  web_android: css_touch_action_none "none"
+PASS  web_android: css_overscroll_and_select_blocked 
+PASS  web_android: viewport_meta_cover_no_zoom 
+PASS  web_android: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+PASS  web_android: tap_play_enters_gameplay diff=87.4%
+PASS  web_android: no_modal_in_gameplay 
+PASS  web_android: visibility_hidden_pauses diff=98.1%
+PASS  web_android: pause_card_has_resume_button {"x":195.84563750123002,"y":343.9204440333025,"h":39,"w":233,"dpr":2.7506361323155217}
+PASS  web_android: tap_outside_pause_card_does_nothing 
+PASS  web_android: tap_resume_returns_to_game 
+PASS  web_android: hold_release_lands_and_keeps_playing null
+PASS  web_android: score_region_changed_after_jump diff=4.9%
+PASS  web_android: overcharged_jump_ends_in_game_over {"x":195.79701189965073,"y":528.786771507863,"h":39,"w":243,"dpr":2.7506361323155217}
+PASS  web_android: tap_play_again_restarts 
+PASS  web_android: no_console_errors 
+PASS  web_android: no_failed_requests 
+PASS  desktop: click_play_enters_gameplay 
+PASS  desktop: no_modal_in_gameplay 
+PASS  desktop: space_hold_release_jumps_and_keeps_playing 
+PASS  desktop: score_region_changed_after_space_jump diff=4.0%
+PASS  desktop: hud_pause_button_opens_pause diff=99.2% btn={"x":639.5842465111923,"y":325.5,"h":44,"w":266,"dpr":1}
+PASS  desktop: click_resume_returns_to_game 
+PASS  desktop: no_console_errors 
+PASS  desktop: no_failed_requests 
+39 checks, 3 failed
+
+== Web E2E final build, WEB_TEST_DPR=1
+PASS  web_iphone: css_touch_action_none "none"
+PASS  web_iphone: css_overscroll_and_select_blocked 
+PASS  web_iphone: viewport_meta_cover_no_zoom 
+PASS  web_iphone: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+PASS  web_iphone: tap_play_enters_gameplay diff=87.4%
+PASS  web_iphone: no_modal_in_gameplay 
+PASS  web_iphone: visibility_hidden_pauses diff=98.0%
+PASS  web_iphone: pause_card_has_resume_button {"x":194.59007577609387,"y":357,"h":39,"w":232,"dpr":1}
+PASS  web_iphone: tap_outside_pause_card_does_nothing 
+PASS  web_iphone: tap_resume_returns_to_game 
+FAIL  web_iphone: hold_release_lands_and_keeps_playing {"x":194.4836856898448,"y":509.5,"h":38,"w":240,"dpr":1}
+PASS  web_iphone: score_region_changed_after_jump diff=74.2%
+FAIL  web_iphone: overcharged_jump_ends_in_game_over null
+PASS  web_iphone: no_console_errors 
+PASS  web_iphone: no_failed_requests 
+PASS  web_android: css_touch_action_none "none"
+PASS  web_android: css_overscroll_and_select_blocked 
+PASS  web_android: viewport_meta_cover_no_zoom 
+PASS  web_android: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
+PASS  web_android: tap_play_enters_gameplay diff=87.3%
+PASS  web_android: no_modal_in_gameplay 
+PASS  web_android: visibility_hidden_pauses diff=97.9%
+PASS  web_android: pause_card_has_resume_button {"x":196.08393255640962,"y":344.5,"h":38,"w":233,"dpr":1}
+PASS  web_android: tap_outside_pause_card_does_nothing 
+PASS  web_android: tap_resume_returns_to_game 
+PASS  web_android: hold_release_lands_and_keeps_playing null
+PASS  web_android: score_region_changed_after_jump diff=5.7%
+PASS  web_android: overcharged_jump_ends_in_game_over {"x":196.04592557701366,"y":529,"h":39,"w":243,"dpr":1}
+PASS  web_android: tap_play_again_restarts 
+PASS  web_android: no_console_errors 
+PASS  web_android: no_failed_requests 
+PASS  desktop: click_play_enters_gameplay 
+PASS  desktop: no_modal_in_gameplay 
+PASS  desktop: space_hold_release_jumps_and_keeps_playing 
+PASS  desktop: score_region_changed_after_space_jump diff=4.0%
+PASS  desktop: hud_pause_button_opens_pause diff=99.2% btn={"x":639.5842465111923,"y":325.5,"h":44,"w":266,"dpr":1}
+PASS  desktop: click_resume_returns_to_game 
+PASS  desktop: no_console_errors 
+PASS  desktop: no_failed_requests 
+39 checks, 2 failed
