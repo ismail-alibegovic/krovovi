@@ -33,9 +33,9 @@ the end of this document. **It waits for the owner's approval.**
 * **What it costs.** On a software renderer the frame time is 1.3–2.0 times
   M5's. On an idle CPU, Mesa llvmpipe at 720×1280 takes 47–61 ms per frame
   for M5 and 77–112 ms for RC2. The browser test (SwiftShader) runs gameplay
-  at about 1–2.5 fps. **There are no device numbers.** Whether
-  this matters on a mid-range phone is the first thing to measure in internal
-  device testing (see the checklist).
+  at 1.6–2.9 fps at native pixel ratios (5 fps at DPR 1). **There are no
+  device numbers.** Whether this matters on a mid-range phone is the first
+  thing to measure in internal device testing (see the checklist).
 
 ## Method
 
@@ -146,9 +146,16 @@ The draw counts were identical in both runs.
 | Paris Endless | 49 / 53 | 79 / 92 | 1.6× / 1.7× | 43 / 111 / 96 / 98 (start) |
 
 The browser test measures its own frame time per profile in the same
-SwiftShader container. Gameplay frames were 650–1,150 ms at the phone
-profiles' pixel ratios (2.75 and 3) and 420–750 ms for the desktop profile
-(1280×800, DPR 1). See the RC2 section of 1.0-FINALIZATION.md.
+container (Chromium, SwiftShader). Median gameplay frames in the final runs:
+
+| Profile | Native DPR | DPR 1 |
+|---|---|---|
+| iPhone 13 emulation | 614 ms (DPR 3) | 195 ms |
+| Pixel 5 emulation | 556 ms (DPR 2.75) | 191 ms |
+| Desktop 1280×800 | 350 ms (DPR 1) | 348 ms |
+
+The desktop canvas is wider (design 2048×1280), so more of the city is in
+view. See the RC2 section of 1.0-FINALIZATION.md.
 
 The software renderer pays for every draw call on the CPU, so it exaggerates
 their cost compared with a phone GPU driver. But a mid-range Android GL ES

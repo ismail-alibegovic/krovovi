@@ -1,4 +1,11 @@
-# FPS and charge timing: isolated study (1.0.0-rc1)
+# FPS and charge timing: isolated study (1.0.0-rc1, completed in RC2)
+
+> **RC2 update.** The independent analysis of RC1 found one case the RC1 clock
+> missed: a stall that ends right before the release. RC2 fixes that case and
+> adds deterministic tests. See [RC2](#rc2-a-stall-right-before-the-release)
+> below. The RC1 text that follows is unchanged except for this note. The
+> clock code moved from `game.gd` into `scripts/gameplay/charge_timer.gd`
+> (`ChargeTimer`), with the same arithmetic.
 
 **Outcome: one narrow fix, in its own commit.** Frames under 133 ms play
 exactly as before. Above that, frames had been cutting time out of the
@@ -11,6 +18,115 @@ RC1 brief, section 10, requires proof of unchanged feel, range, balance and
 Ranked parity before any change. The evidence follows. If you would rather
 keep the M5 clock, revert the single commit *"Charge clock keeps the time held
 through long frames"*.
+
+## RC2: a stall right before the release
+
+**The gap.** RC1 only tops the hold up from the wall clock in a charge
+*update* (`_update_charge`, once per frame). The release is handled at the
+start of the next frame, before that frame's update. A stall that ends right
+before the release was therefore never seen by any update. The reviewer
+measured a 250.3 ms stall between the last update and the release. The hold
+counted only the previous frame's 33.3 ms and lost the rest, about 217 ms
+(*Too short* instead of Perfect).
+
+**The fix** (`ChargeTimer.release()`, commit `211e2cb`). On release, the timer
+reads the wall-clock gap since the last charge update. If the gap is longer
+than 2.5 normal frames, it replaces the press frame's stand-in delta with the
+real gap:
+
+    normal = max(min(first delta, last delta), 1/240 s)
+    gap ≥ 2.5 × normal  and  gap > first delta
+        →  hold = base − first delta + gap        (still clamped to max)
+
+The rule follows from how the plain hold is built:
+
+* **No double counting.** The plain sum `S[R-1] − S[P-1]` contains the press
+  frame's delta as a stand-in for the last frame of the hold, the one the
+  release interrupts. The fix swaps that stand-in for the measured gap
+  instead of adding the gap on top. A stall in the middle of the hold is
+  still handled by the RC1 twin. A stall before the release is handled here.
+  Both can happen in one hold (tested).
+* **No change at normal frame rates.** 2.5 normal frames is above ordinary
+  jitter and one dropped frame: 60 ± 2 ms patterns, a dropped frame at 60 or
+  30 fps, and 120 Hz all give zero corrections (unit tests and model). Below
+  the threshold the hold is the RC1 hold to the last bit.
+* **Unchanged:** Ranked (its timestamps overwrite the hold; the server replays
+  them), physics, jump parameters, route geometry, scoring, the meter during
+  the hold, and every `--fixed-fps` harness (`ChargeTimer.use_wall_clock =
+  false` in the visual and autopilot harnesses, so the fingerprint stays
+  byte-identical).
+* **The meter.** No frame is drawn during a stall, so the last meter frame
+  shows the charge from before it. The jump uses the time actually held. RC1
+  did the opposite and dropped the stall: that was the bug.
+* **Very slow hosts.** Deltas are capped at 133 ms, so "normal" cannot exceed
+  133 ms. When every frame takes longer than 333 ms (under 3 fps), every
+  release therefore qualifies, and the hold becomes the press-to-release time
+  on the wall clock. The software-WebGL desktop E2E shows this at about
+  2.9 fps (348 ms frames): the game held 0.702 s, and the page handled the
+  key press and release 0.704 s apart (0.222 s added at release). At 4 fps
+  (250 ms frames) the rule does not trigger; see the model's 4 fps row.
+
+**Evidence.**
+
+1. Model (`tools/fps_charge_study.gd`, new `rc2` clock and two new profiles,
+   40,000 presses each):
+
+   ```
+   profile                          | clock |  mean ms   p95 ms   max ms |  mean du   p95 du | perf lost |  meter!=
+   60 + 250 ms stall, then release  | rc1   |   228.77   261.10   267.19 |    1.499    1.884 |   89.81% |    0.00%
+   60 + 250 ms stall, then release  | rc2   |    12.76    48.97   132.98 |    0.077    0.238 |    0.59% |   89.22%
+   30 + 120 ms stall, then release  | rc1   |   116.97   142.74   154.29 |    0.770    1.004 |   88.94% |    0.00%
+   30 + 120 ms stall, then release  | rc2   |    16.33    31.44    51.05 |    0.108    0.217 |    0.00% |   96.99%
+   ```
+
+   At steady 24–120 fps, with ±25% and ±35% jitter, at 10 fps and at 4 fps,
+   rc2 equals rc1 digit for digit. With random 80 ms, 120 ms and 250 ms
+   hitches it is within noise of rc1 (lost Perfects 0.70 vs 0.67%, 6.67 vs
+   6.51%, 11.77 vs 11.71%). There the hitch only sometimes falls right
+   before the release, and then rc2 counts it. "meter !=" is the share of
+   jumps whose hold differs from the last meter frame drawn. That is
+   expected after a stall (see above).
+
+2. Deterministic, controlled clock: `tests/charge_timing.tscn`, 216 checks.
+   It drives the real `Game` and `InputController`, with a
+   `ChargeTimer.ManualClock` injected and every frame driven by the test.
+   It covers:
+   * normal charging at 30/60/120 fps;
+   * stalls of 100 and 250 ms in the middle of a hold;
+   * the reviewer's case: the launch hold equals the press-to-release
+     handler time, 0.266967 s, and nothing is counted twice when the release
+     frame's update follows;
+   * a dropped frame, which is not a stall;
+   * several stalls in one hold;
+   * the maximum charge, including a stall before the release;
+   * focus loss, a cancelled touch and a second finger;
+   * pause and resume;
+   * the meter and the cat showing the hold, and the launch using it.
+
+   Unit tests: `tests/unit/test_charge_timer.gd` (11 tests).
+
+3. Real engine loop, real key events, no `--fixed-fps`:
+   `tests/charge_realtime.tscn`. Stalls are made with `OS.delay_msec` at the
+   right moment of the frame. Game hold vs the time between the press and
+   release handlers:
+
+   | Scenario | Game hold vs handlers (ms) | Added at release (ms) | RC1 code (mutation run) |
+   |---|---|---|---|
+   | Steady 60 fps | 666.8 vs 666.6 | 0 | same |
+   | 250 ms stall mid-hold | 884.0 vs 884.1 | 0 | same (RC1 twin) |
+   | 250 ms stall right before release | 283.9 vs 283.9 | 233.9 | −233.7 short |
+   | 120 ms stall right before release | 520.7 vs 520.7 | 104.0 | −103.6 short |
+   | Both kinds in one hold | 951.3 vs 951.4 | 183.9 | −183.9 short |
+
+   The values are from the final `tools/run_tests.sh` run. Real-time runs
+   vary by a few tenths of a millisecond. "RC1 code" is a separate mutation
+   run with `release()` disabled. The three release-stall scenarios then
+   fail, as do `charge_timing` and the unit tests, so the tests do detect the
+   bug.
+
+4. `tests/charge_clock.tscn` (real wall clock) gained the reviewer's
+   scenario: 16 checks. The Sarajevo gameplay fingerprint is byte-identical
+   to RC1, and Ranked replay parity is 787 / 0.
 
 ## What the game measured until M5
 

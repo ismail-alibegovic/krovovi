@@ -33,6 +33,19 @@ decor layer), `tests/visual/charge_hitch_probe.tscn` (real-loop charge vs.
 key hold with injected long frames) and `tools/fps_charge_study.gd`
 (deterministic charge-clock model).
 
+**1.0.0-rc2 additions** (all in `tools/run_tests.sh` unless noted):
+
+| Suite | What it checks |
+|---|---|
+| `tests/unit/test_charge_timer.gd` | `ChargeTimer` on a manual clock: steady and jittered rates give the shipped hold, the stall-before-release rule and its threshold, mid-hold and multiple stalls, the clamp |
+| `tests/charge_timing.tscn` | Deterministic: the real `Game` and `InputController` with a controlled clock and test-driven frames. Normal charging, stalls in the middle and right before the release, several stalls, max charge, focus loss and interrupted input, pause and resume, meter = jump (216 checks) |
+| `tests/charge_clock.tscn` | Same as RC1 plus the reviewer's 250 ms stall-before-release case on the real wall clock |
+| `tests/charge_realtime.tscn` | Real engine loop without `--fixed-fps`, real key events, stalls with `OS.delay_msec`; game hold vs press/release handler time (run with `--max-fps 60`) |
+| `tests/e2e_probe_check.tscn` | The landing window that the Web E2E aims at (`E2EProbe.success_window`) agrees with the real game: holds just inside both ends land, holds just outside do not (Classic and Endless, 4 jumps each) |
+| `tests/visual/draw_probe.tscn`, `tests/visual/layer_probe.tscn` | Not in the default run (need a GL driver): draw calls per frame and per layer, comparable across commits; see `release/PERFORMANCE-RC2.md` |
+
+The Web E2E was rewritten for RC2; see section 4, "Since RC2".
+
 ---
 
 ## Original baseline results
@@ -188,6 +201,79 @@ before the celebration ends).
 ---
 
 ## 4. Web end-to-end — `tools/webtest/web_test.js`
+
+### Since RC2: state-based checks
+
+The build is opened with `?e2e=1`. Only then does
+`scripts/systems/e2e_probe.gd` publish a read-only snapshot of the game to
+`window.krovoviE2E` once per frame:
+
+* screen and game state, route, jumps, score;
+* landings and their outcome, charge, the landing window;
+* the launch hold;
+* wall-clock frame time;
+* run ends.
+
+Without the parameter the probe does not exist. It never sends input or
+changes state.
+
+Checks wait on that state, not on pixel diffs or fixed sleeps. Waits are
+budgeted in game seconds (the probe's process clock), so a slow renderer gets
+the same game time, never a longer timeout. Pixels are only used to find the
+amber primary button for the next tap. All actions are real browser input:
+CDP touch events, Playwright mouse and keyboard.
+
+Per profile (iPhone 13 and Pixel 5 emulation; desktop 1280×800):
+
+* **Boot and mobile guards.** The page boots to the menu. CSS guards and the
+  viewport meta are in place. A drag does not scroll or zoom.
+* **Starting and pausing.** Classic starts at IDLE on the main route.
+  Visibility loss pauses (the HUD button on desktop). A tap outside the card
+  does nothing. Resume returns to the game.
+* **Successful landing (its own test).** The probe publishes the charge
+  window that lands the next jump. `tests/e2e_probe_check.tscn` keeps that
+  window honest against the real game. The test releases at the first frame
+  where both the current charge and one more frame lie inside the window,
+  because the release is handled at the next frame or the one after. On
+  frames over ~333 ms the release rule can add one more frame, so the test
+  leaves room for two. Checks:
+  `landing_success`, `landing_matches_window` (inside lands, outside does
+  not, at any frame rate) and `landing_scores_and_keeps_playing`.
+* **Real input (its own test).** Press starts a charge with the right input
+  kind, and release launches a jump. The game's hold is compared with the
+  time between the page handling the press and the release, recorded in the
+  capture phase before Godot. The tolerance is two of the longest frames seen
+  during the hold, plus 10 ms. The events' own timestamps and the browser's
+  delivery delay (timestamp to handling) are reported too.
+* **Intentional loss (its own test).** Hold to full charge and 0.4 game
+  seconds more. The run must end by a fall (*too far*) and the game over card
+  must open. Play again restarts.
+* **Clean run.** No console errors and no failed requests. The report logs
+  the gameplay frame time measured in the browser.
+
+**BLOCK.** Some checks cannot be decided on a slow host. When the measured
+frame time makes a check meaningless, the check is reported as `BLOCK` with
+the numbers:
+
+* `landing_success`: the charge a release can still add is wider than the
+  rest of the landing window, or the browser handed the release to the page
+  more than one frame after creating it, so the game could not see it in
+  time;
+* `input_hold_matches_real_hold`: the tolerance exceeds a quarter of the
+  maximum charge. `BLOCK` is not a pass: the
+summary counts it separately and the script exits with code 2 (1 if any
+check failed).
+
+**What this is and is not.** "iPhone 13" and "Pixel 5" are Chromium device
+emulation: viewport, DPR, touch and user agent, rendered by Chromium. They
+are **not Safari, not WebKit and not a device**. The report says so in every
+run and lists iOS Safari/WebKit, physical devices and hardware WebGL as not
+covered. In the CI container only SwiftShader software WebGL is available.
+
+The description below is the original pixel-based flow (M0–RC1), kept for
+the baseline results.
+
+### Original flow (until RC1)
 
 A Node script using **Playwright 1.66 + Chromium 1255** (Chrome for Testing,
 headless, software WebGL via `--use-angle=swiftshader --enable-unsafe-swiftshader`,

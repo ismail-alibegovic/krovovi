@@ -27,20 +27,27 @@
  * Per profile:
  *   - boot, CSS mobile guards, a drag does not scroll or zoom (mobile)
  *   - real input reaches the game: press starts a charge with the right input
- *     kind, a fixed real-time hold launches a jump whose measured hold matches
- *     the time the finger/key was down (within one frame of the host)
- *   - successful landing (separate test): hold until the game's own charge
- *     reaches the next roof's target, release, the landing is a success and
- *     the score goes up
+ *     kind, release launches a jump whose hold matches the time between the
+ *     page handling the press and the release (within two host frames)
+ *   - successful landing (separate test): release when the game's own charge
+ *     is inside the landing window the probe publishes, with room for the
+ *     frames a release can still add; the landing is a success and the score
+ *     goes up
  *   - intentional loss (separate test): hold past the maximum charge, release,
  *     the run ends by a fall and the game over card opens; Play again restarts
  *   - pause: visibility change (mobile) or the HUD button (desktop), a tap
  *     outside the card does nothing, Resume returns to the game
  *   - no console errors, no failed requests
  *
+ * A check this host cannot decide (frames too long for the landing window or
+ * for a meaningful hold comparison, or a release the browser delivered more
+ * than a frame late) is reported as BLOCK with the measured numbers. BLOCK is
+ * never a pass.
+ *
  * Screenshots go to tests/screenshots/web_*.png and the report to
- * tests/reports/web_test_report.txt. The process exits non-zero if any check
- * fails. The browser is muted; audio output is not verified here.
+ * tests/reports/web_test_report.txt (WEB_TEST_ARTIFACT_DIR overrides both).
+ * Exit code: 0 all passed, 1 any check failed, 2 none failed but some were
+ * blocked. The browser is muted; audio output is not verified here.
  */
 const fs = require('fs');
 const http = require('http');
@@ -183,13 +190,15 @@ function brief(s) {
 }
 
 /**
- * Browser-side times of the real input events (event.timeStamp, ms), recorded
- * in the capture phase before Godot sees them. Installed in every page.
+ * Times of the real input events on the page clock (ms), recorded in the
+ * capture phase before Godot sees them: t = the event's own timestamp (when
+ * the browser created it), h = when the page's main thread handled it. h - t
+ * is the browser's input delivery delay. Installed in every page.
  */
 function recordInputTimes() {
   window.__krovoviInput = { down: [], up: [] };
-  const down = (e) => window.__krovoviInput.down.push(e.timeStamp);
-  const up = (e) => window.__krovoviInput.up.push(e.timeStamp);
+  const down = (e) => window.__krovoviInput.down.push({ t: e.timeStamp, h: performance.now() });
+  const up = (e) => window.__krovoviInput.up.push({ t: e.timeStamp, h: performance.now() });
   window.addEventListener('touchstart', down, true);
   window.addEventListener('mousedown', down, true);
   window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) down(e); }, true);
@@ -202,7 +211,8 @@ function recordInputTimes() {
 async function lastInputTimes(page) {
   return await page.evaluate(() => {
     const r = window.__krovoviInput;
-    return { down: r.down[r.down.length - 1], up: r.up[r.up.length - 1] };
+    const none = { t: NaN, h: NaN };
+    return { down: r.down[r.down.length - 1] || none, up: r.up[r.up.length - 1] || none };
   });
 }
 
@@ -324,7 +334,10 @@ function keyInput(page) {
 
 /** The run is at IDLE on a roof; restarts from the game over card if needed. */
 async function ensureIdle(page, tap, prefix) {
-  let s = await state(page);
+  // Wait for a settled state first: a fall or teeter plays its animation
+  // before the game over card opens.
+  const settled = await waitState(page, (x) => x.screen === 'game_over' || (x.screen === 'gameplay' && x.running && x.state === 'IDLE'), 6);
+  const s = settled.s;
   if (s && s.screen === 'game_over') {
     const again = await findPrimaryButton(page);
     if (again) {
@@ -367,13 +380,18 @@ async function testRealInput(page, input, tap, prefix) {
   const launched = await waitState(page, (s) => { longest = Math.max(longest, s.frame_ms); return s.launches > before.launches; }, 2);
   check(`${prefix}: input_release_launches_jump`, launched.ok, brief(launched.s));
   if (launched.ok) {
+    // The game can only see what the page handled, so its hold is compared
+    // with the time between the page handling the press and the release. The
+    // events' own timestamps and the delivery delays are reported alongside.
     const t = await lastInputTimes(page);
     const max = launched.s.max_charge;
-    const real = Math.min(Math.max((t.up - t.down) / 1000, 0), max);
+    const handled = (t.up.h - t.down.h) / 1000;
+    const real = Math.min(Math.max(handled, 0), max);
     const tol = 2 * longest / 1000 + 0.010;
     const err = launched.s.launch_hold - real;
-    const detail = `game ${launched.s.launch_hold.toFixed(3)} s vs browser ${((t.up - t.down) / 1000).toFixed(3)} s` +
-      ` (clamped ${real.toFixed(3)}; err ${(err * 1000).toFixed(0)} ms, tolerance ${(tol * 1000).toFixed(0)} ms from the longest frame ${longest.toFixed(0)} ms; stall_added ${launched.s.stall_added})`;
+    const detail = `game ${launched.s.launch_hold.toFixed(3)} s vs page-handled ${handled.toFixed(3)} s` +
+      ` (clamped ${real.toFixed(3)}; err ${(err * 1000).toFixed(0)} ms, tolerance ${(tol * 1000).toFixed(0)} ms from the longest frame ${longest.toFixed(0)} ms;` +
+      ` event timestamps ${((t.up.t - t.down.t) / 1000).toFixed(3)} s, delivery delay press ${(t.down.h - t.down.t).toFixed(0)} ms / release ${(t.up.h - t.up.t).toFixed(0)} ms; stall_added ${launched.s.stall_added})`;
     if (tol > 0.25 * max) {
       blocked(`${prefix}: input_hold_matches_real_hold`, `frames too long to compare holds: ${detail}`);
     } else {
@@ -392,7 +410,11 @@ async function testRealInput(page, input, tap, prefix) {
  * the real Game). The release is handled at the start of the next frame or the
  * one after, so the jump gets the charge seen now or one frame more: the test
  * releases at the first frame where both lie inside the window, like a player
- * timing the meter.
+ * timing the meter. On a host whose frames are longer than 2.5 charge deltas
+ * (deltas are capped at 133 ms, so frames over ~333 ms), the game also adds
+ * the real time since the last charge update when the release is handled
+ * (ChargeTimer.release, STALL_FACTOR 2.5): the hold can then reach one more
+ * frame, and the test asks for room for both.
  *
  * If no frame qualifies, because one frame of charge (measured) is wider than
  * what is left of the window, this host cannot aim the landing: the success
@@ -415,6 +437,8 @@ async function testLanding(page, input, tap, prefix, shotName) {
   let step = 0;
   let ticks = 0;
   let lastFrame = -1;
+  let minDt = Infinity;
+  let reach = 0;
   let win = before.window;
   let missed = null;
   const aimed = await waitState(page, (x) => {
@@ -423,12 +447,19 @@ async function testLanding(page, input, tap, prefix, shotName) {
       lastFrame = x.frame;
       ticks++;
       step = Math.max(step, x.step);
+      minDt = Math.min(minDt, x.dt);
       win = x.window;
     }
     if (ticks < 2) return false;
+    // Mirrors ChargeTimer.release(): a release gap of at least 2.5 "normal"
+    // frames (the smaller of the first and last delta, at least 1/240 s) adds
+    // the gap. The smallest delta seen is at most that normal frame, so this
+    // never underestimates.
+    const releaseAddsGap = x.frame_ms / 1000 >= 2.5 * Math.max(minDt, 1 / 240);
+    reach = step * (releaseAddsGap ? 2 : 1);
     const [lo, hi] = win;
-    if (x.charge >= lo && x.charge + step <= hi) return true;
-    if (x.charge + step > hi) { missed = x; return true; }
+    if (x.charge >= lo && x.charge + reach <= hi) return true;
+    if (x.charge + reach > hi) { missed = x; return true; }
     return false;
   }, 3);
   await input.up();
@@ -438,9 +469,18 @@ async function testLanding(page, input, tap, prefix, shotName) {
   const [lo, hi] = win;
   const ratio = launched.ok ? launched.s.launch_hold / launched.s.max_charge : -1;
   const success = landed.ok && (s.last_landing === 'PERFECT' || s.last_landing === 'NORMAL');
-  const aim = `window=[${lo}, ${hi}] released_at=${aimed.s && aimed.s.charge} step=${step.toFixed(4)} launch_ratio=${ratio.toFixed(4)}`;
+  // The aim assumes the page handles the release within one frame of the
+  // test sending it. Measure that: if the browser held the event back longer,
+  // the game could not have seen the release in time.
+  const io = await lastInputTimes(page);
+  const delay = io.up.h - io.up.t;
+  const frame = aimed.s ? aimed.s.frame_ms : 0;
+  const late = Number.isFinite(delay) && frame > 0 && delay > frame + 20;
+  const aim = `window=[${lo}, ${hi}] released_at=${aimed.s && aimed.s.charge} step=${step.toFixed(4)} reach=${reach.toFixed(4)} launch_ratio=${ratio.toFixed(4)} release_delivery_delay=${Number.isFinite(delay) ? delay.toFixed(0) : '?'} ms frame=${frame} ms`;
   if (missed && !success) {
-    blocked(`${prefix}: landing_success`, `one frame of charge (${step.toFixed(3)} of the meter, frames of ${missed.frame_ms} ms) is wider than what was left of the landing window; ${aim} ${brief(s)}`);
+    blocked(`${prefix}: landing_success`, `the charge the release can still add (${reach.toFixed(3)} of the meter, frames of ${missed.frame_ms} ms) is wider than what was left of the landing window; ${aim} ${brief(s)}`);
+  } else if (late && !success) {
+    blocked(`${prefix}: landing_success`, `the browser handed the release to the page ${delay.toFixed(0)} ms after creating it, more than one frame (${frame} ms), so the game could not see it in time; ${aim} ${brief(s)}`);
   } else {
     check(`${prefix}: landing_success`, success, `${aim} ${brief(s)}`);
   }
@@ -457,7 +497,7 @@ async function testLanding(page, input, tap, prefix, shotName) {
   const settled = await waitState(page, (x) => x.state === 'IDLE' || !x.running, 3);
   const after = settled.s;
   const keeps = after.running && after.screen === 'gameplay' && after.score > before.score && after.jumps === before.jumps + 1;
-  if (missed && !success) {
+  if ((missed || late) && !success) {
     blocked(`${prefix}: landing_scores_and_keeps_playing`, 'no landing to score (see landing_success)');
   } else {
     check(`${prefix}: landing_scores_and_keeps_playing`, success && keeps, brief(after));
