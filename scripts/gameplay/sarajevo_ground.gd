@@ -339,10 +339,22 @@ func _draw_details(ci: CanvasItem) -> void:
 		_tree(ci, pos)
 
 
+func _batch_rect(ci: CanvasItem, rect: Rect2, col: Color) -> void:
+	DrawBatch.rect(ci, rect, col)
+
+
+func _batch_colored(ci: CanvasItem, points: PackedVector2Array, col: Color) -> void:
+	DrawBatch.colored_polygon(ci, points, col)
+
+
+func _batch_gradient(ci: CanvasItem, points: PackedVector2Array, colors: PackedColorArray) -> void:
+	DrawBatch.polygon(ci, points, colors)
+
+
 func _tile(ci: CanvasItem, rect: Rect2, col: Color) -> void:
 	var a := rect.position
 	var b := rect.end
-	ci.draw_colored_polygon(PackedVector2Array([_p(a),_p(Vector2(b.x,a.y)),_p(b),_p(Vector2(a.x,b.y))]), col)
+	_batch_colored(ci, PackedVector2Array([_p(a),_p(Vector2(b.x,a.y)),_p(b),_p(Vector2(a.x,b.y))]), col)
 
 
 ## Alley lanes are worn paler by feet: a light glaze over the floor's own
@@ -391,7 +403,7 @@ func _plinth_top(data: Dictionary) -> float:
 
 
 func _plinth(ci: CanvasItem, a: Vector2,b: Vector2,top: float,bottom: float,c: Color) -> void:
-	ci.draw_polygon(PackedVector2Array([_p(a,top),_p(b,top),_p(b,bottom),_p(a,bottom)]),
+	_batch_gradient(ci, PackedVector2Array([_p(a,top),_p(b,top),_p(b,bottom),_p(a,bottom)]),
 		PackedColorArray([c.darkened(.08),c.darkened(.08),c.darkened(.34),c.darkened(.34)]))
 	for row in [0.08,.21]:
 		var z := minf(bottom+row,top)
@@ -403,8 +415,8 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	_glow(ci,pos,22.4,Color(.91,.57,.27,.12),.31)
 	var tip := _p(g,GRADE+.63)
 	ci.draw_line(pos,tip,Color("514745"),2,true)
-	ci.draw_rect(Rect2(tip-Vector2(2.1,0.8),Vector2(4.2,4.7)),Color("bc9062"))
-	ci.draw_colored_polygon(PackedVector2Array([tip+Vector2(-3.6,-.4),tip+Vector2(3.6,-.4),tip+Vector2(0,-3.2)]),Color("4f4744"))
+	_batch_rect(ci, Rect2(tip-Vector2(2.1,0.8),Vector2(4.2,4.7)),Color("bc9062"))
+	_batch_colored(ci, PackedVector2Array([tip+Vector2(-3.6,-.4),tip+Vector2(3.6,-.4),tip+Vector2(0,-3.2)]),Color("4f4744"))
 
 
 func _tree(ci: CanvasItem, g: Vector2) -> void:
@@ -607,7 +619,7 @@ func _draw_ambient_single(ci: CanvasItem, kind: String, pos: Vector2, seed: int)
 
 
 func _iso_patch(ci: CanvasItem, a: Vector2, b: Vector2, col: Color) -> void:
-	ci.draw_colored_polygon(PackedVector2Array([_p(a), _p(Vector2(b.x, a.y)), _p(b), _p(Vector2(a.x, b.y))]), col)
+	_batch_colored(ci, PackedVector2Array([_p(a), _p(Vector2(b.x, a.y)), _p(b), _p(Vector2(a.x, b.y))]), col)
 
 
 ## Small lawn with a stone kerb, trees and a bench: breaks up wide squares.
@@ -652,7 +664,7 @@ func _terrace(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		for k in 3:
 			var ang := float(k) * TAU / 3.0 + float(seed % 5)
 			var chair := _p(t + Vector2(cos(ang), sin(ang)) * .13)
-			ci.draw_rect(Rect2(chair + Vector2(-1.6, -4.0), Vector2(3.2, 4.0)), Color("5b4a44"))
+			_batch_rect(ci, Rect2(chair + Vector2(-1.6, -4.0), Vector2(3.2, 4.0)), Color("5b4a44"))
 		var top := _p(t, GRADE + .17)
 		ci.draw_line(_p(t), top, Color("4a403e"), 1.4, true)
 		_disc(ci, top, 4.2, Color("d9c8b2"), .42)
@@ -660,8 +672,8 @@ func _terrace(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		ci.draw_line(top, tip, Color("4a403e"), 1.2, true)
 		var rim := _p(t, GRADE + .34)
 		var canopy := PackedVector2Array([tip, rim + Vector2(13, 3), rim + Vector2(0, 6), rim + Vector2(-13, 3)])
-		ci.draw_colored_polygon(canopy, colours[0])
-		ci.draw_colored_polygon(PackedVector2Array([tip, rim + Vector2(0, 6), rim + Vector2(-13, 3)]), (colours[0] as Color).darkened(.18))
+		_batch_colored(ci, canopy, colours[0])
+		_batch_colored(ci, PackedVector2Array([tip, rim + Vector2(0, 6), rim + Vector2(-13, 3)]), (colours[0] as Color).darkened(.18))
 		ci.draw_line(rim + Vector2(-13, 3), rim + Vector2(13, 3), colours[1], 1.0, true)
 
 
@@ -678,14 +690,14 @@ func _stalls(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		var b := c + Vector2(.16, .12)
 		var h := GRADE + .26
 		var wood := Color("7a5a45")
-		ci.draw_colored_polygon(PackedVector2Array([_p(Vector2(a.x, b.y)), _p(b), _p(b, h), _p(Vector2(a.x, b.y), h)]), wood)
-		ci.draw_colored_polygon(PackedVector2Array([_p(b), _p(Vector2(b.x, a.y)), _p(Vector2(b.x, a.y), h), _p(b, h)]), wood.darkened(.22))
+		_batch_colored(ci, PackedVector2Array([_p(Vector2(a.x, b.y)), _p(b), _p(b, h), _p(Vector2(a.x, b.y), h)]), wood)
+		_batch_colored(ci, PackedVector2Array([_p(b), _p(Vector2(b.x, a.y)), _p(Vector2(b.x, a.y), h), _p(b, h)]), wood.darkened(.22))
 		for k in 3:
 			var q := _p(Vector2(lerpf(a.x, b.x, .25 + .25 * float(k)), b.y - .05), h + .03)
 			_disc(ci, q, 2.3, goods[(seed + i + k) % goods.size()])
 		var roof := GRADE + .5
 		var top := PackedVector2Array([_p(a - Vector2(.05, .05), roof), _p(Vector2(b.x + .05, a.y - .05), roof), _p(b + Vector2(.08, .08), roof - .1), _p(Vector2(a.x - .05, b.y + .08), roof - .1)])
-		ci.draw_colored_polygon(top, colours[0])
+		_batch_colored(ci, top, colours[0])
 		for k in 3:
 			var t0 := float(k) / 3.0 + .08
 			ci.draw_line(top[0].lerp(top[3], t0), top[1].lerp(top[2], t0), colours[1], 2.0, true)
@@ -750,7 +762,7 @@ func _bench_s(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	var wood := Color("8a6448")
 	for p in [a, b]:
 		ci.draw_line(_p(p), _p(p, seat), Color("3e3a3d"), 1.6, true)
-	ci.draw_colored_polygon(PackedVector2Array([_p(a, seat), _p(b, seat), _p(b + Vector2(.08, .08), seat), _p(a + Vector2(.08, .08), seat)]), wood)
+	_batch_colored(ci, PackedVector2Array([_p(a, seat), _p(b, seat), _p(b + Vector2(.08, .08), seat), _p(a + Vector2(.08, .08), seat)]), wood)
 	ci.draw_line(_p(a - Vector2(.02, .02), seat + .14), _p(b - Vector2(.02, .02), seat + .14), wood.darkened(.15), 2.2, true)
 	ci.draw_line(_p(a, seat), _p(a - Vector2(.02, .02), seat + .14), Color("3e3a3d"), 1.2, true)
 	ci.draw_line(_p(b, seat), _p(b - Vector2(.02, .02), seat + .14), Color("3e3a3d"), 1.2, true)
@@ -762,7 +774,7 @@ func _planter(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	var base := _p(g)
 	var top := _p(g, GRADE + .2)
 	var stone := Color("a8968a")
-	ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-8, 0), base + Vector2(8, 0), top + Vector2(9, 0), top + Vector2(-9, 0)]), stone.darkened(.12))
+	_batch_colored(ci, PackedVector2Array([base + Vector2(-8, 0), base + Vector2(8, 0), top + Vector2(9, 0), top + Vector2(-9, 0)]), stone.darkened(.12))
 	_disc(ci, top, 9.5, stone, .42)
 	var leaf := Color("4c5d47")
 	var bloom: Color = [Color("c4504a"), Color("d77a5a"), Color("e3a3a8")][seed % 3]
@@ -781,8 +793,8 @@ func _cesma(ci: CanvasItem, g: Vector2) -> void:
 	var stone := Color("b9a999")
 	var base := _p(g)
 	var top := _p(g, GRADE + .62)
-	ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-6, 0), base + Vector2(6, 0), top + Vector2(5, 0), top + Vector2(-5, 0)]), stone.darkened(.08))
-	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-6.5, 0), top + Vector2(6.5, 0), top + Vector2(0, -5.5)]), stone.darkened(.22))
+	_batch_colored(ci, PackedVector2Array([base + Vector2(-6, 0), base + Vector2(6, 0), top + Vector2(5, 0), top + Vector2(-5, 0)]), stone.darkened(.08))
+	_batch_colored(ci, PackedVector2Array([top + Vector2(-6.5, 0), top + Vector2(6.5, 0), top + Vector2(0, -5.5)]), stone.darkened(.22))
 	ci.draw_line(base + Vector2(-6, -2), base + Vector2(6, -2), stone.darkened(.3), 1.0, true)
 	var spout := _p(g, GRADE + .3)
 	ci.draw_line(spout, spout + Vector2(5, 1), Color("9b6a45"), 1.6, true)

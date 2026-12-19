@@ -172,41 +172,42 @@ real risk at 60 fps. Only a device can say how much.
 * `1.0-FINALIZATION.md`: the "M5" label on `ceb5b29` and the statement that
   the draw calls are "the same order as M5" are corrected.
 
-## Proposal (awaiting approval; not in RC2)
+## Post-RC2 owner-approved batching follow-up
 
-**A. Batch the solid fills as primitives (recommended first step).** Route
-`draw_rect`, `draw_colored_polygon` and untextured `draw_polygon` through
-helpers that emit 4-point `draw_primitive` quads:
+**A. Batch solid fills as primitives (approved and implemented in this branch).**
+`draw_rect`, `draw_colored_polygon` and untextured `draw_polygon` now use
+helpers that emit `CanvasItem.draw_primitive` quads/triangles:
 
-* triangles become degenerate quads;
 * convex quads are emitted directly;
+* triangles use three vertices;
 * other polygons are split with `Geometry2D.triangulate_polygon`.
 
-Lines, textures, outlines and the drawing order stay as they are. Roofs
-redraw only when something changes (`queue_redraw` on events), so the
-triangulation runs once per change, not once per frame.
+Lines, textures, outlines, draw order, landing geometry and input handling are
+unchanged. This applies to rooftop fills and the city-ground detail fills in
+Sarajevo, Istanbul and Paris. It is a rendering change: triangle-edge
+rasterization is not bit-identical, so before/after captures were checked.
 
-A prototype on `rooftop.gd` alone (not committed, scratch worktree) gave:
+### Local before/after probe
 
-| Scene | RC2 draws (start / after 4) | Prototype | Roof layer only |
-|---|---|---|---|
-| Sarajevo Classic | 6,212 / 6,105 | 5,188 / 4,894 | — |
-| Sarajevo Endless | 5,412 / 6,736 | 3,952 / 4,748 | 2,838 → 1,378 |
-| Istanbul Endless | 5,306 / 6,615 | 4,283 / 5,058 | 2,334 → 1,311 |
-| Paris Endless | 4,733 / 5,808 | 3,368 / 3,699 | 1,516 → 151 |
+Same Godot 4.8 build, Apple M6 / OpenGL Compatibility, 720×1280, seed 4242,
+median draw calls over 8 frames and wall time over 30 frames. These are local
+Mac measurements, **not iPhone/Android frame-rate measurements**.
 
-The prototype is **not pixel-identical**. On the same seed and frames (city
-tour, Sarajevo Endless 4242, four frames), it differs from RC2 in 69,000–
-108,000 of 921,600 pixels. The largest difference is 5/255 and no pixel
-differs by more than 8/255. RC2 against itself is identical, so the
-difference is real: polygon edges rasterize slightly differently as
-triangles. It is invisible at normal viewing, but it is a visual change.
-Under the RC2 rules it therefore needs the owner's eyes and approval.
+| City / Endless | RC2 draws start → after 4 | Batched draws start → after 4 | RC2 ms start → after 4 | Batched ms start → after 4 |
+|---|---:|---:|---:|---:|
+| Sarajevo | 5,408 → 6,727 | 2,901 → 3,450 | 11.1 → 14.0 | 8.5 → 8.3 |
+| Istanbul | 5,302 → 6,604 | 2,750 → 3,314 | 11.9 → 14.6 | 8.3 → 8.8 |
+| Paris | 4,729 → 5,776 | 1,864 → 1,961 | 10.0 → 13.3 | 8.3 → 8.4 |
 
-The same treatment for the street ground's detail and ambient layers is
-expected to remove a similar share there, but it is **not prototyped or
-measured yet**. The proposal is to do roofs and ground together, then show
-before/after crops at 1:1 and 3:1 for all three cities.
+On these local probes that is **46–66% fewer draw calls** and **17–41% lower
+measured frame time**. The visual probe compared deterministic start and
+post-four-advance views for all three cities: maximum channel difference was
+6/255, with no pixel above 8/255. Most changed pixels are antialiased polygon
+edges. Side-by-side captures and exact commands are recorded in
+[`evidence/rc2/batching-results.txt`](evidence/rc2/batching-results.txt) and
+[`evidence/rc2/batching/`](evidence/rc2/batching/). These are local desktop
+measurements; the renderer is still unmeasured on a physical Android, and the
+reported iPhone hitch must be rechecked after installing the batched build.
 
 **B. Cache each roof house as a texture** (bigger change). Draw the static
 façade once into a texture when the roof spawns and draw that texture after
@@ -216,12 +217,11 @@ that. A roof then costs 1–3 draw calls instead of 170–480. The costs:
 * a one-off render per spawned roof;
 * filtering and scaling must reproduce the approved look exactly.
 
-This needs its own design note and visual sign-off.
+This still needs its own design note and visual sign-off.
 
 **C. Bake the static street details into meshes per streamed chunk**
 (`ArrayMesh`, one or a few draw calls per chunk). The same trade-offs as B,
 for the ground.
 
-**Recommendation:** approve A for roofs and ground, then measure on the
-first physical Android and iPhone. Consider B or C only if the devices show
-that they are needed.
+**Next step:** measure the installed batching build on the physical iPhone and
+an Android device. Consider B or C only if those devices still show a problem.

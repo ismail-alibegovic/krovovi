@@ -113,9 +113,9 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 		var a := l if side == 0 else r.end
 		var b := r.end if side == 0 else e
 		var col := c if side == 0 else c.darkened(.2)
-		ci.draw_polygon(PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
+		_batch_gradient(ci, PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
 			PackedColorArray([col.darkened(.06), col.darkened(.06), col.darkened(.32), col.darkened(.32)]))
-		ci.draw_colored_polygon(PackedVector2Array([_p(a, bottom + .09), _p(b, bottom + .09), _p(b, bottom), _p(a, bottom)]), Color(col.darkened(.45), .8))
+		_batch_colored(ci, PackedVector2Array([_p(a, bottom + .09), _p(b, bottom + .09), _p(b, bottom), _p(a, bottom)]), Color(col.darkened(.45), .8))
 		for k in 3:
 			var z := bottom + .13 + float(k) * .085
 			if z >= top:
@@ -133,14 +133,14 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	_contact(ci, g, 5.0)
 	var pos := _p(g)
 	var top := _p(g, GRADE + .86)
-	ci.draw_colored_polygon(PackedVector2Array([pos + Vector2(-3.6, 0), pos + Vector2(3.6, 0), pos + Vector2(2, -9), pos + Vector2(-2, -9)]), IRON_GREEN)
+	_batch_colored(ci, PackedVector2Array([pos + Vector2(-3.6, 0), pos + Vector2(3.6, 0), pos + Vector2(2, -9), pos + Vector2(-2, -9)]), IRON_GREEN)
 	ci.draw_line(pos + Vector2(0, -9), top, IRON_GREEN, 1.9, true)
 	ci.draw_line(top + Vector2(-4, 7), top + Vector2(4, 7), IRON_GREEN, 1.2, true)
 	var lantern := PackedVector2Array([top + Vector2(-3.2, -9), top + Vector2(3.2, -9), top + Vector2(2.2, 0), top + Vector2(-2.2, 0)])
 	_disc(ci, top + Vector2(0, -4.5), 10.0, Color(LAMP_GLOW, .11))
-	ci.draw_colored_polygon(lantern, LAMP_GLOW)
+	_batch_colored(ci, lantern, LAMP_GLOW)
 	ci.draw_polyline(lantern, Color(IRON_GREEN, .9), .8, true)
-	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-4.4, -9), top + Vector2(4.4, -9), top + Vector2(0, -13.5)]), IRON_GREEN)
+	_batch_colored(ci, PackedVector2Array([top + Vector2(-4.4, -9), top + Vector2(4.4, -9), top + Vector2(0, -13.5)]), IRON_GREEN)
 	ci.draw_line(top + Vector2(0, -13.5), top + Vector2(0, -16), IRON_GREEN, 1.0, true)
 
 
@@ -170,19 +170,19 @@ func _column(ci: CanvasItem, g: Vector2, seed: int) -> void:
 	var base := _p(g)
 	var h := 36.0
 	var r := 6.5
-	ci.draw_rect(Rect2(base + Vector2(-r, -h), Vector2(r * 2, h)), IRON_GREEN.lightened(.06))
+	_batch_rect(ci, Rect2(base + Vector2(-r, -h), Vector2(r * 2, h)), IRON_GREEN.lightened(.06))
 	var posters := [Color("c9a46c"), Color("a85f50"), Color("d9ccb2"), Color("6c7b8e")]
 	for k in 3:
 		var col: Color = posters[(seed + k) % posters.size()]
-		ci.draw_rect(Rect2(base + Vector2(-r + 1.2 + float(k) * 4.0, -h + 7), Vector2(3.6, h - 13)), Color(col, .78))
-	ci.draw_rect(Rect2(base + Vector2(r - 2.2, -h), Vector2(2.2, h)), Color(0, 0, 0, .25))
-	ci.draw_rect(Rect2(base + Vector2(-r - 1, -3), Vector2(r * 2 + 2, 3)), IRON_GREEN)
-	ci.draw_rect(Rect2(base + Vector2(-r - 1.4, -h - 2), Vector2(r * 2 + 2.8, 3)), IRON_GREEN)
+		_batch_rect(ci, Rect2(base + Vector2(-r + 1.2 + float(k) * 4.0, -h + 7), Vector2(3.6, h - 13)), Color(col, .78))
+	_batch_rect(ci, Rect2(base + Vector2(r - 2.2, -h), Vector2(2.2, h)), Color(0, 0, 0, .25))
+	_batch_rect(ci, Rect2(base + Vector2(-r - 1, -3), Vector2(r * 2 + 2, 3)), IRON_GREEN)
+	_batch_rect(ci, Rect2(base + Vector2(-r - 1.4, -h - 2), Vector2(r * 2 + 2.8, 3)), IRON_GREEN)
 	var dome := PackedVector2Array()
 	for i in 9:
 		var a := PI + PI * float(i) / 8.0
 		dome.append(base + Vector2(0, -h - 2) + Vector2(cos(a) * (r + .6), sin(a) * 6.0))
-	ci.draw_colored_polygon(dome, IRON_GREEN)
+	_batch_colored(ci, dome, IRON_GREEN)
 	ci.draw_line(base + Vector2(0, -h - 8), base + Vector2(0, -h - 11), IRON_GREEN, 1.2, true)
 
 
@@ -198,7 +198,7 @@ func _cafe(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		for s in [-1, 1]:
 			var chair := p + Vector2(float(s) * 6.5, 1)
 			var rattan := Color("8c6a48") if (seed + k) % 2 == 0 else Color("6d4f3a")
-			ci.draw_rect(Rect2(chair + Vector2(-2.3, -6), Vector2(4.6, 1.5)), rattan)
+			_batch_rect(ci, Rect2(chair + Vector2(-2.3, -6), Vector2(4.6, 1.5)), rattan)
 			ci.draw_line(chair + Vector2(float(s) * 2.2, -6), chair + Vector2(float(s) * 2.6, -12), rattan, 1.3, true)
 			ci.draw_line(chair + Vector2(-2, -5), chair + Vector2(-2.2, 0), Color("2a2b2f"), .9, true)
 			ci.draw_line(chair + Vector2(2, -5), chair + Vector2(2.2, 0), Color("2a2b2f"), .9, true)

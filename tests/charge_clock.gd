@@ -86,10 +86,13 @@ func _run() -> void:
 	check(gained >= 0.29, "a capped frame keeps the 300 ms really held (gained %.3f s)" % gained)
 	check(gained <= 0.40, "a capped frame does not count it twice (gained %.3f s)" % gained)
 	var after := game._hold
+	var plain_after := game.charge_timer.plain
+	var wall_after := game.charge_timer.wall
 	for _i in 5:
 		OS.delay_msec(17)
 		game._process(STEP)
-	check(absf(game._hold - after - 5.0 * STEP) < 0.008, "after the long frame the hold goes on in deltas (%.4f)" % (game._hold - after))
+	var expected_after := maxf(game.charge_timer.plain - plain_after, game.charge_timer.wall - wall_after)
+	check(absf(game._hold - after - expected_after) < 0.008, "after the long frame the hold follows the larger non-duplicated clock (%.4f)" % (game._hold - after))
 	key(false)
 	game.stop_run()
 

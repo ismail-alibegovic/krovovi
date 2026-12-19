@@ -1,0 +1,55 @@
+Owner-approved solid-fill batching follow-up (post-RC2)
+Date: 2026-12-19
+Baseline commit: 41e0985 (feature/krovovi-1.0-finalization)
+Candidate: same source plus scripts/gameplay/draw_batch.gd and the batched
+rooftop and ground fills. No landing geometry, physics, input, camera or
+procedural seeds changed.
+
+Environment
+- Godot 4.8 stable, macOS Apple M6, OpenGL 4.1 Metal / Compatibility.
+- 720x1280, city tour/draw probe seed 4242, Endless.
+- These are local desktop measurements, not physical-device frame rates.
+
+Command used for each row (run once from the baseline clone and once from the
+candidate worktree, replacing <city> with sarajevo, istanbul, paris):
+
+  Godot --rendering-driver opengl3 --path . --resolution 720x1280 \
+    --position 1200,30 res://tests/visual/draw_probe.tscn -- \
+    --city=<city> --mode=endless --seed=4242
+
+RenderingServer draw-call median over 8 frames; mean frame time over the next
+30 frames:
+
+| City | RC2 draws start/after4 | Batched draws start/after4 | RC2 ms start/after4 | Batched ms start/after4 |
+|---|---:|---:|---:|---:|
+| Sarajevo | 5408 / 6727 | 2901 / 3450 | 11.1 / 14.0 | 8.5 / 8.3 |
+| Istanbul | 5302 / 6604 | 2750 / 3314 | 11.9 / 14.6 | 8.3 / 8.8 |
+| Paris | 4729 / 5776 | 1864 / 1961 | 10.0 / 13.3 | 8.3 / 8.4 |
+
+Deterministic visual comparison
+- Captured both the initial Endless view and a camera view after four direct
+  course advances, with the same seed and city, at 720x1280.
+- Across the six image pairs (three cities, two states), maximum per-channel
+  difference: 6/255; no pixel exceeded 8/255. Changed pixels were mostly
+  antialiased solid-fill edges; there was no scene-layout, text, or color-fill
+  shift visible in the side-by-side reviews.
+- Side-by-side evidence (RC2 left, batched right):
+  `batching/{sarajevo,istanbul,paris}_{start,after4}.jpg`.
+
+Functional checks after the batching change
+- Full native suites: unit 102/102 (32,280 assertions); UI 51/51; autopilot
+  62/62; Endless 1,691/1,691; Daily 39/39; Ranked 787/787; six cats 119/119;
+  charge timing 216/216; charge clock 16/16; realtime charge 20/20; E2E probe
+  304/304; decor lifecycle 865/865; monetization 60/60. No failures.
+- Web E2E in Chromium/SwiftShader: **54 passed, 0 failed, 7 BLOCK**. The blocks
+  are the documented limits of the software renderer; gameplay measured
+  410 ms/frame (2.4 fps) on iPhone emulation, 378 ms (2.6 fps) on Android
+  emulation and 440 ms (2.3 fps) on desktop. `tools/run_tests.sh --web` returns
+  nonzero when these BLOCKs occur; this is not a device performance result.
+- Windowed `city_tour`, seed 4242: all three cities landed 4/4 with score 11
+  and no decor-bound violations without screenshot capture. Screenshot capture
+  mode had intermittent input timeout in the windowed harness, so deterministic
+  image review used a separate frozen-frame capture.
+- The optimized build still needs a physical iPhone gameplay/performance
+  recheck. The prior RC2 build was installed on the iPhone, but this batching
+  follow-up has not yet been installed there.

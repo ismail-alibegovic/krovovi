@@ -123,7 +123,7 @@ func _foundation(ci: CanvasItem, data: Dictionary) -> void:
 
 ## Cut-stone base: courses with staggered vertical joints.
 func _ashlar(ci: CanvasItem, a: Vector2, b: Vector2, top: float, bottom: float, c: Color) -> void:
-	ci.draw_polygon(PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
+	_batch_gradient(ci, PackedVector2Array([_p(a, top), _p(b, top), _p(b, bottom), _p(a, bottom)]),
 		PackedColorArray([c.darkened(.05), c.darkened(.05), c.darkened(.36), c.darkened(.36)]))
 	var joint := Color(c.darkened(.42), .6)
 	var length := a.distance_to(b)
@@ -149,17 +149,17 @@ func _lamp(ci: CanvasItem, g: Vector2) -> void:
 	var pos := _p(g)
 	var top := _p(g, GRADE + .70)
 	ci.draw_line(pos, top, IRON, 2.2, true)
-	ci.draw_rect(Rect2(pos - Vector2(3, 2.5), Vector2(6, 3)), IRON)
+	_batch_rect(ci, Rect2(pos - Vector2(3, 2.5), Vector2(6, 3)), IRON)
 	# Swan-neck bracket and a hexagonal lantern under a small lead dome.
 	var hook := top + Vector2(7, -2)
 	ci.draw_polyline(PackedVector2Array([top, top + Vector2(3, -4), hook + Vector2(0, -2), hook]), IRON, 1.6, true)
 	var lantern := Rect2(hook + Vector2(-3.2, 0), Vector2(6.4, 7.5))
 	_disc(ci, lantern.get_center(), 9.0, Color(LANTERN, .10))
-	ci.draw_rect(lantern, LANTERN)
+	_batch_rect(ci, lantern, LANTERN)
 	ci.draw_line(lantern.position + Vector2(3.2, 0), lantern.position + Vector2(3.2, 7.5), Color(IRON, .7), .8)
-	ci.draw_colored_polygon(PackedVector2Array([hook + Vector2(-4.2, .3), hook + Vector2(4.2, .3), hook + Vector2(0, -4)]), IRON)
+	_batch_colored(ci, PackedVector2Array([hook + Vector2(-4.2, .3), hook + Vector2(4.2, .3), hook + Vector2(0, -4)]), IRON)
 	ci.draw_line(hook + Vector2(0, -4), hook + Vector2(0, -6.5), IRON, 1.0, true)
-	ci.draw_colored_polygon(PackedVector2Array([lantern.position + Vector2(-1, 7.5), lantern.end + Vector2(1, 0), lantern.end + Vector2(-3.2, 3)]), IRON)
+	_batch_colored(ci, PackedVector2Array([lantern.position + Vector2(-1, 7.5), lantern.end + Vector2(1, 0), lantern.end + Vector2(-3.2, 3)]), IRON)
 
 
 func _cypress(ci: CanvasItem, g: Vector2, seed: int) -> void:
@@ -179,10 +179,10 @@ func _cypress(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		var t := float(i) / 12.0
 		var w := sin(t * PI) * (6.5 + 1.2 * (1.0 - t)) * (0.6 + 0.4 * sqrt(t))
 		pts.append(base + Vector2(w, -6 - height * (1.0 - t)))
-	ci.draw_colored_polygon(pts, mid)
+	_batch_colored(ci, pts, mid)
 	# Shadow side away from the dusk sun, and a few lit tufts.
 	var shade := PackedVector2Array([base + Vector2(0, -6 - height), base + Vector2(4.5, -6 - height * .5), base + Vector2(0, -6)])
-	ci.draw_colored_polygon(shade, dark)
+	_batch_colored(ci, shade, dark)
 	for k in 4:
 		var y := -12.0 - height * (.15 + .2 * float(k))
 		_disc(ci, base + Vector2(-2.5 + float(k % 2), y), 1.6, Color(light, .55))
@@ -208,8 +208,8 @@ func _pots(ci: CanvasItem, g: Vector2, seed: int) -> void:
 		_contact(ci, q, 4.0, .2)
 		var p := _p(q)
 		var clay := Color("a8624a").lerp(Color("c27c58"), float(k) * .3)
-		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-4, -8), p + Vector2(4, -8), p + Vector2(3, 0), p + Vector2(-3, 0)]), clay)
-		ci.draw_rect(Rect2(p + Vector2(-4.6, -9), Vector2(9.2, 1.6)), clay.lightened(.15))
+		_batch_colored(ci, PackedVector2Array([p + Vector2(-4, -8), p + Vector2(4, -8), p + Vector2(3, 0), p + Vector2(-3, 0)]), clay)
+		_batch_rect(ci, Rect2(p + Vector2(-4.6, -9), Vector2(9.2, 1.6)), clay.lightened(.15))
 		for f in 5:
 			var a := float(f + k) * 1.3
 			_disc(ci, p + Vector2(cos(a) * 3.5, -11 + sin(a) * 1.8), 2.6, Color("4a5c41"))
@@ -227,15 +227,15 @@ func _fountain(ci: CanvasItem, g: Vector2) -> void:
 	var marble := Color("cfc3ae")
 	var shade := Color("a49883")
 	var h := .50
-	ci.draw_polygon(PackedVector2Array([_p(a, GRADE + h), _p(b, GRADE + h), _p(b), _p(a)]),
+	_batch_gradient(ci, PackedVector2Array([_p(a, GRADE + h), _p(b, GRADE + h), _p(b), _p(a)]),
 		PackedColorArray([marble, marble, shade, shade]))
 	var side := g + Vector2(w, -.16)
-	ci.draw_colored_polygon(PackedVector2Array([_p(b, GRADE + h), _p(side, GRADE + h), _p(side), _p(b)]), shade.darkened(.1))
-	ci.draw_colored_polygon(PackedVector2Array([_p(a, GRADE + h), _p(b, GRADE + h), _p(side, GRADE + h), _p(side + Vector2(-2 * w, 0), GRADE + h)]), marble.lightened(.12))
+	_batch_colored(ci, PackedVector2Array([_p(b, GRADE + h), _p(side, GRADE + h), _p(side), _p(b)]), shade.darkened(.1))
+	_batch_colored(ci, PackedVector2Array([_p(a, GRADE + h), _p(b, GRADE + h), _p(side, GRADE + h), _p(side + Vector2(-2 * w, 0), GRADE + h)]), marble.lightened(.12))
 	# Pointed arch niche, spout and basin lip.
 	var c := _p(g, GRADE + .1)
 	var niche := PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-5, -11), c + Vector2(0, -17), c + Vector2(5, -11), c + Vector2(5, 0)])
-	ci.draw_colored_polygon(niche, Color("6e6458"))
+	_batch_colored(ci, niche, Color("6e6458"))
 	ci.draw_polyline(niche, Color(marble.lightened(.2), .8), 1.0, true)
 	ci.draw_line(c + Vector2(0, -8), c + Vector2(0, -3), Color("c9a46c"), 1.4, true)
-	ci.draw_rect(Rect2(_p(g) + Vector2(-9, -4), Vector2(18, 3)), shade.darkened(.15))
+	_batch_rect(ci, Rect2(_p(g) + Vector2(-9, -4), Vector2(18, 3)), shade.darkened(.15))

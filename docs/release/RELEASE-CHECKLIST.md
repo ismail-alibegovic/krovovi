@@ -24,7 +24,7 @@ machine, account or decision · **device** = needs a physical phone.
 | Charge clock keeps time held through frames > 133 ms; unchanged below; Ranked untouched | done (`FPS-CHARGE-STUDY.md`); owner may revert `b40b32e` |
 | RC2: a stall that ends right before the release is counted (no double count, unchanged at normal frame rates) | done (`211e2cb`; deterministic, real-clock and real-loop suites) |
 | Web E2E checks game state, with landing, real input and loss as separate tests; undecidable checks reported as BLOCK | done (`dde1440`); a full pass needs hardware WebGL |
-| ~~Decor render cost back at the M5 level~~ *Corrected in RC2:* RC1 was compared with `ceb5b29`, not M5. Draw calls are 3.0–3.6× M5 (roof houses plus street ground), measured for all three cities | measured; batching proposal waits for the **owner** ([PERFORMANCE-RC2.md](PERFORMANCE-RC2.md)) |
+| RC2 render cost was 3.0–3.6× M5; owner-approved batching follow-up now cuts local Endless probes by 46–66% draw calls | measured on Apple M6; **physical-device recheck still required** ([PERFORMANCE-RC2.md](PERFORMANCE-RC2.md)) |
 | Ranked server replay untouched (787 parity checks) | done |
 | No console warnings in suites (except documented environment / intentional lines) | done |
 | Merge PR #9 into `polish/krovovi-1.0`, then PR #8 into `main` | **owner** (approval) |
