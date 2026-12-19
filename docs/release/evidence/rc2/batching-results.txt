@@ -52,6 +52,7 @@ Functional checks after the batching change
   image review used a separate frozen-frame capture.
 - The optimized build (`1.0.0` build 7) was installed and launched on the
   physical iPhone 15 Pro. The captured live screen was Sarajevo Classic at
-  roof 3/12, not Endless (`batching/iphone_classic_launch_roof3.jpg`). The
-  reported Endless post-landing hitch therefore still needs a direct gameplay
-  recheck; no device FPS/thermal result is claimed.
+  roof 3/12 (`batching/iphone_classic_launch_roof3.jpg`). The owner then tested
+  Endless Sarajevo on the installed build and reported that the post-landing
+  hitch was gone. This is a qualitative owner report, not an FPS/thermal
+  measurement.

@@ -207,9 +207,8 @@ edges. Side-by-side captures and exact commands are recorded in
 [`evidence/rc2/batching-results.txt`](evidence/rc2/batching-results.txt) and
 [`evidence/rc2/batching/`](evidence/rc2/batching/). These are local desktop
 measurements. The batched build is installed and launched on the iPhone 15 Pro;
-the captured screen was Classic at roof 3/12, so the reported Endless
-post-landing hitch has not yet been rechecked on device. No device FPS or
-thermal measurement is claimed.
+the owner reports the Endless Sarajevo post-landing hitch is no longer felt.
+No device FPS or thermal measurement is claimed.
 
 **B. Cache each roof house as a texture** (bigger change). Draw the static
 façade once into a texture when the roof spawns and draw that texture after
