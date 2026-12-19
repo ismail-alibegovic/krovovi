@@ -35,6 +35,9 @@ var _recording := false
 
 
 func _ready() -> void:
+	# Runs under --fixed-fps: the charge follows engine time only, so jumps
+	# do not depend on how long this host takes to draw a frame.
+	ChargeTimer.use_wall_clock = false
 	for arg in OS.get_cmdline_user_args():
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		match kv[0]:

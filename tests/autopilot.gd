@@ -22,6 +22,9 @@ var _elapsed: float = 0.0
 
 
 func _ready() -> void:
+	# Runs under --fixed-fps: the charge follows engine time only, so jumps
+	# do not depend on how long this host takes to draw a frame.
+	ChargeTimer.use_wall_clock = false
 	process_priority = 100
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mode="):

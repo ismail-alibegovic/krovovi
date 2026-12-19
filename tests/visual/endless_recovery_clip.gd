@@ -9,6 +9,9 @@ var hops: Array[float] = []
 
 
 func _ready() -> void:
+	# Runs under --fixed-fps: the charge follows engine time only, so jumps
+	# do not depend on how long this host takes to draw a frame.
+	ChargeTimer.use_wall_clock = false
 	_run.call_deferred()
 
 
