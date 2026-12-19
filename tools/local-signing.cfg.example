@@ -1,0 +1,29 @@
+# Machine-specific settings for tools/ios_deploy.sh and tools/android_export.sh.
+#
+# Copy to tools/local-signing.cfg (gitignored) and fill in. Never commit the
+# real file: it identifies this Mac's signing team and devices.
+#
+#   cp tools/local-signing.cfg.example tools/local-signing.cfg
+#
+# Plain KEY=VALUE lines; the scripts source this file with bash.
+
+# Apple team used to sign local development builds. The export preset keeps the
+# owner's distribution team; this value only patches the disposable generated
+# Xcode project. Find yours in Xcode > Settings > Accounts, or run:
+#   security find-identity -v -p codesigning
+KROVOVI_TEAM_ID=""
+
+# Physical devices (UDIDs from `xcrun devicectl list devices`).
+# The primary is used by default; the secondary is the fallback when the
+# primary is not reachable, or when you pass --device secondary.
+KROVOVI_DEVICE_PRIMARY=""
+KROVOVI_DEVICE_SECONDARY=""
+
+# Optional: Godot binary (defaults to ~/Documents/tools/godot/Godot.app).
+# GODOT_BIN=""
+
+# Optional: Android release keystore for `tools/android_export.sh --release`.
+# Debug exports use the debug keystore configured in Godot's editor settings.
+# KROVOVI_ANDROID_RELEASE_KEYSTORE=""
+# KROVOVI_ANDROID_RELEASE_USER=""
+# KROVOVI_ANDROID_RELEASE_PASSWORD=""
