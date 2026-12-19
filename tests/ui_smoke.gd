@@ -163,6 +163,12 @@ func run() -> void:
 	main._start_journey("sarajevo_05")
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.journey_level == level5, "Level 5 starts once level 4 is cleared")
+	# Regression: long Journey routes used to push far roofs past the cat's
+	# z-index (1000), so the cat vanished on the last few rooftops.
+	var roof_top := 0
+	for roof: Rooftop in main.game.rooftops:
+		roof_top = maxi(roof_top, roof.z_index)
+	_check(roof_top < main.game.cat.z_index and roof_top < main.game.shadow.z_index, "Journey roofs stay behind the cat and its shadow (roof %d, cat %d, shadow %d)" % [roof_top, main.game.cat.z_index, main.game.shadow.z_index])
 	main.game.score.score = 12
 	main.game.index = 10
 	main.game._finish_run("complete", true)

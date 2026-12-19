@@ -39,6 +39,9 @@ var stream_visible_removals := 0
 const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
+## Furthest isometric depth (center.x + center.y) of the current handcrafted
+## route; used to keep every roof below the cat in the draw order.
+var _roof_depth_max := 1.0
 var _collection_run := 0
 var _challenge_id := -1
 var _challenge_total := 0
@@ -82,6 +85,10 @@ const CITY_GROUNDS := {
 # -0.25..0.85, well above street level).
 const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
+## Roof draw-order band. The cat (1000), its shadow (2900) and the landing FX
+## (1100) sit above every roof, so roofs must stay below them.
+const ROOF_Z_BASE := 120
+const ROOF_Z_SPAN := 760
 ## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
 ## in step with the backdrop's distant city (Backdrop.DECOR_HORIZON).
 var decor_horizon_top := 0.30
@@ -265,6 +272,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_hint = ""
 
 	_first_roof = 0
+	_roof_depth_max = 1.0
 	course = null
 	if route_id in ["endless", "daily", "weekly", "friend"]:
 		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
@@ -283,6 +291,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	else:
 		var route: RouteDef = journey_level.route if route_id == "journey" else load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
 		route_manager = RouteManager.new(route)
+		for geometry in route_manager.roofs:
+			_roof_depth_max = maxf(_roof_depth_max, geometry.center.x + geometry.center.y)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
 
@@ -353,8 +363,23 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 		_preview_roofs.erase(geometry.step_index)
 		roof.geometry = geometry
 		roof.position = Iso.project(geometry.center, geometry.elevation)
-	roof.z_index = 120 + (geometry.step_index - _first_roof) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	roof.z_index = _roof_z_index(geometry)
 	rooftops.append(roof)
+
+
+## Draw order inside the world layer. The cat, its shadow and the landing FX
+## keep fixed z indices above every roof, so the roof band has to stay below
+## them. Endless streams a step band; handcrafted routes sort by isometric
+## depth (x + y). Classic and Bonus are short enough to stay under the cat, but
+## a Journey level is not, so its depth is normalized into the same band: the
+## order is unchanged and no roof can ever cover the cat.
+func _roof_z_index(geometry: RooftopGeometry) -> int:
+	if course != null:
+		return ROOF_Z_BASE + (geometry.step_index - _first_roof) * 2
+	if route_id != "journey":
+		return 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	var depth := maxf(0.0, geometry.center.x + geometry.center.y)
+	return ROOF_Z_BASE + int(depth / _roof_depth_max * ROOF_Z_SPAN)
 
 
 func _sync_visual_runway(initial: bool = false) -> void:
