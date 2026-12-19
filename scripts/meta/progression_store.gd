@@ -13,6 +13,9 @@ const DEFAULTS := {
 	"stats": {"runs": 0, "roofs": 0, "streak": 0, "perfects": 0, "sarajevo": 0, "endless": 0, "classic": 0, "bonus": 0, "dailies": 0, "weeklies": 0, "daily_best": 0, "weekly_best": 0},
 	"achievements": [],
 	"legacy_imported": false,
+	# Journey Mode progress (see JourneyBook). Optional on disk: saves written
+	# before Journey simply start with an empty journey.
+	"journey": {"levels": {}, "postcards": []},
 }
 var path := DEFAULT_PATH
 var state := DEFAULTS.duplicate(true)
@@ -29,6 +32,7 @@ func read() -> void:
 		state = a
 	if not b.is_empty() and int(b.revision) > int(state.revision):
 		state = b
+	state["journey"] = JourneyBook.sanitize(state.get("journey"))
 
 
 func _read_slot(slot: int) -> Dictionary:

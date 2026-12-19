@@ -1,11 +1,11 @@
 class_name MainMenu
 extends Control
 ## Title screen: the KROVOVI wordmark over the living dusk city, the black cat
-## resting on a terracotta rooftop, Play, personal best, and compact sound and
-## language settings.
+## resting on a terracotta rooftop, Endless and Journey, personal best, and
+## compact sound and language settings. Classic and Bonus live in the Journey
+## chapter screen.
 
-signal play_pressed
-signal bonus_pressed
+signal journey_pressed
 signal endless_pressed
 signal collection_pressed
 signal challenges_pressed
@@ -21,10 +21,11 @@ var _wordmark_font: Font
 var _wordmark: Label
 var _subtitle: Label
 var _best_chip: BestChip
+## The Journey button (it took the Classic button's place).
 var _play_btn: SoftButton
 var _endless_btn: SoftButton
-var _bonus_btn: SoftButton
-var _bonus_note: Label
+## One quiet line under Journey: "Sarajevo · 4 / 15 stars".
+var _journey_note: Label
 var _collection_btn: SoftButton
 var _challenge_btn: SoftButton
 var safe_top := 52.0
@@ -36,7 +37,7 @@ var _t: float = 0.0
 const TOP_TITLE := 92.0
 const BOTTOM_MARGIN := 24.0
 const PANEL_SIZE := Vector2(372.0, 196.0)
-const CLASSIC_SIZE := Vector2(404.0, 72.0)
+const JOURNEY_SIZE := Vector2(404.0, 72.0)
 
 
 func _ready() -> void:
@@ -112,23 +113,16 @@ func _build_ui() -> void:
 	_endless_btn.pressed.connect(func() -> void: endless_pressed.emit())
 	add_child(_endless_btn)
 	_play_btn = SoftButton.new()
+	_play_btn.name = "Journey"
 	_play_btn.kind = SoftButton.Kind.SECONDARY
 	_play_btn.font_size = 35
 	_play_btn.sound = "ui_confirm"
-	_play_btn.custom_minimum_size = CLASSIC_SIZE
-	_play_btn.tooltip_text = Loc.t("a11y.play")
-	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
+	_play_btn.custom_minimum_size = JOURNEY_SIZE
+	_play_btn.tooltip_text = Loc.t("a11y.journey")
+	_play_btn.pressed.connect(func() -> void: journey_pressed.emit())
 	add_child(_play_btn)
-
-	_bonus_btn = SoftButton.new()
-	_bonus_btn.name = "BonusRoute"
-	_bonus_btn.kind = SoftButton.Kind.SECONDARY
-	_bonus_btn.font_size = 25
-	_bonus_btn.custom_minimum_size = Vector2(404, 58)
-	_bonus_btn.pressed.connect(func() -> void: bonus_pressed.emit())
-	add_child(_bonus_btn)
-	_bonus_note = Typo.label("", Typo.ui_medium(), 19, Pal.with_alpha(Pal.CREAM, 0.79), HORIZONTAL_ALIGNMENT_CENTER, true)
-	add_child(_bonus_note)
+	_journey_note = Typo.label("", Typo.ui_medium(), 19, Pal.with_alpha(Pal.CREAM, 0.79), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_journey_note)
 
 	_panel = MenuPanel.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -156,13 +150,11 @@ func refresh() -> void:
 	_subtitle.text = Loc.t("brand.subtitle")
 	_endless_btn.text = Loc.t("menu.endless")
 	_endless_btn.tooltip_text = Loc.t("menu.endless")
-	_play_btn.text = Loc.t("menu.classic")
-	_play_btn.tooltip_text = Loc.t("a11y.play")
-	var unlocked := Save.bonus_unlocked()
-	_bonus_btn.disabled = not unlocked
-	_bonus_btn.text = Loc.t("menu.bonus" if unlocked else "menu.bonus_locked")
-	_bonus_btn.tooltip_text = Loc.t("menu.bonus" if unlocked else "menu.bonus_requirement")
-	_bonus_note.text = Loc.t("menu.bonus_record", [Save.best_score("bonus")]) if unlocked else Loc.t("menu.bonus_requirement")
+	_play_btn.text = Loc.t("menu.journey")
+	_play_btn.tooltip_text = Loc.t("a11y.journey")
+	var chapter := JourneyCatalog.chapter("sarajevo")
+	if chapter != null:
+		_journey_note.text = Loc.t("menu.journey_progress", [Loc.t(chapter.title_key), JourneyBook.chapter_stars(Collection.journey(), chapter), chapter.max_stars()])
 	_best_chip.caption = Loc.t("menu.endless_best").to_upper()
 	_best_chip.value = Save.best_score("endless")
 	_best_chip.queue_redraw()
@@ -226,12 +218,10 @@ func _layout() -> void:
 	_panel.size = PANEL_SIZE
 	_settings.position = Vector2(18, 12)
 	_settings.size = PANEL_SIZE - Vector2(36, 24)
-	_bonus_note.size = Vector2(w - 32.0, 30.0)
-	_bonus_note.position = Vector2(16.0, panel_pos.y - 37.0)
-	_bonus_btn.size = Vector2(404, 58)
-	_bonus_btn.position = Vector2(cx - 202.0, _bonus_note.position.y - 60.0)
-	_play_btn.size = CLASSIC_SIZE
-	_play_btn.position = Vector2(cx - CLASSIC_SIZE.x * 0.5, _bonus_btn.position.y - 84.0)
+	_journey_note.size = Vector2(w - 32.0, 30.0)
+	_journey_note.position = Vector2(16.0, panel_pos.y - 37.0)
+	_play_btn.size = JOURNEY_SIZE
+	_play_btn.position = Vector2(cx - JOURNEY_SIZE.x * 0.5, _journey_note.position.y - 80.0)
 	_endless_btn.size = Vector2(404, 76)
 	_endless_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 88.0)
 

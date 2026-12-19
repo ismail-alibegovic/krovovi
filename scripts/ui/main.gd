@@ -30,6 +30,10 @@ var share_screen: ShareScreen
 var ad_lab: MonetizationScreen
 var _break_wait := false
 var online_screen: OnlineScreen
+var journey_screen: JourneyScreen
+var journey_result: JourneyResultScreen
+var journal_screen: JournalScreen
+var postcard_screen: PostcardScreen
 var _next_ranked: Dictionary = {}
 var _share_result: Dictionary = {}
 var _friend_seed := -1
@@ -77,9 +81,8 @@ func _ready() -> void:
 	menu.name = "MainMenu"
 	menu.z_index = UI_Z
 	add_child(menu)
-	menu.play_pressed.connect(_start_main)
+	menu.journey_pressed.connect(_open_journey)
 	menu.endless_pressed.connect(_start_endless)
-	menu.bonus_pressed.connect(_start_bonus)
 	collection_screen = CollectionScreen.new()
 	collection_screen.name = "CollectionScreen"
 	collection_screen.z_index = OVERLAY_Z
@@ -97,6 +100,25 @@ func _ready() -> void:
 	challenge_screen.online_requested.connect(online_screen.show_online)
 	online_screen.ranked_start.connect(_start_ranked)
 	challenge_screen.play.connect(_start_challenge)
+	# Journey: chapter screen (with Classic and Bonus), travel journal and
+	# postcards sit above the menu like the other cards.
+	journey_screen = JourneyScreen.new()
+	journey_screen.name = "JourneyScreen"
+	journey_screen.z_index = OVERLAY_Z
+	add_child(journey_screen)
+	journey_screen.play_level.connect(_start_journey)
+	journey_screen.classic_pressed.connect(_start_main)
+	journey_screen.bonus_pressed.connect(_start_bonus)
+	journal_screen = JournalScreen.new()
+	journal_screen.name = "JournalScreen"
+	journal_screen.z_index = OVERLAY_Z + 1
+	add_child(journal_screen)
+	journey_screen.journal_pressed.connect(journal_screen.show_journal)
+	postcard_screen = PostcardScreen.new()
+	postcard_screen.name = "PostcardScreen"
+	postcard_screen.z_index = OVERLAY_Z + 2
+	add_child(postcard_screen)
+	journal_screen.open_postcard.connect(func(id: String) -> void: postcard_screen.show_postcard(id))
 	Collection.changed.connect(_refresh_collection)
 	_refresh_collection()
 
@@ -117,6 +139,11 @@ func _ready() -> void:
 	completion.z_index = OVERLAY_Z
 	add_child(completion)
 	completion.action.connect(_on_result_action)
+	journey_result = JourneyResultScreen.new()
+	journey_result.name = "JourneyResult"
+	journey_result.z_index = OVERLAY_Z
+	add_child(journey_result)
+	journey_result.action.connect(_on_journey_action)
 	ad_lab = MonetizationScreen.new()
 	ad_lab.name = "TestRewards"
 	ad_lab.z_index = OVERLAY_Z + 2
@@ -231,7 +258,7 @@ func _auto_pause() -> void:
 		return
 	if game == null or not game.is_running():
 		return
-	if pause_menu.is_open() or game_over.is_open() or completion.is_open():
+	if pause_menu.is_open() or game_over.is_open() or completion.is_open() or journey_result.is_open():
 		return
 	_open_pause()
 
@@ -243,6 +270,20 @@ func _start_main() -> void:
 	if not _busy:
 		_route_id = "main"
 		_start_run()
+
+
+func _open_journey() -> void:
+	if not _busy:
+		journey_screen.show_screen()
+
+
+func _start_journey(level_id: String) -> void:
+	var level := JourneyCatalog.level(level_id)
+	if _busy or level == null or not JourneyBook.is_unlocked(Collection.journey(), level):
+		return
+	game.journey_level = level
+	_route_id = "journey"
+	_start_run()
 
 
 func _start_bonus() -> void:
@@ -286,6 +327,7 @@ func _start_run(instant: bool = false) -> void:
 	game_over.close_immediately()
 	completion.close_immediately()
 	pause_menu.close_immediately()
+	_close_journey_cards()
 	menu.visible = false
 	hud.visible = true
 	hud.endless = _route_id in ["endless", "friend", "weekly"]
@@ -295,8 +337,11 @@ func _start_run(instant: bool = false) -> void:
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
 	hud.set_best(Save.best_score(_route_id))
+	game_over.menu_label_key = "journey.levels" if _route_id == "journey" else "gameover.menu"
 	game.visible = true
 	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
+	if _route_id == "journey":
+		hud.set_best(game._best_at_start)
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
@@ -309,7 +354,7 @@ func _start_run(instant: bool = false) -> void:
 		_auto_pause()
 
 
-func _show_menu() -> void:
+func _show_menu(open_journey: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -322,12 +367,22 @@ func _show_menu() -> void:
 	pause_menu.close_immediately()
 	game_over.close_immediately()
 	completion.close_immediately()
+	_close_journey_cards()
 	menu.visible = true
 	_refresh_collection()
 	backdrop.set_pan(Vector2.ZERO)
+	if open_journey:
+		journey_screen.show_screen()
 	await _fade_to(0.0, 0.4)
 	_busy = false
 	_pause_after_transition = false
+
+
+func _close_journey_cards() -> void:
+	journey_result.close_immediately()
+	journey_screen.close_immediately()
+	journal_screen.close_immediately()
+	postcard_screen.close_immediately()
 
 
 func _sync_city_horizon() -> void:
@@ -409,7 +464,7 @@ func _on_pause_action(action_name: String) -> void:
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
-			_show_menu()
+			_show_menu(_route_id == "journey")
 
 
 func _on_result_action(action_name: String) -> void:
@@ -424,6 +479,11 @@ func _on_result_action(action_name: String) -> void:
 				if not Monetization.revive(context):
 					game_over.offer_status("ads.unavailable",false)
 		"play_again":
+			if _route_id == "journey":
+				# Journey stays calm: no test break between attempts.
+				if not _busy:
+					_start_run()
+				return
 			if _break_wait:
 				return
 			Monetization.cancel()
@@ -433,10 +493,28 @@ func _on_result_action(action_name: String) -> void:
 		"menu":
 			_break_wait = false
 			Monetization.cancel()
-			_show_menu()
+			_show_menu(_route_id == "journey")
 		"share":
 			if not _share_result.is_empty():
 				share_screen.show_card(_share_result)
+
+
+func _on_journey_action(action_name: String) -> void:
+	if _busy:
+		return
+	match action_name:
+		"next":
+			var next := JourneyCatalog.next_level(journey_result.level_id)
+			if next != null:
+				_start_journey(String(next.id))
+		"replay":
+			_start_run()
+		"levels":
+			_show_menu(true)
+		"postcard":
+			var id := str(journey_result._result.get("postcard", ""))
+			if id != "":
+				postcard_screen.show_postcard(id, true)
 
 
 func _restart_from_result() -> void:
@@ -521,9 +599,12 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var shareable := not _share_result.is_empty()
 	var coins := int(summary.get("coins_earned", 0))
 	summary["revive_token"] = game.revive_context
-	Monetization.prepare_result(summary, not bool(summary.get("assisted",false)) and game.ranked_ticket.is_empty() and _route_id != "friend")
-	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty()
-	if kind == "complete":
+	var journey := _route_id == "journey"
+	Monetization.prepare_result(summary, not bool(summary.get("assisted",false)) and game.ranked_ticket.is_empty() and _route_id != "friend" and not journey)
+	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty() and not journey
+	if kind == "complete" and journey:
+		journey_result.show_result(summary)
+	elif kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
 		completion.show_ad_lab(show_lab)
 	else:

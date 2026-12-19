@@ -34,6 +34,11 @@ func _ready() -> void:
 	# Isolated save file so autopilot runs never touch the player's real save.
 	Save.save_path = "user://krovovi_autopilot.cfg"
 	Save.load_data()
+	# Same for the collection / Journey ledger: every run starts fresh.
+	Collection.ledger.path = "user://krovovi_autopilot_ledger"
+	for slot in [".0", ".1"]:
+		DirAccess.remove_absolute(Collection.ledger.path + slot)
+	Collection.ledger.read()
 	Save.set_value("music_on", false, false)
 	Save.set_value("sfx_on", false, false)
 	Loc.set_language("en")
@@ -154,6 +159,19 @@ func _center(ctrl: Control) -> Vector2:
 	return _to_window(ctrl.get_global_rect().get_center())
 
 
+## Menu → Journey chapter screen, waiting for the card to finish popping in
+## so button positions are final.
+func _open_journey_screen() -> bool:
+	await _click(_center(main.menu._play_btn))
+	return await _wait_until(func() -> bool: return main.journey_screen.is_open() and main.journey_screen._appear >= 1.0 and not main._busy, 3.0)
+
+
+## Classic now starts from the Journey chapter screen (Classic routes row).
+func _open_classic() -> void:
+	if await _open_journey_screen():
+		await _click(_center(main.journey_screen._classic_btn))
+
+
 ## A neutral spot in the play area, clear of every HUD control.
 func _field_pos() -> Vector2:
 	return _to_window(Vector2(360, 900))
@@ -222,8 +240,8 @@ func _run_shots() -> void:
 	await _wait(1.4)
 	await _shot("01_menu")
 
-	# Tap Play.
-	await _click(_center(main.menu._play_btn))
+	# Tap Journey, then Classic.
+	await _open_classic()
 	await _wait_until(func() -> bool: return main.game.is_running() and main.hud.visible and not main._busy, 4.0)
 	await _wait(0.6)
 	await _shot("02_gameplay_start")
@@ -308,7 +326,8 @@ func _run_shots() -> void:
 		await _click(_center(main.completion._menu_btn))
 		await _wait_until(func() -> bool: return main.menu.visible and not main._busy, 5.0)
 		await _shot("11_bonus_unlocked")
-		await _click(_center(main.menu._bonus_btn))
+		if await _open_journey_screen():
+			await _click(_center(main.journey_screen._bonus_btn))
 		await _wait_until(func() -> bool: return main._route_id == "bonus" and main.game.is_running() and not main._busy, 5.0)
 		await _wait(0.45)
 		await _shot("12_bonus_start")
@@ -338,14 +357,15 @@ func _run_integration() -> void:
 
 	# Menu basics.
 	_check("menu_visible_at_start", main.menu.visible and not main.hud.visible and not main.game.visible)
-	_check("bonus_locked_on_fresh_install", main.menu._bonus_btn.disabled and not Save.bonus_unlocked())
-	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.classic"))
+	main.journey_screen.refresh_texts()
+	_check("bonus_locked_on_fresh_install", main.journey_screen._bonus_btn.disabled and not Save.bonus_unlocked())
+	_check("menu_brand_text", main.menu._wordmark.text == "KROVOVI" and main.menu._subtitle.text == Loc.t("brand.subtitle") and main.menu._play_btn.text == Loc.t("menu.journey"))
 
 	# Language switching updates the menu text immediately.
 	var en_play := main.menu._play_btn.text
 	Loc.toggle_language()
 	await _frames(2)
-	_check("language_switch_menu", main.menu._play_btn.text == Loc.t("menu.classic") and Loc.language == "bs" and main.menu._play_btn.text != en_play, "%s -> %s" % [en_play, main.menu._play_btn.text])
+	_check("language_switch_menu", main.menu._play_btn.text == Loc.t("menu.journey") and Loc.language == "bs" and main.menu._play_btn.text != en_play, "%s -> %s" % [en_play, main.menu._play_btn.text])
 	Loc.toggle_language()
 	await _frames(2)
 	_check("language_switch_back", Loc.language == "en" and main.menu._play_btn.text == en_play)
@@ -360,8 +380,8 @@ func _run_integration() -> void:
 	Save.set_value("sfx_on", false)
 	_check("sfx_toggle_off", not Audio.sfx_enabled())
 
-	# Start via the real Play button.
-	await _click(_center(main.menu._play_btn))
+	# Start Classic via the real Journey and Classic buttons.
+	await _open_classic()
 	var started := await _wait_until(func() -> bool: return main.game.is_running() and main.hud.visible and not main._busy, 4.0)
 	_check("play_button_starts_run", started)
 	await _wait(0.7)
@@ -505,7 +525,7 @@ func _run_integration() -> void:
 	# Full route completion with real key presses, plus perfect boundaries.
 	Save.set_value("tutorial_done", true, false)
 	await _wait_until(func() -> bool: return not main._busy, 3.0)
-	await _click(_center(main.menu._play_btn))
+	await _open_classic()
 	var entered := await _wait_until(func() -> bool: return game.is_running() and game.state == Game.State.IDLE and main.hud.visible and not main._busy, 5.0)
 	_check("entered_run_after_menu", entered, "running=%s busy=%s" % [str(game.is_running()), str(main._busy)])
 	await _wait(0.3)
@@ -575,8 +595,9 @@ func _run_integration() -> void:
 	# independent record and persisted unlock.
 	Save.load_data()
 	main.menu.refresh()
-	_check("bonus_unlock_survives_reload", Save.bonus_unlocked() and not main.menu._bonus_btn.disabled)
-	await _click(_center(main.menu._bonus_btn))
+	var journey_open := await _open_journey_screen()
+	_check("bonus_unlock_survives_reload", journey_open and Save.bonus_unlocked() and not main.journey_screen._bonus_btn.disabled)
+	await _click(_center(main.journey_screen._bonus_btn))
 	var bonus_started := await _wait_until(func() -> bool: return main._route_id == "bonus" and game.is_running() and not main._busy, 5.0)
 	var bonus_total := game.route_manager.jump_count()
 	_check("bonus_starts_with_independent_score", bonus_started and bonus_total > 0 and bonus_total < total_jumps and game.score.score == 0 and Save.best_score("bonus") == 0)
@@ -598,7 +619,8 @@ func _run_integration() -> void:
 	for i in 10:
 		await _wait_until(func() -> bool: return not main._busy, 3.0)
 		await _wait(0.3)
-		await _click(_center(main.menu._play_btn))
+		if main.menu.visible:
+			await _open_classic()
 		await _wait_until(func() -> bool: return game.is_running() and main.hud.visible and not main._busy, 4.0)
 		await _frames(2)
 		await _click(_center(main.hud._pause_btn))
@@ -608,7 +630,42 @@ func _run_integration() -> void:
 		await _wait_until(func() -> bool: return game.is_running() and not main.pause_menu.is_open() and not main._busy, 4.0)
 	await _wait(0.4)
 	_check("repeated_restart_stable", game.is_running() and game.index == 0 and game.rooftops.size() == game.route_manager.roofs.size())
+	await _run_journey_integration()
 	_finish()
+
+
+## Journey Mode through the real UI and real jump input: open the chapter,
+## play First Paws with perfect holds, collect three stars, continue to level
+## 2 from the result card, and check the progress survives a ledger reload.
+func _run_journey_integration() -> void:
+	var game := main.game
+	await _click(_center(main.hud._pause_btn))
+	await _wait_until(func() -> bool: return main.pause_menu.is_open(), 2.0)
+	await _wait(0.3)
+	await _click(_center(main.pause_menu._menu_btn))
+	await _wait_until(func() -> bool: return main.menu.visible and not main._busy, 5.0)
+	var opened := await _open_journey_screen()
+	var screen := main.journey_screen
+	_check("journey_screen_opens_on_level_1", opened and screen.selected_number == 1 and not screen._play_btn.disabled)
+	await _click(_center(screen._play_btn))
+	var started := await _wait_until(func() -> bool: return game.is_running() and game.route_id == "journey" and not main._busy, 5.0)
+	_check("journey_level_1_starts_from_play", started and game.journey_level.id == &"sarajevo_01" and game.route_manager.jump_count() == 6)
+	var landed := 0
+	for j in 6:
+		if not await _auto_jump(true):
+			break
+		landed += 1
+	var done := await _wait_until(func() -> bool: return main.journey_result.is_open(), 6.0)
+	_check("journey_level_1_completes_with_real_input", done and landed == 6 and game.index == 6, "landed=%d" % landed)
+	_check("journey_perfect_run_scores_like_classic", game.score.perfects == 6 and game.score.score == 18, "score=%d perfects=%d" % [game.score.score, game.score.perfects])
+	_check("journey_three_stars", JourneyBook.stars(Collection.journey(), "sarajevo_01") == 3 and main.journey_result._stars[2].earned)
+	Collection.ledger.read()
+	_check("journey_progress_persists", JourneyBook.is_unlocked(Collection.journey(), JourneyCatalog.level("sarajevo_02")) and JourneyBook.stars(Collection.journey(), "sarajevo_01") == 3)
+	_check("journey_classic_records_untouched", Save.best_score("main") == Save.best_score())
+	await _wait(0.6)
+	await _click(_center(main.journey_result._next_btn))
+	var next := await _wait_until(func() -> bool: return game.is_running() and game.journey_level != null and game.journey_level.id == &"sarajevo_02" and not main._busy, 5.0)
+	_check("journey_next_level_button", next and game.route_manager.jump_count() == 8)
 
 
 func _finish() -> void:

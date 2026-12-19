@@ -20,6 +20,12 @@ const TUNING_PATH := "res://resources/tuning/jump_tuning.tres"
 const ROUTE_PATH := "res://resources/routes/dusk_route.tres"
 const EARLY_EDGE_RELIEF := 0.14
 var route_id: String = "main"
+## Handcrafted Journey level for route_id "journey" (set by Main before
+## start_run). It only supplies the route and cosmetic façades; the jump,
+## landing, camera and scoring code is the same for every route.
+var journey_level: JourneyLevel
+## JourneyBook.record() summary of the last finished Journey run.
+var journey_result: Dictionary = {}
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
 # The authoritative simulation still holds the same 2+2 sequence. A separate
@@ -74,7 +80,7 @@ const CITY_GROUNDS := {
 # Every playable route has the continuous street under it (1.0 RC: the bottom
 # of the view is always street, Bonus included; Bonus elevations stay within
 # -0.25..0.85, well above street level).
-const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend"]
+const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 ## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
 ## in step with the backdrop's distant city (Backdrop.DECOR_HORIZON).
@@ -204,7 +210,9 @@ func _camera_roofs() -> Array:
 # Run lifecycle
 # ---------------------------------------------------------------------------
 func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1, ticket: Dictionary = {}) -> void:
-	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
+	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) \
+		or (p_route_id == "journey" and journey_level != null and journey_level.route != null) else "main"
+	journey_result = {}
 	_run_started_at = now_override if now_override >= 0 else int(Time.get_unix_time_from_system())
 	var weekly := ChallengeRules.weekly(_run_started_at)
 	var daily := ChallengeRules.daily(_run_started_at)
@@ -225,6 +233,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 
 	_failure_reason = ""
 	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.selected("city") if route_id == "endless" else "sarajevo")
+	if route_id == "journey":
+		city_id = journey_level.city
 	_run_cat = Collection.selected("cat")
 	_run_scarf = Collection.selected("scarf")
 	cat.set_costume(_run_cat, _run_scarf)
@@ -245,6 +255,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_fall_t = 0.0
 	_cam_pending = -1.0
 	_best_at_start = Save.best_score(route_id) if route_id in ["main", "bonus", "endless"] else 0
+	if route_id == "journey":
+		_best_at_start = int(JourneyBook.entry(Collection.journey(), String(journey_level.id)).best)
 	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
 		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
@@ -269,7 +281,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 			push_error("Endless cannot start with these jump parameters.")
 			return
 	else:
-		var route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
+		var route: RouteDef = journey_level.route if route_id == "journey" else load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
 		route_manager = RouteManager.new(route)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
@@ -308,7 +320,9 @@ func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
 	# Separate visual samples; do not replace the authoritative roof definition.
-	if city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
+	if route_id == "journey" and city_id == "sarajevo":
+		roof.sarajevo_facade = journey_level.facade_for(geometry.step_index) as Rooftop.SarajevoFacade
+	elif city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
 		if geometry.step_index == (3 if route_id == "main" else 0):
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
 		elif geometry.step_index == 2:
@@ -672,7 +686,8 @@ func _next_roof() -> RooftopGeometry:
 ## Edge relief the landing rule gives the current jump (the first two jumps
 ## of the Classic route are a little more forgiving at the rim).
 func landing_relief() -> float:
-	return EARLY_EDGE_RELIEF if route_id == "main" and index < 2 else 0.0
+	var intro := route_id == "main" or (route_id == "journey" and journey_level.intro_relief)
+	return EARLY_EDGE_RELIEF if intro and index < 2 else 0.0
 
 
 func _next_center_distance() -> float:
@@ -1042,6 +1057,17 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
 		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
 	}, int(Time.get_unix_time_from_system()))
+	if route_id == "journey" and not assisted and kind in ["complete", "fall"]:
+		journey_result = Collection.record_journey(journey_level, {
+			"completed": completed, "score": score.score, "perfects": score.perfects, "streak": score.best_streak,
+		})
+		summary["journey"] = journey_result
+		summary["level_id"] = String(journey_level.id)
+		if completed:
+			summary["best"] = int(journey_result.best)
+			summary["new_record"] = bool(journey_result.new_record)
+		else:
+			summary["new_record"] = false
 	summary["coins_earned"] = int(grants.total)
 	summary["base_coins"] = int(grants.get("base", 0))
 	summary["challenge_reward"] = int(grants.get("daily", 0))

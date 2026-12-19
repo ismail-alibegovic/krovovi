@@ -26,6 +26,8 @@ var _lab_btn: SoftButton
 var _revive_btn: SoftButton
 var _ad_status: Label
 var _assisted := false
+## Label of the "back" button; Journey runs return to the level list.
+var menu_label_key := "gameover.menu"
 
 
 func _init() -> void:
@@ -133,7 +135,7 @@ func refresh_texts() -> void:
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
 	_share_btn.text = Loc.t("share.menu")
 	_revive_btn.text = Loc.t("ads.test_continue")
-	_menu_btn.text = Loc.t("gameover.menu")
+	_menu_btn.text = Loc.t(menu_label_key)
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
 	_layout_card.call_deferred()
 
