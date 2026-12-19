@@ -93,6 +93,35 @@ if [ "$DO_EXPORT" -eq 1 ]; then
 	sed -i '' -E "s/DEVELOPMENT_TEAM = [A-Z0-9]+;/DEVELOPMENT_TEAM = $KROVOVI_TEAM_ID;/g" "$XCODEPROJ/project.pbxproj"
 	grep -q "DEVELOPMENT_TEAM = $KROVOVI_TEAM_ID;" "$XCODEPROJ/project.pbxproj" \
 		|| die "could not set DEVELOPMENT_TEAM in the generated project"
+
+	# Pressing Run in Xcode re-exports Krovovi.pck from Godot source first, so
+	# the Xcode Run button always installs the current game code and assets.
+	step "Post-export: Xcode scheme pre-action (tools/refresh_ios_pack.sh)"
+	python3 -I - "$XCODEPROJ/xcshareddata/xcschemes/Krovovi.xcscheme" <<'PY' || die "could not add the pack refresh pre-action to the Krovovi scheme"
+import re, sys
+from pathlib import Path
+scheme = Path(sys.argv[1])
+text = scheme.read_text()
+if "refresh_ios_pack.sh" not in text:
+    ref = re.search(r"<BuildableReference[\s\S]*?</BuildableReference>", text).group(0)
+    pre = f"""
+      <PreActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Refresh Godot pack (Krovovi.pck)"
+               scriptText = "&quot;${{PROJECT_DIR}}/../../tools/refresh_ios_pack.sh&quot;&#10;">
+               <EnvironmentBuildable>
+                  {ref}
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PreActions>"""
+    text, count = re.subn(r"(<BuildAction\b[^>]*>)", lambda m: m.group(1) + pre, text, count=1)
+    if count != 1:
+        sys.exit(1)
+    scheme.write_text(text)
+PY
 else
 	[ -f "$XCODEPROJ/project.pbxproj" ] || die "builds/ios does not exist; run without --no-export first"
 fi
