@@ -50,6 +50,8 @@ Functional checks after the batching change
   and no decor-bound violations without screenshot capture. Screenshot capture
   mode had intermittent input timeout in the windowed harness, so deterministic
   image review used a separate frozen-frame capture.
-- The optimized build still needs a physical iPhone gameplay/performance
-  recheck. The prior RC2 build was installed on the iPhone, but this batching
-  follow-up has not yet been installed there.
+- The optimized build (`1.0.0` build 7) was installed and launched on the
+  physical iPhone 15 Pro. The captured live screen was Sarajevo Classic at
+  roof 3/12, not Endless (`batching/iphone_classic_launch_roof3.jpg`). The
+  reported Endless post-landing hitch therefore still needs a direct gameplay
+  recheck; no device FPS/thermal result is claimed.
