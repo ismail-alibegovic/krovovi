@@ -7,9 +7,9 @@ const CITY_ORDER := ["sarajevo", "istanbul", "paris"]
 const CHAPTER_PATHS := {
 	"sarajevo": "res://resources/journey/sarajevo/chapter.tres",
 }
-## Collectible postcards: id -> city and localization keys.
+## Collectible postcards: id -> PostcardDef resource.
 const POSTCARDS := {
-	"sarajevo_letter": {"city": "sarajevo", "title": "postcard.sarajevo.title", "letter": "postcard.sarajevo.letter", "from": "postcard.sarajevo.from"},
+	"sarajevo_letter": "res://resources/journey/postcards/sarajevo_letter.tres",
 }
 
 static var _cache: Dictionary = {}
@@ -23,6 +23,13 @@ static func chapter(city: String) -> JourneyChapter:
 	var res := load(CHAPTER_PATHS[city]) as JourneyChapter
 	_cache[city] = res
 	return res
+
+
+static func postcard(id: String) -> PostcardDef:
+	var key := "postcard:" + id
+	if not _cache.has(key):
+		_cache[key] = load(POSTCARDS[id]) as PostcardDef if POSTCARDS.has(id) else null
+	return _cache[key]
 
 
 static func has_chapter(city: String) -> bool:

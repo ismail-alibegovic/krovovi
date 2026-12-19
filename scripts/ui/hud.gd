@@ -23,6 +23,8 @@ var _progress_total := 0
 var _pause_btn: SoftButton
 var _tutorial_label: Label
 var _hint_label: Label
+## Journey level strip (name, rooftop pips, star goals); hidden elsewhere.
+var journey: JourneyHud
 
 var _t: float = 0.0
 var _score_pop: float = 0.0
@@ -67,6 +69,10 @@ func _ready() -> void:
 	_hint_label = Typo.label("", Typo.ui_medium(), 24, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
 	_hint_label.modulate.a = 0.0
 	add_child(_hint_label)
+	journey = JourneyHud.new()
+	journey.name = "JourneyHud"
+	add_child(journey)
+	journey.goal_reached.connect(func(_k: int) -> void: Audio.play_sfx("ui_confirm", 0.0, -5.0, 1.32))
 	Loc.language_changed.connect(_on_language_changed)
 	resized.connect(_layout)
 	refresh_texts()
@@ -119,6 +125,8 @@ func _layout() -> void:
 	_tutorial_label.size = Vector2(w, 62)
 	_hint_label.position = Vector2(0, h - safe_bottom - 100)
 	_hint_label.size = Vector2(w, 36)
+	journey.position = Vector2((w - 380.0) * 0.5, safe_top - 4.0)
+	journey.size = Vector2(380.0, 100.0)
 
 
 func reset() -> void:
@@ -139,6 +147,13 @@ func set_score(value: int, pop: bool = false) -> void:
 	_score_value.text = str(value)
 	if pop:
 		_score_pop = 1.0
+
+
+## Shows the Journey strip for [param level] (null hides it and brings the
+## plain rooftop counter back).
+func set_journey(level: JourneyLevel) -> void:
+	journey.setup(level)
+	_progress_label.visible = level == null
 
 
 func set_progress(jumps: int, total: int) -> void:

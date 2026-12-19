@@ -179,6 +179,15 @@ func _draw_icon_button(r: Rect2) -> void:
 		"close":
 			draw_line(c + Vector2(-rad * 0.34, -rad * 0.34), c + Vector2(rad * 0.34, rad * 0.34), col, 3.4, true)
 			draw_line(c + Vector2(rad * 0.34, -rad * 0.34), c + Vector2(-rad * 0.34, rad * 0.34), col, 3.4, true)
+		"back":
+			var k := rad * 0.3
+			draw_polyline(PackedVector2Array([c + Vector2(k * 0.5, -k * 1.1), c + Vector2(-k * 0.7, 0), c + Vector2(k * 0.5, k * 1.1)]), col, 3.4, true)
+		"journal":
+			# A small bound notebook with a ribbon bookmark.
+			var b := Rect2(c - Vector2(rad * 0.36, rad * 0.46), Vector2(rad * 0.72, rad * 0.92))
+			draw_rect(b, col, false, 2.6)
+			draw_line(b.position + Vector2(rad * 0.16, 0), Vector2(b.position.x + rad * 0.16, b.end.y), col, 2.0, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(b.end.x - rad * 0.24, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y + rad * 0.42), Vector2(b.end.x - rad * 0.17, b.position.y + rad * 0.34), Vector2(b.end.x - rad * 0.24, b.position.y + rad * 0.42)]), Pal.AMBER)
 		_:
 			UiDraw.diamond(self, c, rad * 0.36, col)
 

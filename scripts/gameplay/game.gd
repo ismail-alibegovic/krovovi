@@ -26,6 +26,9 @@ var route_id: String = "main"
 var journey_level: JourneyLevel
 ## JourneyBook.record() summary of the last finished Journey run.
 var journey_result: Dictionary = {}
+## Journey goal marker on the last rooftop (decorative, see JourneyDestination).
+var journey_destination: JourneyDestination
+const DEFAULT_ROOF_HAZE := Color(0.36, 0.33, 0.43, 1.0)
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
 # The authoritative simulation still holds the same 2+2 sequence. A separate
@@ -315,10 +318,42 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	camera.apply(world)
 	_sync_visual_runway(true)
 	_sync_city_ground()
+	_apply_journey_atmosphere()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
 	_refresh_hints()
+
+
+func journey_atmosphere() -> JourneyAtmosphere:
+	return journey_level.atmosphere if route_id == "journey" and journey_level != null else null
+
+
+## The light of a Journey level on the world (rooftops, street and cat) and
+## its goal marker on the last rooftop. Every other mode keeps neutral light.
+func _apply_journey_atmosphere() -> void:
+	var atm := journey_atmosphere()
+	world.modulate = atm.world_grade if atm != null else Color.WHITE
+	if _roof_haze != null:
+		_roof_haze.set_shader_parameter("haze", atm.haze if atm != null else DEFAULT_ROOF_HAZE)
+	if atm == null or rooftops.is_empty():
+		return
+	var last: Rooftop = rooftops[rooftops.size() - 1]
+	var rect := last.geometry.landing_rect
+	var z := last.geometry.elevation
+	journey_destination = JourneyDestination.new()
+	journey_destination.name = "JourneyDestination"
+	journey_destination.z_index = 985
+	var back_left := Iso.project(rect.position + Vector2(rect.size.x * 0.18, rect.size.y * 0.14), z)
+	var back_right := Iso.project(rect.position + Vector2(rect.size.x * 0.82, rect.size.y * 0.14), z)
+	if atm.destination == JourneyAtmosphere.Destination.LETTER:
+		journey_destination.position = (back_left + back_right) * 0.5
+	else:
+		journey_destination.position = Iso.project(rect.position + rect.size * 0.14, z)
+	# Drawn at 1.6x so the goal reads at phone size; the span is in local units.
+	journey_destination.scale = Vector2.ONE * 1.6
+	journey_destination.setup(atm.destination, (back_right - back_left) / 1.6)
+	world.add_child(journey_destination)
 
 
 func _roof(absolute_index: int) -> Rooftop:
@@ -637,6 +672,10 @@ func _clear_world() -> void:
 			r.queue_free()
 	rooftops.clear()
 	fx.clear()
+	if is_instance_valid(journey_destination):
+		journey_destination.queue_free()
+	journey_destination = null
+	world.modulate = Color.WHITE
 
 
 func camera_pan() -> Vector2:
@@ -1005,6 +1044,8 @@ func _start_celebration() -> void:
 	Audio.play_sfx("complete", 0.0, -1.0)
 	fx.bonus_confetti(Iso.project(current_ground, _current_elevation()) + Vector2(0.0, -30.0))
 	Audio.haptic("perfect")
+	if is_instance_valid(journey_destination):
+		journey_destination.arrive()
 	_refresh_hints()
 
 

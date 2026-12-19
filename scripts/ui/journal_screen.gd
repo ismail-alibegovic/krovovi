@@ -1,78 +1,153 @@
 class_name JournalScreen
-extends ModalOverlay
-## Travel journal: one page per visited city with a stamp for every level,
-## the star tally and the city's collectible postcards. The foundation for
-## Istanbul and Paris pages; their chapters are listed as still ahead.
+extends FullScreenPage
+## The travel journal: a hand-kept notebook page per city. Inked passport
+## stamps for every level reached (pencil rings for stops still ahead), the
+## star tally, a handwritten memory for each completed level, and the city's
+## postcard taped to the page (a sealed envelope until it is earned).
+## Istanbul and Paris get their pages when their chapters arrive.
 
 signal open_postcard(id: String)
 
+const DESK := Color("10172b")
+
 var city := "sarajevo"
+var _back_btn: SoftButton
+var _scroll: ScrollContainer
+var _page: Control
 var _title: Label
 var _city: Label
-var _stamps: StampRow
 var _levels: Label
 var _stars: Label
-var _cards_caption: Label
-var _art: PostcardArt
+var _memories_caption: Label
+var _memories: Array[Label] = []
+var _art: PostcardView
 var _sealed_note: Label
 var _open_btn: SoftButton
 var _ahead: Label
-var _close_btn: SoftButton
 var _postcard_id := "sarajevo_letter"
+## Per level: stars when cleared, -1 when not reached yet.
+var _stamps: Array[int] = []
+var _stamp_titles: Array[String] = []
+var _stamp_top := 220.0
+var _page_h := 1200.0
 
 
-func _init() -> void:
-	_max_width = 600.0
-	_pad_x = 32.0
-	_pad_top = 40.0
-	_pad_bottom = 26.0
-
-
-func _build_content() -> void:
-	_title = add_title("", 46, Pal.CREAM)
-	var page := add_inset(Color(0.05, 0.07, 0.13, 0.42))
-	_city = Typo.label("", Typo.heading_soft(), 34, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	page.add_child(_city)
-	_stamps = StampRow.new()
-	_stamps.custom_minimum_size = Vector2(0, 92)
-	page.add_child(_stamps)
-	var tally := HBoxContainer.new()
-	page.add_child(tally)
-	_levels = Typo.label("", Typo.ui_medium(), 20, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_LEFT)
-	_levels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tally.add_child(_levels)
-	_stars = Typo.label("", Typo.ui_medium(), 20, Pal.AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
-	tally.add_child(_stars)
-	add_spacer(4)
-	_cards_caption = add_caption("", 18, Pal.with_alpha(Pal.CREAM, 0.58))
-	_art = PostcardArt.new()
-	_art.custom_minimum_size = Vector2(0, 210)
-	content.add_child(_art)
-	_sealed_note = add_subtitle("", 20, Pal.CREAM)
-	_open_btn = add_button("", SoftButton.Kind.PRIMARY, "open", 66.0, 25, "ui_confirm")
-	_ahead = add_subtitle("", 19, Pal.LAVENDER)
-	_close_btn = add_button("", SoftButton.Kind.GHOST, "close", 58.0, 24)
-	action.connect(_handle)
-
-
-func _layout_card() -> void:
-	if is_instance_valid(_art):
-		_art.custom_minimum_size.y = 150.0 if size.y < 1060.0 else 210.0
-	super._layout_card()
+func _build() -> void:
+	_scroll = ScrollContainer.new()
+	_scroll.name = "PageScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	add_child(_scroll)
+	_page = Control.new()
+	_page.name = "Page"
+	_page.mouse_filter = Control.MOUSE_FILTER_PASS
+	_page.draw.connect(_draw_page)
+	_scroll.add_child(_page)
+	_title = Typo.label("", Typo.with_spacing(Typo.ui_semibold(), 3.0), 16, JourneyArt.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	_page.add_child(_title)
+	_city = Typo.label("", Typo.hand(700.0), 64, JourneyArt.INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_page.add_child(_city)
+	_levels = Typo.label("", Typo.ui_medium(), 18, JourneyArt.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	_page.add_child(_levels)
+	_stars = Typo.label("", Typo.ui_semibold(), 18, JourneyArt.INK_RED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_page.add_child(_stars)
+	_memories_caption = Typo.label("", Typo.with_spacing(Typo.ui_semibold(), 3.0), 15, JourneyArt.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	_page.add_child(_memories_caption)
+	_art = PostcardView.new()
+	_art.name = "Postcard"
+	_page.add_child(_art)
+	_sealed_note = Typo.label("", Typo.hand(500.0), 26, JourneyArt.INK_BLUE)
+	_sealed_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_page.add_child(_sealed_note)
+	_open_btn = SoftButton.new()
+	_open_btn.name = "OpenPostcard"
+	_open_btn.font_size = 23
+	_open_btn.sound = "ui_confirm"
+	_open_btn.pressed.connect(_open)
+	_page.add_child(_open_btn)
+	_ahead = Typo.label("", Typo.hand(500.0), 26, JourneyArt.PENCIL)
+	_ahead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_page.add_child(_ahead)
+	_back_btn = SoftButton.new()
+	_back_btn.name = "Close"
+	_back_btn.kind = SoftButton.Kind.ICON
+	_back_btn.icon_name = "close"
+	_back_btn.pressed.connect(close)
+	add_child(_back_btn)
 
 
 func show_journal() -> void:
 	get_viewport().gui_release_focus()
 	open()
+	_scroll.scroll_vertical = 0
 
 
-func _handle(id: String) -> void:
-	match id:
-		"open":
-			if JourneyBook.has_postcard(Collection.journey(), _postcard_id):
-				open_postcard.emit(_postcard_id)
-		"close":
-			close()
+func _open() -> void:
+	if JourneyBook.has_postcard(Collection.journey(), _postcard_id):
+		open_postcard.emit(_postcard_id)
+
+
+func _layout() -> void:
+	if _scroll == null or size.x < 10.0:
+		return
+	var w := size.x
+	var top := safe_top + 4.0
+	_back_btn.position = Vector2(w - 92.0, top - 8.0)
+	_back_btn.size = Vector2(68, 68)
+	var book_w := minf(w - 36.0, 680.0)
+	_scroll.position = Vector2((w - book_w) * 0.5, top + 64.0)
+	_scroll.size = Vector2(book_w, size.y - top - 64.0 - maxf(safe_bottom, 16.0))
+	_layout_page(book_w)
+
+
+## Absolute layout of the notebook page; its height grows with the content.
+func _layout_page(pw: float) -> void:
+	var lx := 70.0 # left margin past the stitched spine
+	var cw := pw - lx - 34.0
+	var y := 34.0
+	_title.position = Vector2(lx, y)
+	_title.size = Vector2(cw, 22)
+	y += 20.0
+	_city.position = Vector2(lx - 4.0, y)
+	_city.size = Vector2(cw, 76)
+	y += 84.0
+	_levels.position = Vector2(lx, y)
+	_levels.size = Vector2(cw * 0.6, 26)
+	_stars.position = Vector2(lx + cw * 0.5, y)
+	_stars.size = Vector2(cw * 0.5, 26)
+	y += 44.0
+	_stamp_top = y
+	var rows := ceili(float(maxi(_stamps.size(), 1)) / 3.0)
+	y += float(rows) * 150.0 + 6.0
+	_memories_caption.position = Vector2(lx, y)
+	_memories_caption.size = Vector2(cw, 22)
+	y += 30.0
+	for l in _memories:
+		l.position = Vector2(lx, y)
+		l.size = Vector2(cw, 0)
+		l.size = Vector2(cw, l.get_minimum_size().y)
+		y += l.size.y + 6.0
+	y += 34.0
+	var card_w := minf(cw - 20.0, 470.0)
+	_art.size = Vector2(card_w, card_w / 1.5)
+	_art.position = Vector2(lx + (cw - card_w) * 0.5, y)
+	_art.rotation = deg_to_rad(1.8)
+	y += _art.size.y + 26.0
+	_sealed_note.position = Vector2(lx, y)
+	_sealed_note.size = Vector2(cw, 0)
+	_sealed_note.size = Vector2(cw, _sealed_note.get_minimum_size().y)
+	_open_btn.position = Vector2(lx + (cw - 360.0) * 0.5, y)
+	_open_btn.size = Vector2(360.0, 68.0)
+	y += (_open_btn.size.y if _open_btn.visible else _sealed_note.size.y) + 22.0
+	_ahead.position = Vector2(lx, y)
+	_ahead.size = Vector2(cw, 0)
+	_ahead.size = Vector2(cw, _ahead.get_minimum_size().y)
+	y += _ahead.size.y + 40.0
+	_page_h = maxf(y, _scroll.size.y)
+	_page.custom_minimum_size = Vector2(pw, _page_h)
+	_page.size = Vector2(pw, _page_h)
+	_page.queue_redraw()
+	queue_redraw()
 
 
 func refresh_texts() -> void:
@@ -80,71 +155,103 @@ func refresh_texts() -> void:
 		return
 	var journey := Collection.journey()
 	var ch := JourneyCatalog.chapter(city)
-	_title.text = Loc.t("journal.title")
+	_title.text = Loc.t("journal.title").to_upper()
 	_city.text = Loc.t(ch.title_key) if ch != null else city.capitalize()
-	var stamps: Array[int] = []
+	_stamps.clear()
+	_stamp_titles.clear()
 	var cleared := 0
+	for l in _memories:
+		l.queue_free()
+	_memories.clear()
 	if ch != null:
 		for level in ch.levels:
 			var level_id := String(level.id)
-			stamps.append(JourneyBook.stars(journey, level_id) if JourneyBook.is_cleared(journey, level_id) else -1)
-			if JourneyBook.is_cleared(journey, level_id):
+			var done := JourneyBook.is_cleared(journey, level_id)
+			_stamps.append(JourneyBook.stars(journey, level_id) if done else -1)
+			_stamp_titles.append(level.title())
+			if done:
 				cleared += 1
-	_stamps.stamps = stamps
-	_stamps.queue_redraw()
+			var memory := Typo.label("", Typo.hand(500.0), 27, JourneyArt.INK if done else JourneyArt.PENCIL, HORIZONTAL_ALIGNMENT_LEFT)
+			memory.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			memory.text = "%d.  %s" % [level.number, Loc.t("journal.memory.%s" % level_id) if done else Loc.t("journal.memory_locked")]
+			_page.add_child(memory)
+			_memories.append(memory)
 	_levels.text = Loc.t("journal.levels", [cleared, ch.level_count() if ch != null else 0])
 	_stars.text = Loc.t("journal.stars", [JourneyBook.chapter_stars(journey, ch), ch.max_stars() if ch != null else 0])
-	_cards_caption.text = Loc.t("journal.postcards")
+	_memories_caption.text = Loc.t("journal.memories").to_upper()
 	var owned := JourneyBook.has_postcard(journey, _postcard_id)
+	_art.set_postcard(JourneyCatalog.postcard(_postcard_id))
+	_art.set_face(false)
 	_art.sealed = not owned
-	_art.refresh_costume()
 	_sealed_note.text = Loc.t("journal.sealed")
 	_sealed_note.visible = not owned
 	_open_btn.text = Loc.t("journal.open")
 	_open_btn.visible = owned
 	_ahead.text = Loc.t("journey.city_soon_note")
-	_close_btn.text = Loc.t("journal.close")
-	_queue_layout()
+	_back_btn.tooltip_text = Loc.t("journal.close")
+	_layout()
 
 
-## A row of round passport stamps, one per level: number and stars when the
-## level is cleared, a faint dashed ring when it is still ahead.
-class StampRow:
-	extends Control
-	## Stars per level, or -1 when not cleared yet.
-	var stamps: Array[int] = []
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), DESK)
 
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		resized.connect(queue_redraw)
 
-	func _draw() -> void:
-		var n := stamps.size()
-		if n == 0:
-			return
-		var r := minf(size.y * 0.36, size.x / float(n) * 0.36)
-		if r < 8.0:
-			return # not laid out yet
-		var font: Font = Typo.heading()
-		for i in n:
-			var c := Vector2(size.x * (float(i) + 0.5) / float(n), size.y * 0.44)
-			var tilt := (float(i % 3) - 1.0) * 0.12
-			if stamps[i] < 0:
-				for k in 18:
-					var a := TAU * float(k) / 18.0
-					draw_arc(c, r, a, a + TAU / 36.0, 3, Pal.with_alpha(Pal.CREAM, 0.2), 1.5, true)
-				var t := str(i + 1)
-				var fs := int(r * 0.8)
-				draw_string(font, c + Vector2(-font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, fs * 0.34), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Pal.with_alpha(Pal.CREAM, 0.22))
-				continue
-			draw_set_transform(c, tilt, Vector2.ONE)
-			draw_circle(Vector2.ZERO, r, Pal.with_alpha(Pal.TERRACOTTA, 0.22))
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Pal.with_alpha(Pal.TERRACOTTA, 0.95), 2.5, true)
-			draw_arc(Vector2.ZERO, r * 0.8, 0.0, TAU, 40, Pal.with_alpha(Pal.TERRACOTTA, 0.6), 1.2, true)
-			var txt := str(i + 1)
-			var fs2 := int(r * 0.78)
-			draw_string(font, Vector2(-font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x * 0.5, fs2 * 0.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Pal.CREAM)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			var sr := clampf(r * 0.2, 4.5, 7.0)
-			for k in 3:
-				UiDraw.star(self, c + Vector2((k - 1) * sr * 2.3, r * 0.52), sr, Pal.AMBER if k < stamps[i] else Pal.with_alpha(Pal.CREAM, 0.2))
+func _draw_page() -> void:
+	var pw := _page.size.x
+	var r := Rect2(Vector2(6, 4), Vector2(pw - 12.0, _page_h - 8.0))
+	JourneyArt.paper(_page, r, true)
+	# Stitched spine.
+	var sx := r.position.x + 34.0
+	_page.draw_line(Vector2(sx, r.position.y + 10.0), Vector2(sx, r.end.y - 10.0), Pal.with_alpha(JourneyArt.PAPER_EDGE, 0.9), 2.0)
+	var y := r.position.y + 24.0
+	while y < r.end.y - 20.0:
+		_page.draw_line(Vector2(sx - 7.0, y), Vector2(sx + 7.0, y + 8.0), Pal.with_alpha(JourneyArt.INK_RED, 0.55), 2.0, true)
+		y += 40.0
+	# Ribbon bookmark.
+	var bx := r.end.x - 70.0
+	_page.draw_colored_polygon(PackedVector2Array([Vector2(bx, r.position.y), Vector2(bx + 26.0, r.position.y), Vector2(bx + 26.0, r.position.y + 120.0), Vector2(bx + 13.0, r.position.y + 108.0), Vector2(bx, r.position.y + 120.0)]), JourneyArt.INK_RED)
+	# Pencil swash under the city name.
+	var ux := _city.position.x + 4.0
+	var uy := _city.position.y + 72.0
+	var pts := PackedVector2Array()
+	for k in 25:
+		var t := float(k) / 24.0
+		pts.append(Vector2(ux + t * 250.0, uy + sin(t * PI * 1.2) * 4.0 - t * 3.0))
+	_page.draw_polyline(pts, Pal.with_alpha(JourneyArt.INK_RED, 0.7), 2.4, true)
+	_draw_stamps(r)
+	# Washi tape on two postcard corners.
+	var a := _art.position
+	var s := _art.size
+	JourneyArt.tape(_page, a + Vector2(10.0, 6.0), 86.0, -0.7)
+	JourneyArt.tape(_page, a + Vector2(s.x - 6.0, s.y + 20.0), 86.0, -0.6)
+
+
+func _draw_stamps(page: Rect2) -> void:
+	var n := _stamps.size()
+	if n == 0:
+		return
+	var lx := 70.0
+	var cw := page.size.x - lx - 34.0
+	for i in n:
+		var row := i / 3
+		var col := i % 3
+		var in_row := mini(3, n - row * 3)
+		var cx := lx + cw * (float(col) + 0.5) / float(in_row)
+		var c := Vector2(cx + float((i * 37) % 17) - 8.0, _stamp_top + 68.0 + float(row) * 150.0 + float((i * 23) % 13) - 6.0)
+		var r := 58.0
+		var angle := (float((i * 53) % 9) - 4.0) * 0.045
+		if _stamps[i] < 0:
+			JourneyArt.pencil_ring(_page, c, r - 6.0)
+			var f := Typo.hand(500.0)
+			var t := str(i + 1)
+			var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+			_page.draw_string(f, c + Vector2(-tw * 0.5, 13.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Pal.with_alpha(JourneyArt.PENCIL, 0.8))
+			continue
+		var ink := JourneyArt.INK_RED if i % 2 == 0 else JourneyArt.INK_BLUE
+		JourneyArt.round_stamp(_page, c, r, Pal.with_alpha(ink, 0.88), _stamp_titles[i].to_upper(), str(i + 1), angle)
+		for k in 3:
+			var sp := c + Vector2((float(k) - 1.0) * 16.0, r * 0.62).rotated(angle)
+			if k < _stamps[i]:
+				UiDraw.star(_page, sp, 6.5, Pal.with_alpha(ink, 0.9))
+			else:
+				_page.draw_arc(sp, 4.0, 0.0, TAU, 12, Pal.with_alpha(ink, 0.45), 1.2, true)

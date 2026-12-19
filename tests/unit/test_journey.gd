@@ -274,3 +274,59 @@ func test_sanitize_drops_only_malformed_entries() -> void:
 	check_eq(clean.postcards, ["sarajevo_letter"], "unknown and duplicate postcards dropped")
 	check_eq(JourneyBook.sanitize("garbage"), JourneyBook.empty(), "garbage becomes empty")
 	check_eq(JourneyBook.sanitize(null), JourneyBook.empty(), "missing becomes empty")
+
+
+func test_between_the_minarets_alternates_short_and_long() -> void:
+	var level := _sarajevo().level_at(4)
+	var roofs := RouteManager.new(level.route).roofs
+	var d: Array[float] = []
+	for i in range(1, roofs.size()):
+		d.append(roofs[i - 1].landing_center.distance_to(roofs[i].landing_center))
+	for i in range(1, d.size()):
+		# Every jump flips between a short hop and a long leap.
+		check((d[i] > d[i - 1]) == (i % 2 == 1), "jump %d (%.2f) alternates after %.2f" % [i + 1, d[i], d[i - 1]])
+		check(absf(d[i] - d[i - 1]) >= 1.2, "jump %d differs clearly from the last (%.2f vs %.2f)" % [i + 1, d[i], d[i - 1]])
+
+
+func test_every_level_has_its_own_atmosphere() -> void:
+	var moods := {}
+	for level in _sarajevo().levels:
+		var atm := level.atmosphere
+		if not check(atm != null, "%s has an atmosphere" % level.id):
+			continue
+		check(not moods.has(atm.mood), "%s mood %s is unique" % [level.id, atm.mood])
+		moods[atm.mood] = true
+		# The light may tint the world, never hide it: rooftops stay readable.
+		var g := atm.world_grade
+		check(minf(g.r, minf(g.g, g.b)) >= 0.78 and maxf(g.r, maxf(g.g, g.b)) <= 1.15 and is_equal_approx(g.a, 1.0), "%s world grade stays gentle" % level.id)
+		check(atm.mote_count <= 40, "%s keeps ambient motes light" % level.id)
+	var ch := _sarajevo()
+	check(ch.level_at(3).atmosphere.celestial_scale > 1.2, "Golden Hour has the big low sun")
+	check(ch.level_at(4).atmosphere.landmark == JourneyAtmosphere.Landmark.MINARETS, "Between the Minarets shows minarets")
+	check(ch.level_at(5).atmosphere.celestial == JourneyAtmosphere.Celestial.MOON, "the finale is an evening under the moon")
+	check(ch.level_at(5).atmosphere.destination == JourneyAtmosphere.Destination.LETTER, "the finale ends at the letter")
+
+
+func test_above_the_mahala_is_all_traditional_houses() -> void:
+	var level := _sarajevo().level_at(2)
+	for i in level.route.steps.size():
+		check(level.facade_for(i) != 0, "Above the Mahala step %d has a traditional façade" % i)
+
+
+func test_postcards_are_complete_data() -> void:
+	for id: String in JourneyCatalog.POSTCARDS:
+		var def := JourneyCatalog.postcard(id)
+		if not check(def != null and def.id == id, "postcard %s loads" % id):
+			continue
+		for key in [def.greeting_key, def.city_key, def.title_key, def.letter_key, def.from_key, def.postmark_key]:
+			check(Loc.t(key) != key, "%s has text for %s" % [id, key])
+	for level in _sarajevo().levels:
+		check(Loc.t("journal.memory.%s" % level.id) != "journal.memory.%s" % level.id, "%s has a journal memory" % level.id)
+
+
+func test_bosnian_covers_every_journey_string() -> void:
+	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/en.json"))
+	var bs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/bs.json"))
+	for key: String in en:
+		if key.begins_with("journey.") or key.begins_with("journal.") or key.begins_with("postcard.") or key.begins_with("hud.goal."):
+			check(bs.has(key), "Bosnian has %s" % key)

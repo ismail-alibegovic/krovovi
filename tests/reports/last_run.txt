@@ -100,5 +100,22 @@ PASS  test_charge_timer.gd :: test_stall_mid_hold_under_the_cap_is_counted_by_it
 PASS  test_charge_timer.gd :: test_stall_right_before_release_is_counted
 PASS  test_charge_timer.gd :: test_stall_threshold_is_two_and_a_half_frames
 PASS  test_charge_timer.gd :: test_steady_frame_rates_keep_the_shipped_hold
+PASS  test_journey.gd :: test_above_the_mahala_is_all_traditional_houses
+PASS  test_journey.gd :: test_between_the_minarets_alternates_short_and_long
+PASS  test_journey.gd :: test_bosnian_covers_every_journey_string
+PASS  test_journey.gd :: test_every_jump_is_perfectable_from_any_safe_landing
+PASS  test_journey.gd :: test_every_level_has_its_own_atmosphere
+PASS  test_journey.gd :: test_every_level_passes_route_validation
+PASS  test_journey.gd :: test_existing_saves_without_journey_load_unchanged
+PASS  test_journey.gd :: test_facades_match_their_painted_rooftops
+PASS  test_journey.gd :: test_finale_awards_the_postcard_exactly_once
+PASS  test_journey.gd :: test_journey_progress_survives_a_ledger_write_that_ignores_it
+PASS  test_journey.gd :: test_levels_unlock_in_order_and_stars_are_kept
+PASS  test_journey.gd :: test_levels_vary_as_the_brief_describes
+PASS  test_journey.gd :: test_postcards_are_complete_data
+PASS  test_journey.gd :: test_rooftops_never_overlap_anywhere_on_a_route
+PASS  test_journey.gd :: test_sanitize_drops_only_malformed_entries
+PASS  test_journey.gd :: test_sarajevo_chapter_has_the_five_brief_levels_in_order
+PASS  test_journey.gd :: test_star_objectives_are_attainable_and_meaningful
 
-102 tests, 102 passed, 0 failed, 32280 assertions, 1358 ms
+119 tests, 119 passed, 0 failed, 33727 assertions, 664 ms

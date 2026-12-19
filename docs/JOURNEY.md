@@ -41,6 +41,14 @@ menu's former Classic button opens Journey.
   - Avlija: `terracotta_small`
   - Doksat: `skylight_hall`
 - `intro_relief`: reuse Classic's gentler rim on the first two jumps.
+- `atmosphere`: a `JourneyAtmosphere` with the level's look. It sets the sky
+  gradient, the sun or moon (height, size, colour), stars, clouds and birds,
+  and a gentle `world_grade` tint over the rooftops, street and cat. It also
+  sets the far-house haze and skyline tint, ambient motes (dust or
+  fireflies), a horizon landmark (minarets or Sebilj) and the marker on the
+  last roof (lantern or letter). It is presentation only: Game applies it as
+  a world modulate and a decorative marker, and Main applies the sky and
+  landmarks. Nothing reaches jump, landing, camera or score code.
 - `milestone` / `reward_postcard`: the chapter finale and its postcard id.
   Postcard ids are listed in `JourneyCatalog.POSTCARDS`.
 
@@ -59,17 +67,42 @@ validates it automatically:
 
 ## The Sarajevo slice
 
-| # | Level | Jumps | ★2 | ★3 |
-|---|---|---|---|---|
-| 1 | First Paws | 6 | 2 Perfect | Score 9 |
-| 2 | Above the Mahala | 8 | 3 Perfect | Score 12 |
-| 3 | Golden Hour | 10 | 3 Perfect | Score 15 |
-| 4 | Between the Minarets | 12 | 4 Perfect | Score 19 |
-| 5 | A Letter from Sarajevo | 10 | 3 Perfect in a row | Score 17 |
+| # | Level | Jumps | ★2 | ★3 | Atmosphere |
+|---|---|---|---|---|---|
+| 1 | First Paws | 6 | 2 Perfect | Score 9 | Warm late afternoon, high soft sun, birds |
+| 2 | Above the Mahala | 8 | 3 Perfect | Score 12 | Blue hour, every house a traditional façade, fireflies |
+| 3 | Golden Hour | 10 | 3 Perfect | Score 15 | Big low sun, amber light on the roofs, golden dust |
+| 4 | Between the Minarets | 12 | 4 Perfect | Score 19 | Violet afterglow, two minarets and a domed mosque; jumps alternate short (≈4–4.9) and long (≈6.3–7.1) |
+| 5 | A Letter from Sarajevo | 10 | 3 Perfect in a row | Score 17 | Evening under a crescent moon, Sebilj and lantern string, the letter waiting on the last roof |
 
 Level 5 is the chapter milestone. Completing it the first time unlocks the
-postcard **Greetings from Sarajevo**. The postcard art is drawn from existing
-pieces: the Backdrop, a Mahala rooftop and the player's resting cat.
+postcard **Greetings from Sarajevo**.
+
+## Screens
+
+- **Journey map** (`JourneyScreen`, full screen): an illustrated chapter
+  map. The route winds up from level 1, with medallions for cleared,
+  current, locked and milestone stops, the player's cat at the current stop,
+  and map art (river and bridge, houses, landmarks, hills, compass). A
+  bottom sheet holds the selected level's story, objectives and Play, plus
+  Classic and Bonus. `JourneyMap` lays out any level count up to 20 and
+  scrolls.
+- **In-game strip** (`JourneyHud`): the level name, one pip per rooftop and
+  two goal chips with live progress. A chip turns amber with a soft chime
+  when its target is reached.
+- **Result card** (`JourneyResultScreen`): stars and objective rows fill in
+  together, with a rising chime and an optional haptic per star. A fall
+  stays in Journey, showing the rooftops crossed, the kept stars and
+  Try again.
+- **Travel journal** (`JournalScreen`, full screen): a notebook page with
+  inked passport stamps, handwritten memories per cleared level and the
+  postcard taped in. Handwriting uses Caveat (OFL).
+- **Postcards** (`PostcardDef` in `resources/journey/postcards/`,
+  `PostcardView`, `PostcardScreen`): each postcard has a front and a back,
+  with city lettering, stamp, postmark and a handwritten letter, and turns
+  over on tap. A dedicated `illustration` texture is used when present.
+  Until then the front is composed from the city's painted skyline renders
+  and the player's painted cat.
 
 ## Progression rules
 
@@ -107,6 +140,10 @@ entry on its own and leaves the rest of the save untouched.
 - `tests/autopilot.gd --mode=integration`: plays First Paws with real input,
   checks three stars, persistence and the Next level button.
 - `tests/visual/journey_tour.tscn`: screenshots of every Journey screen.
+- `tests/visual/journey_review.tscn`: the full creative-review gallery, played
+  with real input.
+- `tests/visual/journey_perf.tscn`: frame time, draw calls and primitives per
+  level and page. Run the same file in another checkout to compare.
 
   ```
   godot --path . --resolution 720x1560 res://tests/visual/journey_tour.tscn -- --out=/abs/dir

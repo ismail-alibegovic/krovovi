@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="JourneyLevel" load_steps=19 format=3]
+[gd_resource type="Resource" script_class="JourneyLevel" load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/journey/journey_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/journey/journey_atmosphere.gd" id="5_atm"]
 [ext_resource type="Script" path="res://scripts/journey/journey_objective.gd" id="2_goal"]
 [ext_resource type="Script" path="res://scripts/gameplay/route_def.gd" id="3_route"]
 [ext_resource type="Script" path="res://scripts/gameplay/route_step.gd" id="4_step"]
@@ -71,6 +72,29 @@ script = ExtResource("2_goal")
 kind = 1
 target = 9
 
+[sub_resource type="Resource" id="atm"]
+script = ExtResource("5_atm")
+mood = "welcome"
+sky_top = Color(0.1647, 0.2078, 0.3412, 1)
+sky_mid = Color(0.4235, 0.4157, 0.5608, 1)
+sky_horizon = Color(0.9412, 0.7255, 0.5294, 1)
+celestial = 0
+celestial_height = 0.11
+celestial_x = 0.7
+celestial_scale = 1.0
+celestial_color = Color(1, 0.8353, 0.6039, 1)
+stars = 0.0
+clouds = 1.1
+cloud_tint = Color(0.949, 0.7765, 0.6275, 0.35)
+birds = 4
+world_grade = Color(1.05, 1.0, 0.94, 1.0)
+haze = Color(0.55, 0.47, 0.5, 1.0)
+skyline_grade = Color(1.1, 1.02, 1.0, 1.0)
+motes = 0
+mote_count = 0
+landmark = 0
+destination = 0
+
 [resource]
 script = ExtResource("1_level")
 id = &"sarajevo_01"
@@ -82,5 +106,6 @@ route = SubResource("route")
 objectives = Array[ExtResource("2_goal")]([SubResource("g0"), SubResource("g1"), SubResource("g2")])
 facades = PackedInt32Array(1, 0, 1, 0, 5, 1, 0)
 intro_relief = true
+atmosphere = SubResource("atm")
 milestone = false
 reward_postcard = ""

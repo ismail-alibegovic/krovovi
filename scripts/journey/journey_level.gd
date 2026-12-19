@@ -22,6 +22,8 @@ extends Resource
 @export var intro_relief: bool = false
 ## Chapter milestone: celebrated on the chapter path and in the journal.
 @export var milestone: bool = false
+## The light, sky and living details of the level (null = Classic dusk).
+@export var atmosphere: JourneyAtmosphere
 ## Postcard id unlocked the first time the level is completed ("" = none).
 @export var reward_postcard: String = ""
 

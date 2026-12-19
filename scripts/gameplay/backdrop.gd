@@ -55,6 +55,9 @@ var _rng := RandomNumberGenerator.new()
 var _city_id := "sarajevo"
 var _sky_fade := false
 var _sky_fade_material: ShaderMaterial
+## Journey level light (null = the shared dusk). Only the sky, the sun or
+## moon, stars, clouds and birds change; the layout stays the same.
+var _atm: JourneyAtmosphere
 
 
 func set_city(id: String) -> void:
@@ -62,6 +65,17 @@ func set_city(id: String) -> void:
 		return
 	_city_id = id
 	queue_redraw()
+
+
+func set_atmosphere(atm: JourneyAtmosphere) -> void:
+	if _atm == atm:
+		return
+	_atm = atm
+	queue_redraw()
+
+
+func atmosphere() -> JourneyAtmosphere:
+	return _atm
 
 
 ## Sarajevo Classic/Endless decor only: dissolve the backdrop's lower matte painting
@@ -275,6 +289,14 @@ func _draw() -> void:
 
 
 func _sky_gradient() -> Array:
+	if _atm != null:
+		return [
+			[0.0, _atm.sky_top],
+			[0.38, _atm.sky_top.lerp(_atm.sky_mid, 0.55)],
+			[0.72, _atm.sky_mid],
+			[0.9, _atm.sky_mid.lerp(_atm.sky_horizon, 0.55)],
+			[1.0, _atm.sky_horizon],
+		]
 	var stops := [
 		[0.0, Pal.mix(Pal.DEEP_NAVY, Pal.MIDNIGHT, 0.1)],
 		[0.2, Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.25)],
@@ -375,7 +397,7 @@ func _draw_stars(w: float, horizon: float) -> void:
 		var st := _stars[i]
 		var fade_y := clampf(1.0 - st.y / 0.8, 0.0, 1.0)
 		var pulse := 0.55 + 0.45 * sin(_t * (0.7 + twinkle * 0.5) + float(i) * 2.31)
-		var alpha := fade_y * pulse * 0.8
+		var alpha := fade_y * pulse * 0.8 * (_atm.stars if _atm != null else 1.0)
 		if alpha <= 0.02:
 			continue
 		var col := Pal.with_alpha(Pal.mix(Pal.CREAM, Pal.AMBER, 0.3 if i % 5 == 0 else 0.0), alpha)
@@ -385,6 +407,9 @@ func _draw_stars(w: float, horizon: float) -> void:
 
 
 func _draw_sun_and_glow(w: float, h: float, horizon: float) -> void:
+	if _atm != null:
+		_draw_celestial(w, h, horizon)
+		return
 	var sun := Vector2(w * 0.67, horizon - h * 0.045)
 	# Wide warm wash near the horizon.
 	for i in 7:
@@ -406,13 +431,79 @@ func _draw_sun_and_glow(w: float, h: float, horizon: float) -> void:
 	draw_rect(Rect2(sun.x - r * 1.3, sun.y + r * 0.42, r * 2.6, r * 0.07), Pal.with_alpha(Pal.DUSK_ROSE, 0.28))
 
 
+## Journey sun or moon: position, size and colour come from the level.
+func _draw_celestial(w: float, h: float, horizon: float) -> void:
+	var a := _atm
+	var c := Vector2(w * a.celestial_x - _pan.x * w * 0.01, horizon - h * a.celestial_height)
+	var r := h * 0.083 * a.celestial_scale
+	var col := a.celestial_color
+	if a.celestial == JourneyAtmosphere.Celestial.MOON:
+		r *= 0.42
+		for i in 6:
+			var k := float(i) / 5.0
+			draw_circle(c, lerpf(r * 7.0, r * 1.5, k), Pal.with_alpha(col, 0.018 + 0.02 * k))
+		draw_colored_polygon(_crescent(c, r, c + Vector2(r * 0.42, -r * 0.2), r * 0.86), col)
+		return
+	# Wide warm wash along the horizon, stronger the lower the sun sits.
+	var low := clampf(1.0 - a.celestial_height / 0.2, 0.0, 1.0)
+	for i in 7:
+		var k := float(i) / 6.0
+		draw_circle(Vector2(c.x, horizon), lerpf(w * 0.95, w * 0.2, k), Pal.with_alpha(col, 0.018 + 0.014 * low))
+	for i in 9:
+		var k := float(i) / 8.0
+		draw_circle(c, lerpf(h * 0.34, h * 0.1, k) * a.celestial_scale, Pal.with_alpha(Pal.mix(col, a.sky_horizon, 0.35 * (1.0 - k)), 0.03 + 0.02 * k))
+	if c.y - r > horizon:
+		return # below the horizon: only the afterglow remains
+	var bands := 7
+	for i in bands:
+		var k := float(i) / float(bands - 1)
+		draw_circle(c, r * lerpf(1.0, 0.62, k), col.lerp(Pal.CREAM, k * 0.72))
+	draw_rect(Rect2(c.x - r * 1.6, c.y + r * 0.16, r * 3.2, r * 0.1), Pal.with_alpha(a.sky_horizon, 0.3))
+
+
+## Outline of a crescent: the part of the disc (c, r) outside the disc
+## (cut, cut_r). The cut always overlaps the rim, so both arcs are single runs.
+func _crescent(c: Vector2, r: float, cut: Vector2, cut_r: float) -> PackedVector2Array:
+	var n := 96
+	var outer: Array[bool] = []
+	for i in n:
+		var p := c + Vector2.from_angle(TAU * float(i) / float(n)) * r
+		outer.append(p.distance_to(cut) > cut_r)
+	var start := 0
+	for i in n:
+		if outer[i] and not outer[(i - 1 + n) % n]:
+			start = i
+			break
+	var pts := PackedVector2Array()
+	for k in n:
+		var i := (start + k) % n
+		if not outer[i]:
+			break
+		pts.append(c + Vector2.from_angle(TAU * float(i) / float(n)) * r)
+	# Back along the inside of the cut, between the two rim crossings.
+	var a0 := (pts[pts.size() - 1] - cut).angle()
+	var a1 := (pts[0] - cut).angle()
+	var sweep := wrapf(a1 - a0, -TAU, 0.0)
+	var toward := (c - cut).angle()
+	if absf(angle_difference(a0 + sweep * 0.5, toward)) > absf(angle_difference(a0 + (sweep + TAU) * 0.5, toward)):
+		sweep += TAU
+	for k in range(1, 48):
+		pts.append(cut + Vector2.from_angle(a0 + sweep * float(k) / 48.0) * cut_r)
+	return pts
+
+
 func _draw_clouds(w: float, h: float, sky_k: float = 1.0) -> void:
+	var amount := _atm.clouds if _atm != null else 1.0
+	if amount <= 0.01:
+		return
 	for c in _clouds:
 		var x := fposmod(c.x + _t * c.speed, 1.5) - 0.25
 		var cx := (x + _pan.x * 0.025) * w
 		var cy := c.y * sky_k * h + _pan.y * h * 0.012
 		var half := c.len * w * 0.5
 		var tint := c.col
+		if _atm != null:
+			tint = tint.lerp(_atm.cloud_tint, _atm.cloud_tint.a)
 		# Three stacked soft streaks make an elongated dusk cloud.
 		for i in 3:
 			var off := float(i - 1)
@@ -420,7 +511,7 @@ func _draw_clouds(w: float, h: float, sky_k: float = 1.0) -> void:
 			var y := cy + off * c.thick * h * 0.55
 			var t := c.thick * h * (1.0 - 0.26 * absf(off))
 			var col := tint.lerp(Pal.AMBER, 0.5 if (off > 0.0 and c.alpha > 0.2) else 0.0)
-			draw_colored_polygon(_pill(Vector2(cx + off * half * 0.12, y), l, t), Pal.with_alpha(col, c.alpha * (1.0 - 0.18 * absf(off))))
+			draw_colored_polygon(_pill(Vector2(cx + off * half * 0.12, y), l, t), Pal.with_alpha(col, minf(c.alpha * amount, 0.5) * (1.0 - 0.18 * absf(off))))
 
 
 func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 14) -> PackedVector2Array:
@@ -435,7 +526,9 @@ func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 
 
 
 func _draw_birds(w: float, h: float, sky_k: float = 1.0) -> void:
-	for b in _birds:
+	var count := mini(_atm.birds, _birds.size()) if _atm != null else _birds.size()
+	for i in count:
+		var b: Dictionary = _birds[i]
 		var x := fposmod(float(b["x"]) + _t * float(b["speed"]), 1.2) - 0.1
 		var px := (x + _pan.x * 0.03) * w
 		var py := (float(b["y"]) * sky_k + sin(_t * 0.35 + float(b["phase"])) * 0.012) * h
@@ -483,7 +576,7 @@ func _draw_hills(w: float, horizon: float) -> void:
 
 
 func _draw_ground_haze(w: float, h: float, horizon: float) -> void:
-	var c := Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.32)
+	var c := Pal.mix(Pal.DUSK_ROSE, Pal.AMBER, 0.32) if _atm == null else _atm.sky_horizon
 	draw_polygon(
 		PackedVector2Array([Vector2(0, horizon - h * 0.035), Vector2(w, horizon - h * 0.035), Vector2(w, horizon + h * 0.07), Vector2(0, horizon + h * 0.07)]),
 		PackedColorArray([Pal.with_alpha(c, 0.0), Pal.with_alpha(c, 0.0), Pal.with_alpha(c, 0.24), Pal.with_alpha(c, 0.24)]))

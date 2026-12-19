@@ -155,10 +155,10 @@ func _tour() -> void:
 	await _shot("14_l2_start", "Above the Mahala start (narrow townhouse next)")
 	await _jump(0.0, "15_l2_jump1_", "Above the Mahala jump 1")
 	await _jump(3.0)
-	await _wait_until(func() -> bool: return main.game_over.is_open(), 6.0)
+	await _wait_until(func() -> bool: return main.journey_result.is_open(), 6.0)
 	await _wait(0.8)
 	_section = "5. Level completion and star animation"
-	await _shot("21_l2_fall_card", "Journey fall: shared Game Over card, 'Levels' returns to the chapter")
+	await _shot("21_l2_fall_card", "Journey fall: stays on the Journey card with the level, progress and Try again")
 
 	# --- Levels 2-4 completed with mixed stars, level starts for 3-5.
 	_seed_clear("sarajevo_02", 12, 4, 2)
@@ -166,13 +166,18 @@ func _tour() -> void:
 	_seed_clear("sarajevo_04", 14, 2, 1)
 	_section = "4. In-game (HUD, objectives, feedback)"
 	for n in [3, 4, 5]:
-		main.game_over.close_immediately()
+		main.journey_result.close_immediately()
 		await _play_level("sarajevo_%02d" % n)
 		await _shot("1%d_l%d_start" % [n + 3, n], "%s start" % JourneyCatalog.level("sarajevo_%02d" % n).title())
 	# Level 5 played for real, all Perfect, into the finale card.
 	await _jump(0.0, "19_l5_jump1_", "A Letter from Sarajevo jump 1")
-	for i in 9:
+	for i in 8:
 		await _jump()
+	await _wait(0.6)
+	await _shot("19d_l5_destination", "Finale: the letter waits under a string of lights on the last roof")
+	await _jump()
+	await _wait(0.5)
+	await _shot("19e_l5_arrival", "Finale: the letter lifts away as the cat arrives")
 	_section = "5. Level completion and star animation"
 	await _wait_until(func() -> bool: return main.journey_result.is_open(), 6.0)
 	await _wait(2.6)
@@ -182,6 +187,9 @@ func _tour() -> void:
 	main._on_journey_action("postcard")
 	await _wait(1.0)
 	await _shot("30_postcard_reveal", "Postcard reveal after the finale ('Keep it in the journal')")
+	main.postcard_screen.turn_over()
+	await _wait(0.8)
+	await _shot("30b_postcard_back", "Postcard back: the handwritten letter, stamp and postmark")
 	main.postcard_screen.close_immediately()
 
 	# A plain one-star completion card for contrast (replay of level 3).
@@ -209,6 +217,9 @@ func _tour() -> void:
 	main.journey_screen.journal_pressed.emit()
 	await _wait(0.9)
 	await _shot("31_journal_complete", "Journal after the chapter: five stamps, postcard collected")
+	main.journal_screen._scroll.scroll_vertical = 2000
+	await _wait(0.4)
+	await _shot("31b_journal_postcard", "Journal, lower half: memories and the taped postcard")
 	main.journal_screen.open_postcard.emit("sarajevo_letter")
 	await _wait(1.0)
 	_section = "7. Sarajevo postcard"
@@ -232,6 +243,9 @@ func _tour() -> void:
 	main.journal_screen.open_postcard.emit("sarajevo_letter")
 	await _wait(1.0)
 	await _shot("42_bs_postcard", "Postcard in Bosnian")
+	main.postcard_screen.turn_over()
+	await _wait(0.8)
+	await _shot("43_bs_postcard_back", "Postcard back in Bosnian")
 	Loc.set_language("en")
 	_write_index()
 	TestExit.quit(self, 0)
@@ -239,10 +253,10 @@ func _tour() -> void:
 
 func _write_index() -> void:
 	_shots.sort_custom(func(a: Array, b: Array) -> bool: return a[1] + a[0] < b[1] + b[0])
-	var html := "<!doctype html><meta charset=utf-8><title>KROVOVI Journey slice review</title>"
+	var html := "<!doctype html><meta charset=utf-8><title>KROVOVI Journey V2 review</title>"
 	html += "<style>body{background:#111a2e;color:#f4e9d7;font:15px -apple-system,sans-serif;margin:24px}h2{color:#f4c77d;margin-top:40px}"
 	html += ".g{display:flex;flex-wrap:wrap;gap:18px}figure{margin:0;width:300px}img{width:300px;border-radius:12px;border:1px solid #344563}figcaption{margin-top:6px;opacity:.85}</style>"
-	html += "<h1>KROVOVI · Journey slice v1 · Sarajevo 1–5</h1><p>Rendered by tests/visual/journey_review.gd at 720×1561 (iPhone 15 Pro aspect) with real jumps.</p>"
+	html += "<h1>KROVOVI · Journey V2 · Sarajevo 1–5</h1><p>Rendered by tests/visual/journey_review.gd at 720×1561 (iPhone 15 Pro aspect) with real jumps.</p>"
 	var current := ""
 	for s in _shots:
 		if s[1] != current:
