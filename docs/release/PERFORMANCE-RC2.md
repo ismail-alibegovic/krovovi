@@ -1,0 +1,220 @@
+# Draw calls and render cost: RC2 investigation
+
+**Status: measured and explained. Nothing in rendering changed for RC2.** The
+brief allows no visual changes, and every reduction found so far changes
+pixels, if only slightly. A batching proposal with a working prototype is at
+the end of this document. **It waits for the owner's approval.**
+
+## Summary
+
+* **The independent analysis reproduces exactly.** Sarajevo Endless, first
+  IDLE frame: **5,412** draw calls in RC1 and RC2, **1,506** in M5
+  (`41e5173`). The reviewer reported 5,410 and 1,514.
+* **The increase came in before RC1.** It arrived with the approved visual
+  polish of PR #8, between M5 (`41e5173`) and `ceb5b29`, the last commit
+  before RC1. Over that range Sarajevo Endless went from 1,506 to 6,106 draw
+  calls. RC1 brought it down to 5,412. RC2 renders exactly what RC1 renders:
+  every count below is identical for the two.
+* **Correction.** The RC1 report compared RC1 with `ceb5b29` and called it
+  "M5". That was wrong. M5 is `41e5173` (`main`, the merge of PR #7). It also
+  concluded that the draw calls were "the same order as M5". Measured against
+  the real M5, RC1 and RC2 draw **3.0–3.6 times as many**. Both statements are
+  corrected in [1.0-FINALIZATION.md](1.0-FINALIZATION.md).
+* **Where the draw calls come from.** About half come from the roof houses:
+  21 `Rooftop` nodes in the world instead of 3, each 170–480 draw calls. The
+  other half come from the new street ground's detail and ambient layers,
+  about 2,400 (Sarajevo) to 3,000 (Paris). The cat and the backdrop became
+  cheaper than in M5.
+* **Why so many.** Godot 4.8's GL Compatibility canvas renderer merges only
+  *consecutive commands of the same kind* into one draw call. Every
+  `draw_colored_polygon`, `draw_polyline` and `draw_circle` is a draw call of
+  its own. Alternating a rectangle and a polygon breaks the batch every time.
+  The façades and the street are drawn as hundreds of small mixed commands.
+* **What it costs.** On a software renderer the frame time is 1.3–2.0 times
+  M5's. On an idle CPU, Mesa llvmpipe at 720×1280 takes 47–61 ms per frame
+  for M5 and 77–112 ms for RC2. The browser test (SwiftShader) runs gameplay
+  at about 1–2.5 fps. **There are no device numbers.** Whether
+  this matters on a mid-range phone is the first thing to measure in internal
+  device testing (see the checklist).
+
+## Method
+
+Two probe scenes, committed with RC2 and not part of `tools/run_tests.sh`:
+
+```
+xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 720x1280 --fixed-fps 60 \
+    res://tests/visual/draw_probe.tscn -- --city=sarajevo --mode=endless
+xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 720x1280 --fixed-fps 60 \
+    res://tests/visual/layer_probe.tscn -- --city=sarajevo --mode=endless
+```
+
+* `draw_probe` starts a run through `Main` the way the player does (seed
+  4242) and measures two moments: IDLE before the first jump, and IDLE after
+  four perfect jumps. For each it reports Godot's draw-call, primitive and
+  object counters (median of 8 frames) and the mean wall-clock frame time
+  over 30 frames.
+* `layer_probe` hides one layer at a time on the same frame and reports how
+  many draw calls disappear.
+* Builds: M5 `41e5173`; `ceb5b29` (end of the PR #8 polish, before RC1); RC1
+  `b3985be`; RC2 (this branch). For the older commits, the two scenes were
+  copied into worktrees.
+* The counts are deterministic: reruns give identical numbers. The frame
+  times are noisy and only compare builds on the same machine. They are not
+  device frame rates.
+
+## Draw calls per city
+
+Draw calls at IDLE before jump 1 / after 4 jumps (Godot counter, llvmpipe,
+720×1280):
+
+| Scene | M5 `41e5173` | `ceb5b29` (before RC1) | RC1 `b3985be` | RC2 | RC2 vs M5 |
+|---|---|---|---|---|---|
+| Sarajevo Classic | 2,442 / 2,904 | 6,275 / 6,742 | 6,212 / 6,105 | 6,212 / 6,105 | 2.5× / 2.1× |
+| Sarajevo Endless | 1,506 / 1,889 | 6,106 / 7,858 | 5,412 / 6,736 | 5,412 / 6,736 | 3.6× / 3.6× |
+| Istanbul Endless | 1,533 / 1,917 | 8,860 / 11,447 | 5,306 / 6,615 | 5,306 / 6,615 | 3.5× / 3.5× |
+| Paris Endless | 1,506 / 1,890 | 7,542 / 9,809 | 4,733 / 5,808 | 4,733 / 5,808 | 3.1× / 3.1× |
+
+Primitives at IDLE before jump 1 (M5 → RC2): Sarajevo Classic 67,450 →
+87,041; Sarajevo Endless 40,380 → 73,825; Istanbul 43,783 → 104,327; Paris
+42,853 → 66,352. Canvas objects: 6,500–9,900 in M5, 31,000–49,600 in RC2.
+
+## Where the draw calls are
+
+Draw calls that disappear when one layer is hidden (Endless, IDLE before
+jump 1):
+
+| Layer | Sarajevo M5 | Sarajevo RC2 | Istanbul M5 | Istanbul RC2 | Paris M5 | Paris RC2 |
+|---|---|---|---|---|---|---|
+| Roof houses (`Rooftop` nodes in the world) | 968 (3) | 2,838 (21) | 968 (3) | 2,334 (21) | 968 (3) | 1,516 (21) |
+| Street ground: details | — | 1,429 | — | 1,628 | — | 1,588 |
+| Street ground: ambient squares | — | 971 | — | 1,167 | — | 1,457 |
+| Backdrop (sky, distant city) | 273 | 151 | 300 | 153 | 273 | 151 |
+| Cat | 235 | 19 | 235 | 19 | 235 | 20 |
+| HUD | 11 | 21 | 11 | 21 | 11 | 22 |
+| **Frame total** | **1,506** | **5,412** | **1,533** | **5,306** | **1,506** | **4,733** |
+
+* A single roof house costs about the same as in M5: 250–480 draw calls in
+  Sarajevo (M5: 251–384), 266–339 in Istanbul and about 170 in Paris. Roofs
+  off screen are culled (1–3 draw calls each). The roof increase comes from
+  the approved composition: about three times as many houses are in view.
+* The street ground did not exist in M5. Its two layers mix lines, polygons,
+  rectangles and textured quads (discs, light pools), and that ordering
+  defeats batching:
+  * details: eave walkways, alley lanes, stone plinths, contact shadows,
+    lamps, trees and street furniture;
+  * ambient: the small squares between blocks, with parks, café terraces,
+    market stalls, fountains and benches.
+* The painted cat replaced a procedurally drawn one (235 → 19), and the
+  backdrop got cheaper.
+
+## Why the commands do not batch
+
+Measured in a scratch project, Godot 4.8 stable, GL Compatibility, 100
+commands of each kind on one `CanvasItem`:
+
+| 100 × command | Draw calls |
+|---|---|
+| `draw_rect` (filled) | 1 |
+| `draw_primitive` (3 or 4 points), `draw_line` (any width, AA or not) | 1 |
+| `draw_set_transform` + `draw_rect` | 1 |
+| `draw_colored_polygon` (4 or 6 points) | 100 |
+| `draw_circle` | 100 |
+| `draw_polyline` width 2 | 100 (300 with antialiasing) |
+| `draw_rect` and `draw_colored_polygon` alternating | 200 |
+| `draw_rect` and `draw_primitive` alternating | 200 |
+| `draw_primitive` 4 points and 3 points alternating | 200 |
+
+Only consecutive commands of the same type batch, and for primitives only
+with the same point count. Polygons, polylines and circles never batch.
+
+## Frame time (software renderer, for comparison only)
+
+Mean wall-clock ms per frame, llvmpipe 720×1280, IDLE before jump 1 / after
+4 jumps. Two runs:
+
+* **Run A**, idle container: M5 and RC2 back to back.
+* **Run B**, the first run with all four builds: other work was running at
+  the same time, so read it as ±10 ms.
+
+The draw counts were identical in both runs.
+
+| Scene | M5 (A) | RC2 (A) | RC2 / M5 (A) | Run B: M5 / `ceb5b29` / RC1 / RC2 |
+|---|---|---|---|---|
+| Sarajevo Classic | 58 / 61 | 80 / 79 | 1.4× / 1.3× | 49 / 66 / 96 / 96 (start) |
+| Sarajevo Endless | 47 / 52 | 77 / 86 | 1.6× / 1.6× | 40 / 76 / 96 / 92 (start) |
+| Istanbul Endless | 52 / 56 | 86 / 112 | 1.7× / 2.0× | 42 / 83 / 105 / 108 (start) |
+| Paris Endless | 49 / 53 | 79 / 92 | 1.6× / 1.7× | 43 / 111 / 96 / 98 (start) |
+
+The browser test measures its own frame time per profile in the same
+SwiftShader container. Gameplay frames were 650–1,150 ms at the phone
+profiles' pixel ratios (2.75 and 3) and 420–750 ms for the desktop profile
+(1280×800, DPR 1). See the RC2 section of 1.0-FINALIZATION.md.
+
+The software renderer pays for every draw call on the CPU, so it exaggerates
+their cost compared with a phone GPU driver. But a mid-range Android GL ES
+driver also pays CPU time per draw call. Around 5,000–6,700 per frame is a
+real risk at 60 fps. Only a device can say how much.
+
+## What RC2 changes and what it does not
+
+* **No rendering change.** The counts above are identical for RC1 and RC2.
+  The charge fix, the probes and the tests do not touch drawing.
+* The two probe scenes are committed, so the comparison can be repeated on
+  any commit. The Web E2E reports the measured browser frame time for each
+  profile.
+* `1.0-FINALIZATION.md`: the "M5" label on `ceb5b29` and the statement that
+  the draw calls are "the same order as M5" are corrected.
+
+## Proposal (awaiting approval; not in RC2)
+
+**A. Batch the solid fills as primitives (recommended first step).** Route
+`draw_rect`, `draw_colored_polygon` and untextured `draw_polygon` through
+helpers that emit 4-point `draw_primitive` quads:
+
+* triangles become degenerate quads;
+* convex quads are emitted directly;
+* other polygons are split with `Geometry2D.triangulate_polygon`.
+
+Lines, textures, outlines and the drawing order stay as they are. Roofs
+redraw only when something changes (`queue_redraw` on events), so the
+triangulation runs once per change, not once per frame.
+
+A prototype on `rooftop.gd` alone (not committed, scratch worktree) gave:
+
+| Scene | RC2 draws (start / after 4) | Prototype | Roof layer only |
+|---|---|---|---|
+| Sarajevo Classic | 6,212 / 6,105 | 5,188 / 4,894 | — |
+| Sarajevo Endless | 5,412 / 6,736 | 3,952 / 4,748 | 2,838 → 1,378 |
+| Istanbul Endless | 5,306 / 6,615 | 4,283 / 5,058 | 2,334 → 1,311 |
+| Paris Endless | 4,733 / 5,808 | 3,368 / 3,699 | 1,516 → 151 |
+
+The prototype is **not pixel-identical**. On the same seed and frames (city
+tour, Sarajevo Endless 4242, four frames), it differs from RC2 in 69,000–
+108,000 of 921,600 pixels. The largest difference is 5/255 and no pixel
+differs by more than 8/255. RC2 against itself is identical, so the
+difference is real: polygon edges rasterize slightly differently as
+triangles. It is invisible at normal viewing, but it is a visual change.
+Under the RC2 rules it therefore needs the owner's eyes and approval.
+
+The same treatment for the street ground's detail and ambient layers is
+expected to remove a similar share there, but it is **not prototyped or
+measured yet**. The proposal is to do roofs and ground together, then show
+before/after crops at 1:1 and 3:1 for all three cities.
+
+**B. Cache each roof house as a texture** (bigger change). Draw the static
+façade once into a texture when the roof spawns and draw that texture after
+that. A roof then costs 1–3 draw calls instead of 170–480. The costs:
+
+* texture memory, about 21 textures of up to 0.5–1 MB each;
+* a one-off render per spawned roof;
+* filtering and scaling must reproduce the approved look exactly.
+
+This needs its own design note and visual sign-off.
+
+**C. Bake the static street details into meshes per streamed chunk**
+(`ArrayMesh`, one or a few draw calls per chunk). The same trade-offs as B,
+for the ground.
+
+**Recommendation:** approve A for roofs and ground, then measure on the
+first physical Android and iPhone. Consider B or C only if the devices show
+that they are needed.
