@@ -86,6 +86,11 @@ REALTIME_OUT="$(run_headless --max-fps 60 res://tests/charge_realtime.tscn)" || 
 echo "$REALTIME_OUT" | grep -E "CHARGE_REALTIME|SCRIPT ERROR|ERROR:"
 echo "$REALTIME_OUT" | grep -E -q "CHARGE_REALTIME: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> Web E2E probe: landing window agrees with the game (controlled clock)"
+PROBE_OUT="$(run_headless --fixed-fps 60 res://tests/e2e_probe_check.tscn)" || STATUS=1
+echo "$PROBE_OUT" | grep -E "E2E_PROBE_CHECK|SCRIPT ERROR|ERROR:"
+echo "$PROBE_OUT" | grep -E -q "E2E_PROBE_CHECK: [0-9]+ checks, 0 failed" || STATUS=1
+
 echo "==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)"
 DECOR_OUT="$(run_headless --fixed-fps 60 res://tests/decor_lifecycle.tscn)" || STATUS=1
 echo "$DECOR_OUT" | grep -E "DECOR_LIFECYCLE|STREAM|FAIL|SCRIPT ERROR"

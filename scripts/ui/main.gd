@@ -145,6 +145,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_setup_web_focus()
+	E2EProbe.attach(self)
 	# Fade the menu in from the midnight boot colour.
 	fade.visible = true
 	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 1.0)

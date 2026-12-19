@@ -110,6 +110,11 @@ var charge_timer := ChargeTimer.new()
 ## Hold and charge ratio of the last jump launched (diagnostics and tests).
 var last_launch_hold: float = 0.0
 var last_launch_ratio: float = 0.0
+## Jumps launched and landings resolved this session, and the last landing's
+## outcome (diagnostics and the Web end-to-end probe).
+var launches: int = 0
+var landings: int = 0
+var last_landing: String = ""
 
 # Flight state.
 var _flight_from: Vector2 = Vector2.ZERO
@@ -664,6 +669,12 @@ func _next_roof() -> RooftopGeometry:
 	return next.geometry if next != null else null
 
 
+## Edge relief the landing rule gives the current jump (the first two jumps
+## of the Classic route are a little more forgiving at the rim).
+func landing_relief() -> float:
+	return EARLY_EDGE_RELIEF if route_id == "main" and index < 2 else 0.0
+
+
 func _next_center_distance() -> float:
 	var next := _next_roof()
 	if next == null:
@@ -685,6 +696,7 @@ func _launch_jump() -> void:
 	var held := clampf(_hold, 0.0, tuning.max_charge_time)
 	last_launch_hold = held
 	last_launch_ratio = tuning.charge_ratio(held)
+	launches += 1
 	var distance := tuning.distance_for_charge(held)
 	var next := _next_roof()
 	var from := current_ground
@@ -744,9 +756,10 @@ func _resolve_landing() -> void:
 	var next := _next_roof()
 	if next == null:
 		return
-	var relief := EARLY_EDGE_RELIEF if route_id == "main" and index < 2 else 0.0
-	var result := LandingEvaluator.evaluate(_landing_ground, next, tuning, _flight_dir, relief)
+	var result := LandingEvaluator.evaluate(_landing_ground, next, tuning, _flight_dir, landing_relief())
 	_failure_reason = result.failure_key()
+	landings += 1
+	last_landing = LandingEvaluator.Outcome.keys()[result.outcome]
 	Audio.stop_air()
 	cat.rotation = 0.0
 	cat.position = Iso.project(_landing_ground, _flight_to_elevation)
