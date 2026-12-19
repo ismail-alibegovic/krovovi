@@ -71,10 +71,20 @@ CAT_OUT="$(run_headless --fixed-fps 60 res://tests/cat_integration.tscn)" || STA
 echo "$CAT_OUT" | grep -E "CAT_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$CAT_OUT" | grep -E -q "CAT_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
 
-echo "==> Charge clock under long frames"
+echo "==> Charge timing through Game and input (controlled clock, deterministic)"
+TIMING_OUT="$(run_headless --fixed-fps 60 res://tests/charge_timing.tscn)" || STATUS=1
+echo "$TIMING_OUT" | grep -E "CHARGE_TIMING|SCRIPT ERROR|ERROR:"
+echo "$TIMING_OUT" | grep -E -q "CHARGE_TIMING: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Charge clock under long frames and stalls (real wall clock)"
 CLOCK_OUT="$(run_headless --fixed-fps 60 res://tests/charge_clock.tscn)" || STATUS=1
 echo "$CLOCK_OUT" | grep -E "CHARGE_CLOCK|SCRIPT ERROR|ERROR:"
 echo "$CLOCK_OUT" | grep -E -q "CHARGE_CLOCK: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Charge on the real engine loop with real input (no --fixed-fps)"
+REALTIME_OUT="$(run_headless --max-fps 60 res://tests/charge_realtime.tscn)" || STATUS=1
+echo "$REALTIME_OUT" | grep -E "CHARGE_REALTIME|SCRIPT ERROR|ERROR:"
+echo "$REALTIME_OUT" | grep -E -q "CHARGE_REALTIME: [0-9]+ checks, 0 failed" || STATUS=1
 
 echo "==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)"
 DECOR_OUT="$(run_headless --fixed-fps 60 res://tests/decor_lifecycle.tscn)" || STATUS=1

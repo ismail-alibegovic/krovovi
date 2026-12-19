@@ -5,8 +5,11 @@ extends Node
 ## Checks that frames under the cap use the plain sum of deltas (so every
 ## --fixed-fps harness stays deterministic even when the host is slow), that a
 ## capped frame keeps the time the key was really held without counting it
-## twice, and that the hold still clamps at the maximum charge. Ranked takes
-## its hold from the input timestamps on release (Ranked replay parity suite).
+## twice, that a release handled after a stall (before the next charge tick)
+## counts the time waited, and that the hold still clamps at the maximum charge.
+## Ranked takes its hold from the input timestamps on release (Ranked replay
+## parity suite). Uses the real wall clock (Time.get_ticks_usec); the
+## controlled-clock suite is tests/charge_timing.gd.
 
 var _failures := 0
 var _checks := 0
@@ -90,7 +93,29 @@ func _run() -> void:
 	key(false)
 	game.stop_run()
 
-	# 3. The cap never pushes the hold past the maximum charge.
+	# 3. A stall right before the release, as the independent report measured
+	#    it: two ticks of 1/60 s (33.3 ms), then 250 ms until the key-up is
+	#    handled. Synchronous ticks and ticks paced at frame speed.
+	for paced: bool in [false, true]:
+		var label := "paced" if paced else "synchronous"
+		_fresh_run()
+		key(true)
+		for _i in 2:
+			if paced:
+				OS.delay_msec(17)
+			game._process(STEP)
+		check(absf(game._hold - 2.0 * STEP) < 0.000001, "%s: two ticks hold 33.3 ms" % label)
+		OS.delay_msec(250)
+		key(false)
+		var launched := game.last_launch_hold
+		check(game.state == Game.State.AIRBORNE, "%s: the release launched a jump" % label)
+		check(launched >= STEP + 0.249 and launched <= STEP + 0.265, "%s: the 250 ms before the release count once (%.4f s)" % [label, launched])
+		check(game.charge_timer.stall_added > 0.2, "%s: reported as a stall (%.4f s)" % [label, game.charge_timer.stall_added])
+		game._process(cap)
+		check(game.last_launch_hold == launched, "%s: the capped frame after the release adds nothing" % label)
+		game.stop_run()
+
+	# 4. The cap never pushes the hold past the maximum charge.
 	_fresh_run()
 	key(true)
 	game._process(STEP)
