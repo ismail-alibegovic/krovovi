@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#142036"/>
+      <stop offset="0.55" stop-color="#22314f"/>
+      <stop offset="1" stop-color="#5b5f86"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#cf7d60"/>
+      <stop offset="1" stop-color="#9c5540"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#F4C77D" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F4C77D" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clip"><rect x="0" y="0" width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <circle cx="256" cy="222" r="190" fill="url(#halo)"/>
+    <circle cx="256" cy="222" r="122" fill="#F4C77D"/>
+    <path d="M0 372 L120 330 L196 352 L290 316 L372 344 L448 322 L512 348 L512 512 L0 512 Z" fill="#2b385e"/>
+    <path d="M0 408 L96 382 L210 404 L330 380 L440 402 L512 388 L512 512 L0 512 Z" fill="#1f2b48"/>
+    <!-- rooftop -->
+    <path d="M256 352 L470 450 L256 512 L42 450 Z" fill="url(#roof)"/>
+    <path d="M256 352 L470 450 L256 470 L42 450 Z" fill="#c8795d" opacity="0.55"/>
+    <path d="M42 450 L256 512 L256 512 L470 450 L470 466 L256 512 L42 466 Z" fill="#8a4a37"/>
+    <path d="M256 352 L470 450 L256 472 L42 450 Z" fill="none" stroke="#F4E9D7" stroke-opacity="0.25" stroke-width="5" stroke-linejoin="round"/>
+    <!-- cat silhouette sitting, looking up -->
+    <g transform="translate(256 398)">
+      <path d="M62 26 C 104 30, 118 -6, 96 -30 C 90 -14, 78 -8, 66 4 Z" fill="#202127"/>
+      <ellipse cx="0" cy="6" rx="58" ry="62" fill="#202127"/>
+      <circle cx="-6" cy="-62" r="42" fill="#202127"/>
+      <path d="M-44 -84 L-52 -132 L-14 -102 Z" fill="#202127"/>
+      <path d="M18 -104 L48 -134 L40 -82 Z" fill="#202127"/>
+      <path d="M-40 -90 L-44 -116 L-24 -102 Z" fill="#B86C52"/>
+      <path d="M28 -104 L42 -120 L38 -92 Z" fill="#B86C52"/>
+      <ellipse cx="-22" cy="-62" rx="9" ry="11" fill="#F4C77D"/>
+      <ellipse cx="14" cy="-62" rx="9" ry="11" fill="#F4C77D"/>
+      <ellipse cx="-20" cy="-62" rx="3.5" ry="8" fill="#202127"/>
+      <ellipse cx="16" cy="-62" rx="3.5" ry="8" fill="#202127"/>
+      <path d="M-58 -16 C -4 6, 44 2, 62 -22" fill="none" stroke="#B86C52" stroke-width="13" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

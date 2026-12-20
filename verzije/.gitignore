@@ -1,0 +1,5 @@
+**/.godot/
+*/web/
+*/demo.html
+*/*.log
+NOP/builds/

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="JumpTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/jump_tuning.gd" id="1_tuning"]
+
+[resource]
+script = ExtResource("1_tuning")
+max_charge_time = 1.4
+min_distance = 1.0
+max_distance = 10.0
+charge_exponent = 1.2
+apex_min = 1.55
+apex_max = 2.35
+air_time_min = 0.42
+air_time_max = 0.62
+perfect_radius = 0.6
+edge_safe = 0.18
+teeter_band = 0.34

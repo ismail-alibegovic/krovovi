@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KROVOVI · Na šapama</title>
+<link rel="icon" href="data:image/png;base64,@@ICON@@">
+<style>
+@font-face{font-family:Fraunces;src:url(data:font/ttf;base64,@@FACE@@)}
+@font-face{font-family:Poppins;src:url(data:font/ttf;base64,@@UI@@)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--cream:#f4e9d7;--gold:#f4c77d;--faint:#bcc4d6}
+body{background:radial-gradient(ellipse at 70% 48%,#303c58 0%,#18243b 47%,#10182b 100%);color:var(--cream);margin:0;font:15px/1.6 Poppins,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:clamp(42px,7vw,126px);min-height:100vh;min-height:100dvh}
+aside{width:min(390px,41vw);padding:18px 0}
+header{letter-spacing:.23em;font:600 15px Fraunces;color:var(--gold);display:flex;gap:12px;align-items:center}
+header svg{height:24px;fill:currentColor}
+h1{font:520 clamp(46px,4.7vw,62px)/1.03 Fraunces;margin:21px 0 16px;letter-spacing:-.033em}
+h1 i{color:var(--gold);font-style:normal}
+p{margin:0 0 22px;color:#e4dece;max-width:390px}
+.route{padding:16px 0 18px;border-block:1px solid #ffffff2b}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--faint);margin:0 1px 13px}
+#name{font:550 19px Fraunces;color:var(--cream)}
+#levels{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+#levels button{cursor:pointer;background-color:#f2edff07;display:grid;gap:2px;justify-items:center;color:var(--cream);padding:9px 2px 5px;border:1px solid #f2edff36;border-radius:13px;font:16px Poppins}
+#levels button[aria-current]{border-color:var(--gold);background-color:#f4c77d1a;color:var(--gold)}
+#levels button:hover{background-color:#f4c77d22;border-color:var(--gold)}
+#levels button:focus-visible{outline:2px solid #77eddf;outline-offset:-3px}
+#levels button svg{width:40px;height:23px}
+#levels button:disabled{cursor:default}
+.styles{display:grid;gap:5px;margin:13px 0}
+.styles button{display:grid;grid-template-columns:40px 1fr;column-gap:12px;align-items:center;padding:11px 11px 12px 4px;text-align:left;font:14px/1.5 Poppins;background:transparent;border:1px solid transparent;color:var(--cream);cursor:pointer;border-radius:16px}
+.styles button[aria-pressed="true"]{background:linear-gradient(120deg,#f7c87a13,#ffd68a06);border-color:#edbc766b}
+.styles button:hover{background:#fff2}
+.styles button:focus-visible{outline:2px solid #71e2d8}
+.styles em{font:550 21px/1.3 Fraunces;display:block;margin-bottom:4px}
+.styles button[aria-pressed="true"] em{color:var(--gold)}
+.styles small{font:inherit;color:#c4cce1;display:block}
+.styles b{align-self:start;margin:0 0 0 6px;display:grid;place-items:center;width:32px;height:32px;border:1px solid #f4c77d88;font:540 17px Fraunces;border-radius:50%;color:var(--gold)}
+.styles button[aria-pressed="true"] b{background:var(--gold);color:#162338}
+footer{margin-top:18px;color:var(--faint);font-size:13px;line-height:2}
+strong{color:var(--gold);font-weight:400}
+main{height:min(94vh,980px);height:min(94dvh,980px);aspect-ratio:9/18.5;position:relative;background:#18243b;border-radius:28px;overflow:hidden;outline:1px solid #f4e9d736;box-shadow:0 25px 65px #080e1d85}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--gold);font:500 27px Fraunces;padding:20px;background:#18243b}
+#loading.done{display:none}
+@media(max-width:820px),(max-height:610px){body{background:#111a2e}aside{display:none}main{height:100vh;height:100dvh;width:min(100vw,56.25dvh);box-shadow:none;outline:none;border-radius:0}}
+@media(max-height:812px){aside{padding:0}h1{font-size:46px;margin:12px 0}p{font-size:14px;margin-bottom:12px}dl div{padding-top:9px;padding-bottom:9px}footer{margin-top:10px}dt{font-size:19px}dd{font-size:13px}.route{padding:9px 0}.row{margin-bottom:8px}#levels button{padding:4px 2px}}
+@media(max-height:680px) and (min-width:821px){header{font-size:13px}h1{font-size:39px;margin:7px 0}p{font-size:13px;line-height:1.45}dl div{padding-block:7px}dt span{top:9px}dd{line-height:1.4}footer{font-size:12px;line-height:1.8}.route{padding:8px 0}}
+@media(min-width:821px) and (max-width:940px){aside{width:390px;max-width:44vw}}
+footer{border-top:1px solid #ffffff23;padding-top:10px}
+@media(max-height:830px){.styles{margin:8px 0}.styles button{padding-block:7px;font-size:13px}.styles em{font-size:19px}}
+@media(max-height:685px){.styles{margin:5px 0;gap:0}.styles button{padding-block:5px;line-height:1.36}.styles em{font-size:17px;margin-bottom:1px}}
+</style>
+</head>
+<body>
+<aside>
+<header><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M6 8l7 7q4 6 0 8Q7 25 5 16T6 8m11-6q7 4 7 11t-6 4q-5-3-4-9t3-6m14 0q5-1 4 7t-6 8q-5-1-2-9t4-6m9 9q4 1 0 8t-8 4q-3-4 3-9t5-3M21 18q6-1 13 9 3 7-11 4-13 3-11-4z"/></svg>KROVOVI</header>
+<h1>Na <i>šapama.</i></h1>
+<p>Spoji <strong>tri savršena doskoka</strong> i mačka će se sama odbiti od krova. U zaletu skupi ribice s oba krova.</p>
+<section class="route" aria-label="Odaberi nivo za novi pokušaj">
+<div class="row" aria-live="polite" aria-atomic="true"><span id="name">Sarajevo</span><span id="guide">Šest nivoa</span></div>
+<div id="levels"></div>
+</section>
+<section class="styles" aria-label="Odaberi način skakanja za novi pokušaj">
+<button disabled><b>A</b><span><em>U letu</em><small>Drži za skok. Pusti kad sjenka stigne do bliže ivice zlatnog kruga.</small></span></button>
+<button disabled><b>S</b><span><em>Ritam</em><small>Drži dok mačka čuči. Pusti na zlatni bljesak za savršen skok ili na tirkizni za ribicu.</small></span></button>
+<button disabled><b>D</b><span><em>Luk</em><small>Drži za odraz. Prva dva nivoa pokazuju cijeli luk, a dalje se trag skraćuje.</small></span></button>
+</section>
+<footer><strong>Razmaknica</strong> skok ili spas &nbsp;·&nbsp; <strong>V</strong> vježba &nbsp;·&nbsp; <strong>P</strong> pauza<br><strong>1–6</strong> nivoi &nbsp;·&nbsp; <strong>R</strong> ponovi &nbsp;·&nbsp; <strong>M</strong> zvuk</footer>
+</aside>
+<main>
+<canvas id="canvas" tabindex="0" aria-label="KROVOVI. A za skok s puštanjem u letu, S za ritam, D za luk. Drži razmaknicu i pusti. Ponovo pritisni za spas. Nakon tri savršena doskoka mačka sama nastavlja zalet. P za pauzu, V za vježbu, R za novi pokušaj. Tipke 1 do 6 za nivo."></canvas>
+<div id="loading" role="status">Otvaram krovove Sarajeva…</div>
+</main>
+<script>
+const stages=@@STAGES@@;
+const modes=Array.from(document.querySelectorAll('.styles button'));
+modes.forEach((b,i)=>{
+ b.title='Pokreni nivo iznova';
+ b.onclick=()=>{view.focus({preventScroll:true});window.krovovi.onStyle(i)};
+});
+const choices=stages.map(([title,percent],i)=>{
+ const button=document.createElement('button');
+ button.disabled=true;
+ button.title="Pokreni nivo "+(i+1)+" · "+title;
+ button.setAttribute('aria-label',button.title);
+ let arc='';
+ for(let j=0;j<=10;j++){
+  const t=j/10;
+  arc+='<circle cx="'+(3+38*t)+'" cy="'+(20-66*t*(1-t))+'" r="'+(j===10?2.8:1.55)+'" opacity="'+(t<=percent/100?1:0.14)+'"/>';
+ }
+ button.innerHTML='<svg aria-hidden="true" viewBox="0 0 44 25" fill="currentColor">'+arc+'</svg>'+(i+1);
+ button.onclick=()=>{view.focus({preventScroll:true});window.krovovi.onChoose(i+1)};
+ document.getElementById('levels').append(button);
+ return button;
+});
+window.krovovi={
+ current(n,practice,style){
+  modes.forEach((b,i)=>{
+   b.disabled=!this.onStyle;
+   b.setAttribute('aria-pressed',String(i===style&&!practice))
+  });
+  choices.forEach((b,i)=>{
+   b.disabled=!this.onChoose;
+   b.querySelectorAll('circle').forEach((c,j)=>{c.setAttribute('opacity',style!==2||practice||j*10<=stages[i][1]?1:0.14)});
+   if(!practice&&i+1===n)b.setAttribute('aria-current','step');
+   else b.removeAttribute('aria-current');
+  });
+  document.getElementById('name').textContent=practice?'Vježba skokova':n+' · '+stages[n-1][0];
+  document.getElementById('guide').textContent=practice?'Vježba':(style===2?stages[n-1][1]+'% putanje':['U letu','Ritam'][style]);
+ }
+};
+const dataFiles=@@BUNDLE@@,audioFiles={};
+for (const [name,code] of Object.entries(@@AUDIO@@)) audioFiles[name]="data:text/javascript;charset=utf-8,"+encodeURIComponent(code);
+async function getLocal(file){
+ const str=atob(dataFiles[file]), bytes=new Uint8Array(str.length);
+ for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream,{headers:{'Content-Type':file.endsWith('.wasm')?'application/wasm':'application/octet-stream'}});
+}
+</script>
+<script>@@GODOT@@</script>
+<script>
+const view=document.getElementById('canvas'),load=document.getElementById('loading');
+function fit(){
+ const bounds=view.getBoundingClientRect(),s=Math.min(2,Math.max(window.devicePixelRatio||1,720/bounds.width),1850/bounds.height);
+ const w=Math.round(bounds.width*s),h=Math.round(bounds.height*s);
+ if(view.width!==w)view.width=w;
+ if(view.height!==h)view.height=h;
+}
+new ResizeObserver(fit).observe(view);fit();
+view.addEventListener("contextmenu",e=>e.preventDefault());
+const cfg=@@CONFIG@@;
+cfg.canvas=view;
+const gameEngine=new Engine(cfg);
+function fail(err){load.textContent="Za ovu probu koristi noviji Chrome s uključenim WebGL 2.";console.error(err)}
+const missing=Engine.getMissingFeatures({threads:false});
+if(missing.length||!window.DecompressionStream)fail(missing);
+else gameEngine.startGame().then(()=>{fit();load.classList.add("done");view.focus()},fail);
+</script>
+</body></html>

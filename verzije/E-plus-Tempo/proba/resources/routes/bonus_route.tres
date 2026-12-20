@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="RouteDef" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/route_def.gd" id="1_route"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_step.gd" id="2_step"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_wide.tres" id="3_wide"]
+[ext_resource type="Resource" path="res://resources/rooftops/flat_chimney.tres" id="4_flat"]
+[ext_resource type="Resource" path="res://resources/rooftops/garden.tres" id="5_garden"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_small.tres" id="6_small"]
+[ext_resource type="Resource" path="res://resources/rooftops/skylight_hall.tres" id="7_sky"]
+[ext_resource type="Resource" path="res://resources/rooftops/townhouse.tres" id="8_town"]
+[ext_resource type="Resource" path="res://resources/rooftops/old_tower.tres" id="9_tower"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("2_step")
+rooftop = ExtResource("8_town")
+direction = Vector2i(1, 0)
+gap = 0.0
+elevation = 0.0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2_step")
+rooftop = ExtResource("6_small")
+direction = Vector2i(0, 1)
+gap = 0.85
+elevation = 0.35
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2_step")
+rooftop = ExtResource("9_tower")
+direction = Vector2i(1, 0)
+gap = 2.4
+elevation = 0.8
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2_step")
+rooftop = ExtResource("5_garden")
+direction = Vector2i(0, 1)
+gap = 1.35
+elevation = 0.25
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("2_step")
+rooftop = ExtResource("4_flat")
+direction = Vector2i(-1, 0)
+gap = 1.75
+elevation = -0.25
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("2_step")
+rooftop = ExtResource("7_sky")
+direction = Vector2i(0, 1)
+gap = 2.0
+elevation = 0.4
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("2_step")
+rooftop = ExtResource("9_tower")
+direction = Vector2i(1, 0)
+gap = 2.15
+elevation = 0.85
+
+[resource]
+script = ExtResource("1_route")
+id = &"bonus"
+display_name = "Above the lanterns"
+steps = Array[ExtResource("2_step")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6")])

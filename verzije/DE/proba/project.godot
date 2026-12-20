@@ -1,0 +1,64 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="KROVOVI Tri ribice"
+config/description="ROOFTOPS — a minimalist rooftop jumping game about a small black cat at dusk."
+config/version="1.0.0-rc2"
+run/main_scene="res://proba.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/ui/icon.svg"
+boot_splash/bg_color=Color(0.094118, 0.141176, 0.231373, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/ui/splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
+config/quit_on_go_back=false
+config/macos_native_icon=""
+config/windows_native_icon=""
+
+[autoload]
+
+Save="*res://scripts/systems/save_data.gd"
+Loc="*res://scripts/systems/localization_manager.gd"
+Collection="*res://scripts/meta/collection.gd"
+Online="*res://scripts/online/online_client.gd"
+Monetization="*res://scripts/monetization/monetization.gd"
+Audio="*res://scripts/systems/audio_manager.gd"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+window/energy_saving/keep_screen_on=true
+window/scroll_elimination=true
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.094118, 0.141176, 0.231373, 1)
+anti_aliasing/quality/msaa_2d=0
+2d/snap/snap_2d_transforms_to_pixel=false
+textures/canvas_textures/default_texture_filter=1
+

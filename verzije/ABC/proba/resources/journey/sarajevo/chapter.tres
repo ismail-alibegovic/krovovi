@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="JourneyChapter" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/journey/journey_chapter.gd" id="1_chapter"]
+[ext_resource type="Script" path="res://scripts/journey/journey_level.gd" id="2_level"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_01.tres" id="l1"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_02.tres" id="l2"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_03.tres" id="l3"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_04.tres" id="l4"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_05.tres" id="l5"]
+
+[resource]
+script = ExtResource("1_chapter")
+city = "sarajevo"
+title_key = "journey.chapter.sarajevo"
+levels = Array[ExtResource("2_level")]([ExtResource("l1"), ExtResource("l2"), ExtResource("l3"), ExtResource("l4"), ExtResource("l5")])

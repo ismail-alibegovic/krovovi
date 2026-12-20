@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RooftopDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/rooftop_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"garden"
+display_name = "Rooftop garden"
+style = 3
+width = 4.6
+depth = 4.2
+facade_depth = 2.6
+landing_inset_u = 0.95
+landing_inset_v = 0.95
+roof_color = Color(0.72549, 0.552941, 0.443137, 1)
+roof_color_alt = Color(0.65098, 0.482353, 0.388235, 1)
+wall_color = Color(0.498039, 0.415686, 0.368627, 1)
+accent_color = Color(0.956863, 0.780392, 0.490196, 1)
+decor_seed = 13
+has_smoke = false

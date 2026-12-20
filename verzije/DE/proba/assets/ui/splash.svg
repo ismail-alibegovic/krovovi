@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="640" viewBox="0 0 360 640">
+  <rect width="360" height="640" fill="#18243B"/>
+  <circle cx="180" cy="268" r="118" fill="#F4C77D" opacity="0.12"/>
+  <circle cx="180" cy="268" r="82" fill="#F4C77D"/>
+  <path d="M0 470 L86 440 L150 456 L228 428 L296 450 L360 432 L360 640 L0 640 Z" fill="#22304e"/>
+  <path d="M180 452 L332 522 L180 568 L28 522 Z" fill="#B86C52"/>
+  <path d="M180 452 L332 522 L180 538 L28 522 Z" fill="#c8795d" opacity="0.5"/>
+  <g transform="translate(180 486)">
+    <path d="M46 20 C 78 22, 88 -6, 72 -24 C 68 -12, 58 -8, 50 2 Z" fill="#202127"/>
+    <ellipse cx="0" cy="4" rx="42" ry="44" fill="#202127"/>
+    <circle cx="-4" cy="-46" r="30" fill="#202127"/>
+    <path d="M-32 -62 L-38 -96 L-10 -74 Z" fill="#202127"/>
+    <path d="M12 -76 L34 -98 L28 -60 Z" fill="#202127"/>
+    <ellipse cx="-16" cy="-46" rx="6.5" ry="8" fill="#F4C77D"/>
+    <ellipse cx="10" cy="-46" rx="6.5" ry="8" fill="#F4C77D"/>
+    <path d="M-42 -12 C -4 4, 32 2, 46 -16" fill="none" stroke="#B86C52" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <text x="180" y="596" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" letter-spacing="10" fill="#F4E9D7">KROVOVI</text>
+</svg>

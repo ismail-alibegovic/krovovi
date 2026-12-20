@@ -1,0 +1,269 @@
+class_name Hud
+extends Control
+## In-game heads-up display. Deliberately minimal: current score, personal
+## best, a small pause button, temporary perfect feedback, and the first-run
+## tutorial text that disappears after the first successful jump.
+
+signal pause_pressed
+
+var endless := false
+var safe_top := 46.0
+var safe_bottom := 24.0
+
+var _score_caption: Label
+var _score_value: Label
+var _best_label: Label
+var _best_score := 0
+var _progress_label: Label
+var _rank_label: Label
+var ranked := false
+var assisted := false
+var _progress_jumps := 0
+var _progress_total := 0
+var _pause_btn: SoftButton
+var _tutorial_label: Label
+var _hint_label: Label
+## Journey level strip (name, rooftop pips, star goals); hidden elsewhere.
+var journey: JourneyHud
+
+var _t: float = 0.0
+var _score_pop: float = 0.0
+var _tutorial_on: bool = false
+var _hint_text: String = ""
+
+# Perfect feedback banner.
+var _banner_text: String = ""
+var _banner_kind: int = 0
+var _banner_t: float = 0.0
+var _banner_dur: float = 1.05
+
+const BANNER_FONT := preload("res://assets/fonts/Fraunces-Variable.ttf")
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score_caption = Typo.label("SCORE", Typo.with_spacing(Typo.ui_medium(), 3.0), 21, Pal.with_alpha(Pal.AMBER, 0.95), HORIZONTAL_ALIGNMENT_LEFT, true)
+	add_child(_score_caption)
+	_score_value = Typo.label("0", Typo.ui_semibold(), 76, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	_score_value.add_theme_constant_override("shadow_outline_size", 12)
+	add_child(_score_value)
+	_best_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 22, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_RIGHT, true)
+	add_child(_best_label)
+	_progress_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 1.5), 21, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_progress_label)
+	_rank_label = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 2), 18, Pal.AMBER, HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_rank_label)
+	_pause_btn = SoftButton.new()
+	_pause_btn.kind = SoftButton.Kind.ICON
+	_pause_btn.icon_name = "pause"
+	_pause_btn.sound = "ui_click"
+	_pause_btn.focus_mode = Control.FOCUS_NONE  # Space is the jump key during play
+	_pause_btn.custom_minimum_size = Vector2(64, 64)
+	_pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
+	add_child(_pause_btn)
+	_tutorial_label = Typo.label("", Typo.heading_soft(), 46, Pal.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_tutorial_label.add_theme_constant_override("shadow_outline_size", 12)
+	_tutorial_label.modulate.a = 0.0
+	add_child(_tutorial_label)
+	_hint_label = Typo.label("", Typo.ui_medium(), 24, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_hint_label.modulate.a = 0.0
+	add_child(_hint_label)
+	journey = JourneyHud.new()
+	journey.name = "JourneyHud"
+	add_child(journey)
+	journey.goal_reached.connect(func(_k: int) -> void: Audio.play_sfx("ui_confirm", 0.0, -5.0, 1.32))
+	Loc.language_changed.connect(_on_language_changed)
+	resized.connect(_layout)
+	refresh_texts()
+	_layout()
+
+
+func set_pause_enabled(enabled: bool) -> void:
+	if _pause_btn == null:
+		return
+	_pause_btn.disabled = not enabled
+	_pause_btn.visible = enabled
+
+
+func refresh_texts() -> void:
+	_rank_label.text = Loc.t("ads.assisted" if assisted else "online.rank_hud")
+	_rank_label.visible = ranked or assisted
+	_score_caption.text = Loc.t("hud.score").to_upper()
+	_pause_btn.tooltip_text = Loc.t("a11y.pause")
+	set_progress(_progress_jumps, _progress_total)
+	set_best(_best_score)
+
+
+func _on_language_changed(_lang: String) -> void:
+	refresh_texts()
+
+
+func refresh_layout() -> void:
+	_layout()
+
+
+func _layout() -> void:
+	var w := size.x
+	var h := size.y
+	if w < 10.0 or _score_value == null:
+		return
+	_score_caption.position = Vector2(38, safe_top)
+	_score_caption.size = Vector2(300, 26)
+	_score_value.position = Vector2(34, safe_top + 16)
+	_score_value.size = Vector2(420, 92)
+	_score_value.pivot_offset = Vector2(60, 46)
+	_pause_btn.size = Vector2(66, 66)
+	_pause_btn.position = Vector2(w - 38 - 66, safe_top - 6)
+	_best_label.position = Vector2(w - 38 - 320, safe_top + 68)
+	_best_label.size = Vector2(320, 32)
+	_progress_label.position = Vector2((w - 220.0) * 0.5, safe_top + 2.0)
+	_progress_label.size = Vector2(220, 32)
+	_rank_label.position = Vector2((w-260.0)*0.5,safe_top+35.0)
+	_rank_label.size = Vector2(260,26)
+	_tutorial_label.position = Vector2(0, h - safe_bottom - 176)
+	_tutorial_label.size = Vector2(w, 62)
+	_hint_label.position = Vector2(0, h - safe_bottom - 100)
+	_hint_label.size = Vector2(w, 36)
+	journey.position = Vector2((w - 380.0) * 0.5, safe_top - 4.0)
+	journey.size = Vector2(380.0, 100.0)
+
+
+func reset() -> void:
+	refresh_texts()
+	_score_value.text = "0"
+	set_progress(0, 0)
+	_score_pop = 0.0
+	_banner_t = 0.0
+	_banner_text = ""
+	_score_value.scale = Vector2.ONE
+	_score_value.modulate = Color(1, 1, 1, 1)
+	_tutorial_on = false
+	_hint_text = ""
+	queue_redraw()
+
+
+func set_score(value: int, pop: bool = false) -> void:
+	_score_value.text = str(value)
+	if pop:
+		_score_pop = 1.0
+
+
+## Shows the Journey strip for [param level] (null hides it and brings the
+## plain rooftop counter back).
+func set_journey(level: JourneyLevel) -> void:
+	journey.setup(level)
+	_progress_label.visible = level == null
+
+
+func set_progress(jumps: int, total: int) -> void:
+	_progress_jumps = jumps
+	_progress_total = total
+	if _progress_label != null:
+		_progress_label.text = Loc.t("hud.endless_progress", [jumps]) if endless else (Loc.t("hud.progress", [jumps, total]) if total > 0 else "")
+
+
+func set_best(value: int) -> void:
+	_best_score = value
+	_best_label.text = "%s  %d" % [Loc.t("hud.best"), value]
+
+
+func show_banner(text: String, kind: int = 0) -> void:
+	_banner_text = text
+	_banner_kind = kind
+	_banner_t = _banner_dur
+	queue_redraw()
+
+
+func set_tutorial(on: bool, text: String = "") -> void:
+	_tutorial_on = on
+	if text != "":
+		_tutorial_label.text = text
+
+
+func set_hint(text: String) -> void:
+	_hint_text = text
+	if text != "":
+		_hint_label.text = text
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_score_pop = maxf(0.0, _score_pop - delta * 4.2)
+	if _score_pop > 0.0:
+		var s := 1.0 + 0.18 * sin(_score_pop * PI) * _score_pop
+		_score_value.scale = Vector2(s, s)
+		_score_value.modulate = Color(1, 1, 1, 1).lerp(Pal.AMBER, _score_pop * 0.55)
+	else:
+		_score_value.scale = Vector2.ONE
+		_score_value.modulate = Color(1, 1, 1, 1)
+	if _tutorial_on:
+		_tutorial_label.modulate.a = move_toward(_tutorial_label.modulate.a, 0.84 + 0.16 * sin(_t * 3.0), delta * 5.0)
+		_tutorial_label.position.y = (size.y - safe_bottom - 176) + sin(_t * 2.2) * 3.0
+	else:
+		_tutorial_label.modulate.a = move_toward(_tutorial_label.modulate.a, 0.0, delta * 6.0)
+	if _hint_text != "":
+		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.86, delta * 4.0)
+	else:
+		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.0, delta * 5.0)
+	if _banner_t > 0.0:
+		_banner_t = maxf(0.0, _banner_t - delta)
+		queue_redraw()
+
+
+func _draw() -> void:
+	if _banner_t <= 0.0 or _banner_text == "":
+		return
+	var k := 1.0 - _banner_t / _banner_dur
+	var alpha_in := smoothstep(0.0, 0.14, k)
+	var alpha_out := 1.0 - smoothstep(0.68, 1.0, k)
+	var alpha := alpha_in * alpha_out
+	# Springy pop-in scale.
+	var pop := 1.0 + 0.22 * exp(-k * 14.0) * cos(k * 26.0)
+	var scale_mul := lerpf(0.7, 1.0, smoothstep(0.0, 0.2, k)) * pop
+	var cx := size.x * 0.5
+	var cy := safe_top + 178.0
+	var font: FontVariation = Typo.display(760.0, 130.0, 20.0, 1.0)
+	var fs := 64
+	var col := Pal.AMBER
+	var glow := Pal.AMBER
+	match _banner_kind:
+		0:
+			col = Pal.CREAM.lerp(Pal.AMBER, 0.45)
+			fs = 66
+		1:
+			col = Pal.AMBER
+			fs = 56
+		2:
+			col = Pal.CREAM
+			fs = 54
+		_:
+			col = Pal.AMBER
+	var text := _banner_text
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * scale_mul)).x
+	# Soft dark ribbon behind the text for legibility over bright rooftops.
+	var ribbon_w := minf(size.x - 60.0, text_w + 132.0)
+	var ribbon_h := 84.0 * scale_mul
+	var ribbon := Rect2(cx - ribbon_w * 0.5, cy - ribbon_h * 0.5, ribbon_w, ribbon_h)
+	UiDraw.round_rect(self, ribbon, int(ribbon_h * 0.5), Pal.with_alpha(Pal.DEEP_NAVY, 0.58 * alpha), Pal.with_alpha(Pal.AMBER, 0.5 * alpha), 2)
+	# Decorative side lines and diamonds.
+	var line_y := cy
+	var half_span := ribbon_w * 0.5 - 28.0
+	var inner := minf(text_w * 0.5 + 26.0, half_span - 30.0)
+	draw_line(Vector2(cx - half_span, line_y), Vector2(cx - inner, line_y), Pal.with_alpha(Pal.AMBER, 0.6 * alpha), 2.0, true)
+	draw_line(Vector2(cx + inner, line_y), Vector2(cx + half_span, line_y), Pal.with_alpha(Pal.AMBER, 0.6 * alpha), 2.0, true)
+	UiDraw.diamond(self, Vector2(cx - half_span, line_y), 4.5, Pal.with_alpha(Pal.AMBER, alpha))
+	UiDraw.diamond(self, Vector2(cx + half_span, line_y), 4.5, Pal.with_alpha(Pal.AMBER, alpha))
+	# Text with a warm halo.
+	var base_y := cy + (font.get_ascent(int(fs * scale_mul)) - font.get_descent(int(fs * scale_mul))) * 0.5 * 1.0
+	var x0 := cx - 400.0
+	draw_string_outline(font, Vector2(x0, base_y), text, HORIZONTAL_ALIGNMENT_CENTER, 800, int(fs * scale_mul), 14, Pal.with_alpha(glow, 0.16 * alpha))
+	draw_string_outline(font, Vector2(x0, base_y), text, HORIZONTAL_ALIGNMENT_CENTER, 800, int(fs * scale_mul), 7, Pal.with_alpha(Pal.DEEP_NAVY, 0.75 * alpha))
+	draw_string(font, Vector2(x0, base_y), text, HORIZONTAL_ALIGNMENT_CENTER, 800, int(fs * scale_mul), Pal.with_alpha(col, alpha))
+	# A few tiny sparkles for perfect feedback.
+	if _banner_kind == 0 or _banner_kind == 1:
+		for i in 5:
+			var sx := cx + sin(float(i) * 2.2 + 0.7) * (ribbon_w * 0.5 - 26.0)
+			var sy := cy + cos(float(i) * 1.9) * (ribbon_h * 0.46)
+			var tw := 0.5 + 0.5 * sin(_t * 9.0 + float(i) * 1.7)
+			UiDraw.sparkle(self, Vector2(sx, sy), 7.0 * (0.6 + 0.5 * tw) * scale_mul, Pal.with_alpha(Pal.CREAM, 0.85 * alpha * tw))

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RooftopDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/rooftop_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"townhouse"
+display_name = "Narrow townhouse"
+style = 1
+width = 2.5
+depth = 4.6
+facade_depth = 3.2
+landing_inset_u = 0.0
+landing_inset_v = 0.0
+roof_color = Color(0.662745, 0.384314, 0.298039, 1)
+roof_color_alt = Color(0.556863, 0.305882, 0.231373, 1)
+wall_color = Color(0.603922, 0.454902, 0.392157, 1)
+accent_color = Color(0.956863, 0.780392, 0.490196, 1)
+decor_seed = 11
+has_smoke = false
