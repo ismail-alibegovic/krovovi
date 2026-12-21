@@ -29,3 +29,6 @@ builds/ios/
 /addons/admob/
 /ios/plugins/
 /tools/art/build/
+
+# Vercel CLI local link
+.vercel/

@@ -33,7 +33,24 @@ HEAD_META = """\t\t<meta charset="utf-8">
 \t\t<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 \t\t<meta name="apple-mobile-web-app-title" content="KROVOVI">
 \t\t<meta name="format-detection" content="telephone=no">
+\t\t<meta property="og:title" content="KROVOVI — ROOFTOPS">
+\t\t<meta property="og:description" content="A tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.">
+\t\t<meta property="og:type" content="website">
+\t\t<meta property="og:image" content="icon-512.png">
+\t\t<meta name="twitter:card" content="summary">
+\t\t<link rel="manifest" href="manifest.webmanifest">
+\t\t<link rel="icon" type="image/png" href="index.icon.png">
+\t\t<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
 \t\t<title>KROVOVI — ROOFTOPS</title>
+\t\t<script>
+(function () {
+\tif (!('serviceWorker' in navigator)) return;
+\tif (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+\twindow.addEventListener('load', function () {
+\t\tnavigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+\t});
+})();
+\t\t</script>
 """
 
 STYLE = """\t\t<style>

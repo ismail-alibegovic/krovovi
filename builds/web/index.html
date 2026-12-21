@@ -11,7 +11,24 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="apple-mobile-web-app-title" content="KROVOVI">
 		<meta name="format-detection" content="telephone=no">
+		<meta property="og:title" content="KROVOVI — ROOFTOPS">
+		<meta property="og:description" content="A tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.">
+		<meta property="og:type" content="website">
+		<meta property="og:image" content="icon-512.png">
+		<meta name="twitter:card" content="summary">
+		<link rel="manifest" href="manifest.webmanifest">
+		<link rel="icon" type="image/png" href="index.icon.png">
+		<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
 		<title>KROVOVI — ROOFTOPS</title>
+		<script>
+(function () {
+	if (!('serviceWorker' in navigator)) return;
+	if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+	window.addEventListener('load', function () {
+		navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+	});
+})();
+		</script>
 		<style>
 :root {
 	--midnight: #18243b;
@@ -178,7 +195,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8354912,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8354896,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

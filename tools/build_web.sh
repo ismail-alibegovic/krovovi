@@ -39,6 +39,16 @@ for f in "$STAGE"/index.*; do
   case "$f" in *.import) continue ;; esac
   cp "$f" "$OUT/"
 done
+echo "==> Adding web manifest, icons and service worker"
+for f in manifest.webmanifest vercel.json icon-192.png icon-512.png icon-maskable-512.png; do
+  cp "$ROOT/web/$f" "$OUT/$f"
+done
+STAMP="$(python3 - "$OUT/index.pck" <<'PY'
+import hashlib, pathlib, sys
+print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest()[:12])
+PY
+)"
+sed "s/__BUILD__/$STAMP/" "$ROOT/web/sw.js" > "$OUT/sw.js"
 echo "==> Done: $OUT ($(du -sh "$OUT" | cut -f1))"
 python3 - "$OUT" <<'PY'
 import gzip, pathlib, sys
