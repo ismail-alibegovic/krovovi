@@ -40,3 +40,23 @@ func choose(group: String, item: String, purchase: bool = false) -> bool:
 func finish(run: int, summary: Dictionary, now: int) -> Dictionary:
 	var result := ledger.finish(run, summary, now)
 	return result
+
+
+# ---------------------------------------------------------------------------
+# Journey Mode (stored in the same ledger; see JourneyBook)
+# ---------------------------------------------------------------------------
+func journey() -> Dictionary:
+	return ledger.state.get("journey", JourneyBook.empty())
+
+
+## Records a finished Journey run and returns JourneyBook.record()'s summary
+## plus "saved" (false when the ledger could not be written).
+func record_journey(level: JourneyLevel, run: Dictionary) -> Dictionary:
+	var next := ledger.state.duplicate(true)
+	var result := JourneyBook.record(next, level, run)
+	result["saved"] = ledger.commit(next)
+	if not result.saved:
+		# Keep the in-memory view honest: nothing was persisted.
+		result.postcard = ""
+	changed.emit()
+	return result

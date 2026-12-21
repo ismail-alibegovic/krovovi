@@ -30,10 +30,18 @@ var share_screen: ShareScreen
 var ad_lab: MonetizationScreen
 var _break_wait := false
 var online_screen: OnlineScreen
+var journey_screen: JourneyScreen
+var journey_result: JourneyResultScreen
+var journal_screen: JournalScreen
+var postcard_screen: PostcardScreen
 var _next_ranked: Dictionary = {}
 var _share_result: Dictionary = {}
 var _friend_seed := -1
 var fade: ColorRect
+## Journey landmarks (behind the street, in the Backdrop) and ambient motes
+## (over the world, under the HUD); idle outside Journey levels.
+var journey_scenery: JourneyScenery
+var journey_ambience: JourneyAmbience
 
 var _route_id: String = "main"
 var _busy: bool = false
@@ -59,12 +67,20 @@ func _ready() -> void:
 	game.name = "Game"
 	add_child(game)
 	game.visible = false
+	journey_scenery = JourneyScenery.new()
+	journey_scenery.name = "JourneyScenery"
+	backdrop.add_child(journey_scenery)
+	journey_ambience = JourneyAmbience.new()
+	journey_ambience.name = "JourneyAmbience"
+	journey_ambience.z_index = 1500
+	add_child(journey_ambience)
 
 	# The gameplay world uses z-indices (roofs ~100, cat 1000, FX 1100), so every
 	# UI layer sits above them in the same canvas.
 	const UI_Z := 2000
 	const OVERLAY_Z := 2100
 	const FADE_Z := 3000
+	const PAGE_Z := 2950
 
 	hud = HUD_SCENE.instantiate() as Hud
 	hud.name = "Hud"
@@ -77,9 +93,8 @@ func _ready() -> void:
 	menu.name = "MainMenu"
 	menu.z_index = UI_Z
 	add_child(menu)
-	menu.play_pressed.connect(_start_main)
+	menu.journey_pressed.connect(_open_journey)
 	menu.endless_pressed.connect(_start_endless)
-	menu.bonus_pressed.connect(_start_bonus)
 	collection_screen = CollectionScreen.new()
 	collection_screen.name = "CollectionScreen"
 	collection_screen.z_index = OVERLAY_Z
@@ -97,6 +112,27 @@ func _ready() -> void:
 	challenge_screen.online_requested.connect(online_screen.show_online)
 	online_screen.ranked_start.connect(_start_ranked)
 	challenge_screen.play.connect(_start_challenge)
+	# Journey: chapter screen (with Classic and Bonus), travel journal and
+	# postcards sit above the menu like the other cards.
+	journey_screen = JourneyScreen.new()
+	journey_screen.name = "JourneyScreen"
+	# Full-screen pages are opaque, so they sit above every world layer
+	# (the cat shadow draws at 2900) and below only the fade.
+	journey_screen.z_index = PAGE_Z
+	add_child(journey_screen)
+	journey_screen.play_level.connect(_start_journey)
+	journey_screen.classic_pressed.connect(_start_main)
+	journey_screen.bonus_pressed.connect(_start_bonus)
+	journal_screen = JournalScreen.new()
+	journal_screen.name = "JournalScreen"
+	journal_screen.z_index = PAGE_Z + 1
+	add_child(journal_screen)
+	journey_screen.journal_pressed.connect(journal_screen.show_journal)
+	postcard_screen = PostcardScreen.new()
+	postcard_screen.name = "PostcardScreen"
+	postcard_screen.z_index = PAGE_Z + 2
+	add_child(postcard_screen)
+	journal_screen.open_postcard.connect(func(id: String) -> void: postcard_screen.show_postcard(id))
 	Collection.changed.connect(_refresh_collection)
 	_refresh_collection()
 
@@ -117,6 +153,11 @@ func _ready() -> void:
 	completion.z_index = OVERLAY_Z
 	add_child(completion)
 	completion.action.connect(_on_result_action)
+	journey_result = JourneyResultScreen.new()
+	journey_result.name = "JourneyResult"
+	journey_result.z_index = OVERLAY_Z
+	add_child(journey_result)
+	journey_result.action.connect(_on_journey_action)
 	ad_lab = MonetizationScreen.new()
 	ad_lab.name = "TestRewards"
 	ad_lab.z_index = OVERLAY_Z + 2
@@ -179,6 +220,10 @@ func _layout() -> void:
 	hud.refresh_layout()
 	menu.safe_top = hud.safe_top
 	menu.safe_bottom = hud.safe_bottom
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
+		page.safe_top = hud.safe_top
+		page.safe_bottom = hud.safe_bottom
+		page._layout()
 	game.set_view_size(view)
 	menu.refresh()
 
@@ -231,7 +276,7 @@ func _auto_pause() -> void:
 		return
 	if game == null or not game.is_running():
 		return
-	if pause_menu.is_open() or game_over.is_open() or completion.is_open():
+	if pause_menu.is_open() or game_over.is_open() or completion.is_open() or journey_result.is_open():
 		return
 	_open_pause()
 
@@ -243,6 +288,20 @@ func _start_main() -> void:
 	if not _busy:
 		_route_id = "main"
 		_start_run()
+
+
+func _open_journey() -> void:
+	if not _busy:
+		journey_screen.show_screen()
+
+
+func _start_journey(level_id: String) -> void:
+	var level := JourneyCatalog.level(level_id)
+	if _busy or level == null or not JourneyBook.is_unlocked(Collection.journey(), level):
+		return
+	game.journey_level = level
+	_route_id = "journey"
+	_start_run()
 
 
 func _start_bonus() -> void:
@@ -286,6 +345,7 @@ func _start_run(instant: bool = false) -> void:
 	game_over.close_immediately()
 	completion.close_immediately()
 	pause_menu.close_immediately()
+	_close_journey_cards()
 	menu.visible = false
 	hud.visible = true
 	hud.endless = _route_id in ["endless", "friend", "weekly"]
@@ -295,12 +355,17 @@ func _start_run(instant: bool = false) -> void:
 	hud.set_pause_enabled(true)
 	hud.set_score(0)
 	hud.set_best(Save.best_score(_route_id))
+	game_over.menu_label_key = "journey.levels" if _route_id == "journey" else "gameover.menu"
 	game.visible = true
 	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
+	hud.set_journey(game.journey_level if game.route_id == "journey" else null)
+	if _route_id == "journey":
+		hud.set_best(game._best_at_start)
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
 	_sync_city_horizon()
+	_sync_journey_atmosphere()
 	if not instant:
 		await _fade_to(0.0, 0.36)
 	_busy = false
@@ -309,7 +374,7 @@ func _start_run(instant: bool = false) -> void:
 		_auto_pause()
 
 
-func _show_menu() -> void:
+func _show_menu(open_journey: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -318,16 +383,27 @@ func _show_menu() -> void:
 	game.stop_run()
 	game.visible = false
 	_sync_city_horizon()
+	_sync_journey_atmosphere()
 	hud.visible = false
 	pause_menu.close_immediately()
 	game_over.close_immediately()
 	completion.close_immediately()
+	_close_journey_cards()
 	menu.visible = true
 	_refresh_collection()
 	backdrop.set_pan(Vector2.ZERO)
+	if open_journey:
+		journey_screen.show_screen()
 	await _fade_to(0.0, 0.4)
 	_busy = false
 	_pause_after_transition = false
+
+
+func _close_journey_cards() -> void:
+	journey_result.close_immediately()
+	journey_screen.close_immediately()
+	journal_screen.close_immediately()
+	postcard_screen.close_immediately()
 
 
 func _sync_city_horizon() -> void:
@@ -357,6 +433,20 @@ func _sync_city_horizon() -> void:
 		var ground := game.city_ground()
 		if ground != null:
 			ground.set_horizon(game.decor_horizon_top, game.decor_horizon_solid)
+
+
+## Applies (or clears) the running Journey level's sky, landmarks, motes and
+## skyline light. Menus and every other mode get the shared dusk back.
+func _sync_journey_atmosphere() -> void:
+	var atm: JourneyAtmosphere = game.journey_atmosphere() if game != null and game.is_running() else null
+	backdrop.set_atmosphere(atm)
+	journey_scenery.landmark = atm.landmark if atm != null else JourneyAtmosphere.Landmark.NONE
+	journey_scenery.tint = atm.skyline_grade if atm != null else Color.WHITE
+	backdrop.move_child(journey_scenery, -1)
+	journey_ambience.configure(atm)
+	for node: Node2D in city_horizons.values():
+		if is_instance_valid(node):
+			node.modulate = atm.skyline_grade if atm != null else Color.WHITE
 
 
 ## The horizon node for the given city (created lazily), or null.
@@ -409,7 +499,7 @@ func _on_pause_action(action_name: String) -> void:
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
-			_show_menu()
+			_show_menu(_route_id == "journey")
 
 
 func _on_result_action(action_name: String) -> void:
@@ -424,6 +514,11 @@ func _on_result_action(action_name: String) -> void:
 				if not Monetization.revive(context):
 					game_over.offer_status("ads.unavailable",false)
 		"play_again":
+			if _route_id == "journey":
+				# Journey stays calm: no test break between attempts.
+				if not _busy:
+					_start_run()
+				return
 			if _break_wait:
 				return
 			Monetization.cancel()
@@ -433,10 +528,28 @@ func _on_result_action(action_name: String) -> void:
 		"menu":
 			_break_wait = false
 			Monetization.cancel()
-			_show_menu()
+			_show_menu(_route_id == "journey")
 		"share":
 			if not _share_result.is_empty():
 				share_screen.show_card(_share_result)
+
+
+func _on_journey_action(action_name: String) -> void:
+	if _busy:
+		return
+	match action_name:
+		"next":
+			var next := JourneyCatalog.next_level(journey_result.level_id)
+			if next != null:
+				_start_journey(String(next.id))
+		"replay":
+			_start_run()
+		"levels":
+			_show_menu(true)
+		"postcard":
+			var id := str(journey_result._result.get("postcard", ""))
+			if id != "":
+				postcard_screen.show_postcard(id, true)
 
 
 func _restart_from_result() -> void:
@@ -488,8 +601,10 @@ func _on_score_changed(score: int, best: int) -> void:
 	hud.set_best(best)
 
 
-func _on_progress_changed(jumps: int, total_jumps: int, _perfects: int) -> void:
+func _on_progress_changed(jumps: int, total_jumps: int, perfects: int) -> void:
 	hud.set_progress(jumps, total_jumps)
+	if game.route_id == "journey":
+		hud.journey.update_run(jumps, game.score.score, perfects, game.score.best_streak)
 
 
 func _on_perfect_feedback(streak_count: int, bonus: int) -> void:
@@ -521,9 +636,14 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var shareable := not _share_result.is_empty()
 	var coins := int(summary.get("coins_earned", 0))
 	summary["revive_token"] = game.revive_context
-	Monetization.prepare_result(summary, not bool(summary.get("assisted",false)) and game.ranked_ticket.is_empty() and _route_id != "friend")
-	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty()
-	if kind == "complete":
+	var journey := _route_id == "journey"
+	Monetization.prepare_result(summary, not bool(summary.get("assisted",false)) and game.ranked_ticket.is_empty() and _route_id != "friend" and not journey)
+	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty() and not journey
+	if kind == "complete" and journey:
+		journey_result.show_result(summary)
+	elif journey and summary.has("journey"):
+		journey_result.show_fall(summary)
+	elif kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
 		completion.show_ad_lab(show_lab)
 	else:
@@ -533,6 +653,15 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
+	# An opaque full-screen page hides the menu and the sky completely; stop
+	# drawing them until it starts to close.
+	var covered := false
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen]:
+		if page != null and page.is_open() and page.appear() >= 0.999:
+			covered = true
+	if backdrop != null and backdrop.visible == covered:
+		backdrop.visible = not covered
+		menu.modulate.a = 0.0 if covered else 1.0
 	if backdrop != null:
 		if game != null and game.is_running():
 			backdrop.set_pan(game.camera_pan())

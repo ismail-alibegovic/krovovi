@@ -27,7 +27,29 @@ func run() -> void:
 	var main := preload("res://scenes/main/main.tscn").instantiate() as Main
 	add_child(main)
 	await get_tree().process_frame
-	_check(main.menu._bonus_btn.disabled, "Bonus button must start locked")
+	_check(main.menu._play_btn.text == Loc.t("menu.journey"), "Menu offers Journey in Classic's place")
+	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", ["Sarajevo", 0, 15]), "Menu shows Journey star progress")
+	main.menu.journey_pressed.emit()
+	_check(main.journey_screen.is_open() and main.journey_screen.selected_number == 1, "Journey opens on level 1")
+	_check(main.journey_screen._bonus_btn.disabled, "Bonus button must start locked")
+	_check(not main.journey_screen._classic_btn.disabled, "Classic stays playable from Journey")
+	_check(not main.journey_screen._play_btn.disabled and main.journey_screen._title.text == Loc.t("journey.sarajevo.01.title"), "Level 1 is open")
+	main.journey_screen._on_level_selected(2)
+	_check(main.journey_screen._play_btn.disabled and main.journey_screen._locked_note.visible, "Level 2 starts locked")
+	_check(main.journey_screen._city_tabs[1].disabled and main.journey_screen._city_tabs[2].disabled, "Istanbul and Paris are still ahead")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var js := main.journey_screen
+	_check(js._sheet.position.y > js._scroll.position.y + 120.0 and js._sheet.position.y + js._sheet_box.get_combined_minimum_size().y <= main.size.y, "Journey level sheet fits below the map")
+	_check(js._play_btn.size.y >= 80.0 and js._back_btn.size.x >= 64.0, "Journey touch targets stay large")
+	_check(js._map.nodes.size() == 5 and js._map.remaining == 15, "Map lays out 5 levels and 15 future slots")
+	var p2 := js._map.node_position(1)
+	_check(js._map.node_at(p2) == 2 and js._map.node_at(Vector2(-500, -500)) == 0, "Map hit-tests its medallions")
+	_check(js.z_index > main.game.shadow.z_index, "Full-screen Journey pages sit above the world (incl. cat shadow)")
+	main.journey_screen.journal_pressed.emit()
+	_check(main.journal_screen.is_open() and main.journal_screen._art.sealed and not main.journal_screen._open_btn.visible, "Journal shows a sealed postcard")
+	main.journal_screen.close_immediately()
+	main.journey_screen.close_immediately()
 	_check(not main.sarajevo_horizon.visible, "Sarajevo horizon stays hidden in the menu")
 	main.menu.challenges_pressed.emit()
 	_check(main.challenge_screen.is_open(), "Challenges opens")
@@ -36,7 +58,7 @@ func run() -> void:
 	main.challenge_screen._set_tab("achievements")
 	_check(main.challenge_screen._achievement_rows.size() == 16, "Achievement list renders each entry")
 	main.challenge_screen.close_immediately()
-	_check(main.menu._bonus_note.text == Loc.t("menu.bonus_requirement"), "Show the unlock requirement")
+	_check(main.journey_screen._bonus_note.text == Loc.t("menu.bonus_requirement"), "Show the unlock requirement")
 	main.menu.collection_pressed.emit()
 	var screen := main.collection_screen
 	_check(screen.is_open() and screen.current_item == "sarajevo", "Collection starts on free Sarajevo")
@@ -89,9 +111,10 @@ func run() -> void:
 	await main._show_menu()
 	_check(not main.sarajevo_horizon.visible, "Sarajevo horizon hides on return to menu")
 	_check(not main.backdrop.is_sky_fade_enabled() and main.backdrop.material == null, "Sarajevo backdrop fade resets in the menu")
-	_check(not main.menu._bonus_btn.disabled, "Bonus button must unlock after finishing main")
-	_check(main.menu._bonus_note.text == Loc.t("menu.bonus_record", [0]), "Bonus should show its own empty record")
-	main.menu.bonus_pressed.emit()
+	main.journey_screen.show_screen()
+	_check(not main.journey_screen._bonus_btn.disabled, "Bonus button must unlock after finishing main")
+	_check(main.journey_screen._bonus_note.text == Loc.t("menu.bonus_record", [0]), "Bonus should show its own empty record")
+	main.journey_screen.bonus_pressed.emit()
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.route_id == "bonus" and main.hud._progress_label.text == Loc.t("hud.progress", [0, 6]), "Bonus button must start a separate six-jump run")
 	_check(main.sarajevo_horizon.visible, "Sarajevo horizon shows in Bonus (street under every route)")
@@ -100,6 +123,84 @@ func run() -> void:
 	await get_tree().create_timer(0.8).timeout
 	_check(main.game.route_id == "bonus" and main.hud._progress_label.text == Loc.t("hud.progress", [0, 6]), "Retry must preserve bonus route")
 	await main._show_menu()
+	# Journey: a level runs on the shared route code with its own façades,
+	# finishes into the star card, unlocks the next level and survives reload.
+	main._start_journey("sarajevo_02")
+	await get_tree().create_timer(0.3).timeout
+	_check(main.game.route_id != "journey", "A locked level cannot be started")
+	await get_tree().create_timer(0.6).timeout
+	main._start_journey("sarajevo_01")
+	await get_tree().create_timer(0.8).timeout
+	_check(main.game.route_id == "journey" and main.game.journey_level.id == &"sarajevo_01", "Level 1 starts")
+	_check(main.hud._progress_label.text == Loc.t("hud.progress", [0, 6]), "Level 1 has six jumps")
+	_check(main.game.landing_relief() == Game.EARLY_EDGE_RELIEF, "First Paws reuses the Classic opening relief")
+	_check(main.sarajevo_horizon.visible and main.game.city_ground() != null, "Journey runs over the Sarajevo street")
+	_check(main.game.rooftops[0].sarajevo_facade == Rooftop.SarajevoFacade.MAHALA, "Level façades come from level data")
+	_check(main.hud._best_score == 0, "HUD best is the level's own record, not Classic's")
+	main.game.score.score = 13
+	main.game.score.perfects = 5
+	main.game.score.best_streak = 3
+	main.game.index = 6
+	main.game._finish_run("complete", true)
+	await get_tree().process_frame
+	_check(main.journey_result.is_open() and not main.completion.is_open(), "Journey completion shows the star card")
+	_check(main.journey_result._stars[0].earned and main.journey_result._stars[1].earned and main.journey_result._stars[2].earned, "Three stars for a strong run")
+	_check(main.journey_result._next_btn.visible and not main.journey_result._postcard_btn.visible, "Next level is offered")
+	_check(JourneyBook.is_unlocked(Collection.journey(), JourneyCatalog.level("sarajevo_02")), "Level 2 unlocked")
+	_check(Save.best_score("main") == 36, "Journey leaves the Classic record alone")
+	Collection.ledger.read()
+	_check(JourneyBook.stars(Collection.journey(), "sarajevo_01") == 3, "Stars persist through a reload")
+	main._on_journey_action("next")
+	await get_tree().create_timer(0.8).timeout
+	_check(main.game.route_id == "journey" and main.game.journey_level.id == &"sarajevo_02" and not main.journey_result.is_open(), "Next level starts level 2")
+	_check(main.hud.journey.visible and main.hud.journey.level == main.game.journey_level and not main.hud._progress_label.visible, "Journey HUD strip replaces the roof counter")
+	_check(main.backdrop.atmosphere() == main.game.journey_level.atmosphere and main.backdrop.atmosphere().mood == "mahala", "Level 2 brings its own sky")
+	main.game.score.perfects = 3
+	main.game.index = 2
+	main.game._emit_score()
+	_check(main.hud.journey.goal_met(0) and main.hud.journey.chip_text(0) == Loc.t("hud.goal.perfects", [3, 3]), "HUD chip tracks Perfect progress")
+	main.game._finish_run("fall", true)
+	await get_tree().process_frame
+	_check(main.journey_result.is_open() and main.journey_result.mode == "fall" and not main.game_over.is_open(), "A Journey fall stays on the Journey card")
+	_check(main.journey_result._retry_btn.visible and not main.journey_result._next_btn.visible and main.journey_result._progress_line.visible, "Fall card offers Try again and shows progress")
+	main._on_journey_action("levels")
+	await get_tree().create_timer(0.9).timeout
+	_check(main.menu.visible and main.journey_screen.is_open() and main.journey_screen.selected_number == 2, "Levels returns to the chapter at level 2")
+	# The milestone: level 5 awards the first postcard, shown from the card.
+	var level5 := JourneyCatalog.level("sarajevo_05")
+	var unlock := Collection.ledger.state.duplicate(true)
+	for n in [2, 3, 4]:
+		JourneyBook.record(unlock, JourneyCatalog.level("sarajevo_0%d" % n), {"completed": true, "score": 10, "perfects": 0, "streak": 0})
+	_check(Collection.ledger.commit(unlock), "Seed levels 2-4 as cleared")
+	main.journey_screen.close_immediately()
+	main._start_journey("sarajevo_05")
+	await get_tree().create_timer(0.8).timeout
+	_check(main.game.journey_level == level5, "Level 5 starts once level 4 is cleared")
+	# Regression: long Journey routes used to push far roofs past the cat's
+	# z-index (1000), so the cat vanished on the last few rooftops.
+	var roof_top := 0
+	for roof: Rooftop in main.game.rooftops:
+		roof_top = maxi(roof_top, roof.z_index)
+	_check(roof_top < main.game.cat.z_index and roof_top < main.game.shadow.z_index, "Journey roofs stay behind the cat and its shadow (roof %d, cat %d, shadow %d)" % [roof_top, main.game.cat.z_index, main.game.shadow.z_index])
+	main.game.score.score = 12
+	main.game.index = 10
+	main.game._finish_run("complete", true)
+	await get_tree().process_frame
+	_check(main.journey_result.has_postcard() and main.journey_result._postcard_btn.visible and not main.journey_result._next_btn.visible, "Finale announces the postcard")
+	_check(main.journey_result._subtitle.text == Loc.t("journey.chapter_complete"), "Finale marks the chapter")
+	main._on_journey_action("postcard")
+	_check(main.postcard_screen.is_open() and main.postcard_screen._title.text == Loc.t("postcard.sarajevo.title"), "Postcard opens")
+	main.postcard_screen.turn_over()
+	_check(main.postcard_screen._view.show_back and main.postcard_screen._turn.text == Loc.t("postcard.turn_front"), "Postcard turns over to the letter")
+	main.postcard_screen.close_immediately()
+	main.journal_screen.show_journal()
+	_check(not main.journal_screen._art.sealed and main.journal_screen._open_btn.visible, "Journal holds the postcard")
+	_check(main.journal_screen._levels.text == Loc.t("journal.levels", [5, 5]), "Journal counts cleared levels")
+	main.journal_screen.close_immediately()
+	_check(main.journal_screen._memories.size() == 5 and main.journal_screen._memories[0].text.contains(Loc.t("journal.memory.sarajevo_01")), "Journal writes a memory per cleared level")
+	await main._show_menu()
+	_check(main.backdrop.atmosphere() == null and not main.journey_scenery.visible and not main.journey_ambience.visible, "Menu returns to the shared dusk")
+	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", ["Sarajevo", JourneyBook.chapter_stars(Collection.journey(), JourneyCatalog.chapter("sarajevo")), 15]), "Menu progress follows the journey")
 	_check(Collection.choose("city", "sarajevo"), "Free Sarajevo can be selected for Endless")
 	main._start_endless()
 	await get_tree().create_timer(0.8).timeout

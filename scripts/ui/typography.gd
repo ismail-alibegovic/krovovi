@@ -9,6 +9,7 @@ const DISPLAY_PATH := "res://assets/fonts/Fraunces-Variable.ttf"
 const UI_REGULAR_PATH := "res://assets/fonts/Poppins-Regular.ttf"
 const UI_MEDIUM_PATH := "res://assets/fonts/Poppins-Medium.ttf"
 const UI_SEMIBOLD_PATH := "res://assets/fonts/Poppins-SemiBold.ttf"
+const HAND_PATH := "res://assets/fonts/Caveat-Variable.ttf"
 
 static var _cache: Dictionary = {}
 
@@ -50,6 +51,17 @@ static func heading() -> FontVariation:
 
 static func heading_soft() -> FontVariation:
 	return display(560.0, 80.0, 50.0, 0.0)
+
+
+## Handwriting (Caveat) for the travel journal and postcard letters.
+static func hand(wght: float = 500.0) -> FontVariation:
+	var key := "hand_%.0f" % wght
+	if not _cache.has(key):
+		var fv := FontVariation.new()
+		fv.base_font = load(HAND_PATH)
+		fv.variation_opentype = {_tag("wght"): wght}
+		_cache[key] = fv
+	return _cache[key]
 
 
 static func ui_regular() -> Font:

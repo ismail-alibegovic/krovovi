@@ -20,6 +20,15 @@ const TUNING_PATH := "res://resources/tuning/jump_tuning.tres"
 const ROUTE_PATH := "res://resources/routes/dusk_route.tres"
 const EARLY_EDGE_RELIEF := 0.14
 var route_id: String = "main"
+## Handcrafted Journey level for route_id "journey" (set by Main before
+## start_run). It only supplies the route and cosmetic façades; the jump,
+## landing, camera and scoring code is the same for every route.
+var journey_level: JourneyLevel
+## JourneyBook.record() summary of the last finished Journey run.
+var journey_result: Dictionary = {}
+## Journey goal marker on the last rooftop (decorative, see JourneyDestination).
+var journey_destination: JourneyDestination
+const DEFAULT_ROOF_HAZE := Color(0.36, 0.33, 0.43, 1.0)
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
 # The authoritative simulation still holds the same 2+2 sequence. A separate
@@ -33,6 +42,9 @@ var stream_visible_removals := 0
 const REBASE_INTERVAL := 32
 var course: EndlessCourse
 var _first_roof: int = 0
+## Furthest isometric depth (center.x + center.y) of the current handcrafted
+## route; used to keep every roof below the cat in the draw order.
+var _roof_depth_max := 1.0
 var _collection_run := 0
 var _challenge_id := -1
 var _challenge_total := 0
@@ -74,8 +86,12 @@ const CITY_GROUNDS := {
 # Every playable route has the continuous street under it (1.0 RC: the bottom
 # of the view is always street, Bonus included; Bonus elevations stay within
 # -0.25..0.85, well above street level).
-const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend"]
+const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
+## Roof draw-order band. The cat (1000), its shadow (2900) and the landing FX
+## (1100) sit above every roof, so roofs must stay below them.
+const ROOF_Z_BASE := 120
+const ROOF_Z_SPAN := 760
 ## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
 ## in step with the backdrop's distant city (Backdrop.DECOR_HORIZON).
 var decor_horizon_top := 0.30
@@ -204,7 +220,9 @@ func _camera_roofs() -> Array:
 # Run lifecycle
 # ---------------------------------------------------------------------------
 func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1, ticket: Dictionary = {}) -> void:
-	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) else "main"
+	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) \
+		or (p_route_id == "journey" and journey_level != null and journey_level.route != null) else "main"
+	journey_result = {}
 	_run_started_at = now_override if now_override >= 0 else int(Time.get_unix_time_from_system())
 	var weekly := ChallengeRules.weekly(_run_started_at)
 	var daily := ChallengeRules.daily(_run_started_at)
@@ -225,6 +243,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 
 	_failure_reason = ""
 	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.selected("city") if route_id == "endless" else "sarajevo")
+	if route_id == "journey":
+		city_id = journey_level.city
 	_run_cat = Collection.selected("cat")
 	_run_scarf = Collection.selected("scarf")
 	cat.set_costume(_run_cat, _run_scarf)
@@ -245,6 +265,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_fall_t = 0.0
 	_cam_pending = -1.0
 	_best_at_start = Save.best_score(route_id) if route_id in ["main", "bonus", "endless"] else 0
+	if route_id == "journey":
+		_best_at_start = int(JourneyBook.entry(Collection.journey(), String(journey_level.id)).best)
 	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
 		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
@@ -253,6 +275,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_hint = ""
 
 	_first_roof = 0
+	_roof_depth_max = 1.0
 	course = null
 	if route_id in ["endless", "daily", "weekly", "friend"]:
 		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
@@ -269,8 +292,10 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 			push_error("Endless cannot start with these jump parameters.")
 			return
 	else:
-		var route: RouteDef = load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
+		var route: RouteDef = journey_level.route if route_id == "journey" else load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
 		route_manager = RouteManager.new(route)
+		for geometry in route_manager.roofs:
+			_roof_depth_max = maxf(_roof_depth_max, geometry.center.x + geometry.center.y)
 		for geometry in route_manager.roofs:
 			_add_roof(geometry)
 
@@ -293,10 +318,42 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	camera.apply(world)
 	_sync_visual_runway(true)
 	_sync_city_ground()
+	_apply_journey_atmosphere()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
 	_refresh_hints()
+
+
+func journey_atmosphere() -> JourneyAtmosphere:
+	return journey_level.atmosphere if route_id == "journey" and journey_level != null else null
+
+
+## The light of a Journey level on the world (rooftops, street and cat) and
+## its goal marker on the last rooftop. Every other mode keeps neutral light.
+func _apply_journey_atmosphere() -> void:
+	var atm := journey_atmosphere()
+	world.modulate = atm.world_grade if atm != null else Color.WHITE
+	if _roof_haze != null:
+		_roof_haze.set_shader_parameter("haze", atm.haze if atm != null else DEFAULT_ROOF_HAZE)
+	if atm == null or rooftops.is_empty():
+		return
+	var last: Rooftop = rooftops[rooftops.size() - 1]
+	var rect := last.geometry.landing_rect
+	var z := last.geometry.elevation
+	journey_destination = JourneyDestination.new()
+	journey_destination.name = "JourneyDestination"
+	journey_destination.z_index = 985
+	var back_left := Iso.project(rect.position + Vector2(rect.size.x * 0.18, rect.size.y * 0.14), z)
+	var back_right := Iso.project(rect.position + Vector2(rect.size.x * 0.82, rect.size.y * 0.14), z)
+	if atm.destination == JourneyAtmosphere.Destination.LETTER:
+		journey_destination.position = (back_left + back_right) * 0.5
+	else:
+		journey_destination.position = Iso.project(rect.position + rect.size * 0.14, z)
+	# Drawn at 1.6x so the goal reads at phone size; the span is in local units.
+	journey_destination.scale = Vector2.ONE * 1.6
+	journey_destination.setup(atm.destination, (back_right - back_left) / 1.6)
+	world.add_child(journey_destination)
 
 
 func _roof(absolute_index: int) -> Rooftop:
@@ -308,7 +365,9 @@ func _make_roof(geometry: RooftopGeometry) -> Rooftop:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
 	# Separate visual samples; do not replace the authoritative roof definition.
-	if city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
+	if route_id == "journey" and city_id == "sarajevo":
+		roof.sarajevo_facade = journey_level.facade_for(geometry.step_index) as Rooftop.SarajevoFacade
+	elif city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
 		if geometry.step_index == (3 if route_id == "main" else 0):
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
 		elif geometry.step_index == 2:
@@ -339,8 +398,23 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 		_preview_roofs.erase(geometry.step_index)
 		roof.geometry = geometry
 		roof.position = Iso.project(geometry.center, geometry.elevation)
-	roof.z_index = 120 + (geometry.step_index - _first_roof) * 2 if course != null else 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	roof.z_index = _roof_z_index(geometry)
 	rooftops.append(roof)
+
+
+## Draw order inside the world layer. The cat, its shadow and the landing FX
+## keep fixed z indices above every roof, so the roof band has to stay below
+## them. Endless streams a step band; handcrafted routes sort by isometric
+## depth (x + y). Classic and Bonus are short enough to stay under the cat, but
+## a Journey level is not, so its depth is normalized into the same band: the
+## order is unchanged and no roof can ever cover the cat.
+func _roof_z_index(geometry: RooftopGeometry) -> int:
+	if course != null:
+		return ROOF_Z_BASE + (geometry.step_index - _first_roof) * 2
+	if route_id != "journey":
+		return 100 + int((geometry.center.x + geometry.center.y) * 18.0)
+	var depth := maxf(0.0, geometry.center.x + geometry.center.y)
+	return ROOF_Z_BASE + int(depth / _roof_depth_max * ROOF_Z_SPAN)
 
 
 func _sync_visual_runway(initial: bool = false) -> void:
@@ -598,6 +672,10 @@ func _clear_world() -> void:
 			r.queue_free()
 	rooftops.clear()
 	fx.clear()
+	if is_instance_valid(journey_destination):
+		journey_destination.queue_free()
+	journey_destination = null
+	world.modulate = Color.WHITE
 
 
 func camera_pan() -> Vector2:
@@ -672,7 +750,8 @@ func _next_roof() -> RooftopGeometry:
 ## Edge relief the landing rule gives the current jump (the first two jumps
 ## of the Classic route are a little more forgiving at the rim).
 func landing_relief() -> float:
-	return EARLY_EDGE_RELIEF if route_id == "main" and index < 2 else 0.0
+	var intro := route_id == "main" or (route_id == "journey" and journey_level.intro_relief)
+	return EARLY_EDGE_RELIEF if intro and index < 2 else 0.0
 
 
 func _next_center_distance() -> float:
@@ -965,6 +1044,8 @@ func _start_celebration() -> void:
 	Audio.play_sfx("complete", 0.0, -1.0)
 	fx.bonus_confetti(Iso.project(current_ground, _current_elevation()) + Vector2(0.0, -30.0))
 	Audio.haptic("perfect")
+	if is_instance_valid(journey_destination):
+		journey_destination.arrive()
 	_refresh_hints()
 
 
@@ -1042,6 +1123,17 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
 		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
 	}, int(Time.get_unix_time_from_system()))
+	if route_id == "journey" and not assisted and kind in ["complete", "fall"]:
+		journey_result = Collection.record_journey(journey_level, {
+			"completed": completed, "score": score.score, "perfects": score.perfects, "streak": score.best_streak,
+		})
+		summary["journey"] = journey_result
+		summary["level_id"] = String(journey_level.id)
+		if completed:
+			summary["best"] = int(journey_result.best)
+			summary["new_record"] = bool(journey_result.new_record)
+		else:
+			summary["new_record"] = false
 	summary["coins_earned"] = int(grants.total)
 	summary["base_coins"] = int(grants.get("base", 0))
 	summary["challenge_reward"] = int(grants.get("daily", 0))

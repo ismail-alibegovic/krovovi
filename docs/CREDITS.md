@@ -69,6 +69,7 @@ texts are next to the font files in `assets/fonts/`.
 | **Fraunces** (display / wordmark, headings) | `Fraunces-Variable.ttf` | Copyright 2018 The Fraunces Project Authors | https://github.com/undercasetype/Fraunces | `Fraunces-OFL.txt` |
 | **Marcellus** (accents) | `Marcellus-Regular.ttf` | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) | Google Fonts | `Marcellus-OFL.txt` |
 | **Poppins** (UI text) | `Poppins-Regular.ttf`, `Poppins-Medium.ttf`, `Poppins-SemiBold.ttf` | Copyright 2020 The Poppins Project Authors | https://github.com/itfoundry/Poppins | `Poppins-OFL.txt` |
+| **Caveat** (handwriting in the Journey travel journal and postcards) | `Caveat-Variable.ttf` | Copyright 2014 The Caveat Project Authors | https://github.com/googlefonts/caveat | `Caveat-OFL.txt` |
 
 ## Engine and tools (not distributed with the game)
 
