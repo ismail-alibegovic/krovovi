@@ -6,6 +6,14 @@ extends Control
 ## shift slightly with the camera pan so gameplay stays the focus.
 
 const HORIZON := 0.58
+## In-run city decor: line (fraction of the screen height) where the distant
+## city meets the street haze. Raised well above the play field (the current
+## and next roof never come above ~0.47) so the far skyline reads as distance
+## instead of standing between the nearby houses. The street floor dissolves
+## into haze across [DECOR_HORIZON - 0.035, DECOR_HORIZON + 0.035].
+const DECOR_HORIZON := 0.335
+const DECOR_BAND := 0.035
+const SKY_FADE_SHADER := preload("res://scripts/gameplay/sky_fade.gdshader")
 
 class Building:
 	var x := 0.0
@@ -45,6 +53,8 @@ var _rng := RandomNumberGenerator.new()
 
 
 var _city_id := "sarajevo"
+var _sky_fade := false
+var _sky_fade_material: ShaderMaterial
 
 
 func set_city(id: String) -> void:
@@ -52,6 +62,30 @@ func set_city(id: String) -> void:
 		return
 	_city_id = id
 	queue_redraw()
+
+
+## Sarajevo Classic/Endless decor only: dissolve the backdrop's lower matte painting
+## into the full-bleed ground plane drawn behind it. Other cities, the menu
+## and collection previews keep the original backdrop untouched.
+func set_sky_fade(enabled: bool) -> void:
+	if _sky_fade == enabled:
+		return
+	_sky_fade = enabled
+	if enabled:
+		if _sky_fade_material == null:
+			_sky_fade_material = ShaderMaterial.new()
+			_sky_fade_material.shader = SKY_FADE_SHADER
+			# Only below the solid street floor, which covers it anyway.
+			_sky_fade_material.set_shader_parameter("fade_start", DECOR_HORIZON + DECOR_BAND * 2.5)
+			_sky_fade_material.set_shader_parameter("fade_end", DECOR_HORIZON + DECOR_BAND * 5.0)
+		material = _sky_fade_material
+	else:
+		material = null
+	queue_redraw()
+
+
+func is_sky_fade_enabled() -> bool:
+	return _sky_fade
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -216,13 +250,21 @@ func _draw() -> void:
 		s = get_viewport_rect().size
 	var w := s.x
 	var h := s.y
-	var horizon := h * HORIZON
+	var horizon := h * (DECOR_HORIZON if _sky_fade else HORIZON)
+	# Clouds and birds keep their place relative to the horizon.
+	var sky_k := (DECOR_HORIZON / HORIZON) if _sky_fade else 1.0
 
 	_draw_sky(w, h, horizon)
 	_draw_stars(w, horizon)
 	_draw_sun_and_glow(w, h, horizon)
-	_draw_clouds(w, h)
-	_draw_birds(w, h)
+	_draw_clouds(w, h, sky_k)
+	_draw_birds(w, h, sky_k)
+	if _sky_fade:
+		# In-run city decor: the city's own horizon node (Blender skyline or
+		# the Sarajevo valley) is the whole distant city; generic hills and
+		# block layers would stand between it and the street haze.
+		_draw_ground_haze(w, h, horizon)
+		return
 	_draw_hills(w, horizon)
 	_draw_ground_haze(w, h, horizon)
 	for i in _layers.size():
@@ -320,6 +362,11 @@ func _draw_sky(w: float, h: float, horizon: float) -> void:
 		draw_polygon(
 			PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]),
 			PackedColorArray([c0, c0, c1, c1]))
+	if _sky_fade:
+		# In-run decor the street floor fades in below the horizon, so the warm
+		# horizon colour continues to the bottom edge behind it.
+		var last := _sample_stops(stops, 1.0)
+		draw_rect(Rect2(0, bottom, w, h - bottom + 1.0), last)
 
 
 func _draw_stars(w: float, horizon: float) -> void:
@@ -359,11 +406,11 @@ func _draw_sun_and_glow(w: float, h: float, horizon: float) -> void:
 	draw_rect(Rect2(sun.x - r * 1.3, sun.y + r * 0.42, r * 2.6, r * 0.07), Pal.with_alpha(Pal.DUSK_ROSE, 0.28))
 
 
-func _draw_clouds(w: float, h: float) -> void:
+func _draw_clouds(w: float, h: float, sky_k: float = 1.0) -> void:
 	for c in _clouds:
 		var x := fposmod(c.x + _t * c.speed, 1.5) - 0.25
 		var cx := (x + _pan.x * 0.025) * w
-		var cy := c.y * h + _pan.y * h * 0.012
+		var cy := c.y * sky_k * h + _pan.y * h * 0.012
 		var half := c.len * w * 0.5
 		var tint := c.col
 		# Three stacked soft streaks make an elongated dusk cloud.
@@ -387,11 +434,11 @@ func _pill(center: Vector2, half_len: float, half_thick: float, segments: int = 
 	return pts
 
 
-func _draw_birds(w: float, h: float) -> void:
+func _draw_birds(w: float, h: float, sky_k: float = 1.0) -> void:
 	for b in _birds:
 		var x := fposmod(float(b["x"]) + _t * float(b["speed"]), 1.2) - 0.1
 		var px := (x + _pan.x * 0.03) * w
-		var py := (float(b["y"]) + sin(_t * 0.35 + float(b["phase"])) * 0.012) * h
+		var py := (float(b["y"]) * sky_k + sin(_t * 0.35 + float(b["phase"])) * 0.012) * h
 		var flap := sin(_t * float(b["flap"]) + float(b["phase"]))
 		var sc: float = float(b["scale"]) * 9.0
 		var col := Pal.with_alpha(Pal.CHARCOAL, 0.62)

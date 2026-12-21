@@ -21,8 +21,9 @@ func _draw() -> void:
 	if amount <= 0.01:
 		return
 	# Squash vertically so the circles read as shadows on the iso ground plane.
+	# Tuned to Cat.SPRITE_HEIGHT so the contact shadow hugs the smaller cat.
+	var s := foot_scale * Cat.SPRITE_HEIGHT / 100.0
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.46))
-	var s := foot_scale
 	draw_circle(Vector2.ZERO, 58.0 * s, Pal.with_alpha(Pal.CHARCOAL, 0.10 * amount))
 	draw_circle(Vector2.ZERO, 43.0 * s, Pal.with_alpha(Pal.DEEP_NAVY, 0.22 * amount))
 	draw_circle(Vector2(0.0, 3.0), 31.0 * s, Pal.with_alpha(Pal.CHARCOAL, 0.26 * amount))

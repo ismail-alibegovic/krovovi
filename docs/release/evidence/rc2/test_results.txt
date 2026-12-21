@@ -1,0 +1,263 @@
+KROVOVI 1.0.0-rc2 — raw verification output (Linux container, Godot 4.8 stable, no device)
+
+=== tools/run_tests.sh (final tree) ===
+==> Import
+==> Unit tests
+    102 tests, 102 passed, 0 failed, 32280 assertions, 1358 ms
+==> UI smoke
+    UI_SMOKE: 51 checks, 0 failed
+==> Integration autopilot (headless; takes a few minutes)
+    62 checks, 0 failed AUTOPILOT_DONE mode=integration failures=0 
+==> Endless seeded integration (fixed 60 FPS)
+ENDLESS_INTEGRATION: 1691 checks, 0 failed
+==> Daily scene integration (fixed 60 FPS)
+CHALLENGE_INTEGRATION: 39 checks, 0 failed
+==> Ranked replay parity
+RANKED_INTEGRATION: 787 checks, 0 failed
+==> All six cats: key poses through real jumps (fixed 60 FPS)
+CAT_INTEGRATION: 119 checks, 0 failed
+==> Charge timing through Game and input (controlled clock, deterministic)
+CHARGE_TIMING: 216 checks, 0 failed
+==> Charge clock under long frames and stalls (real wall clock)
+CHARGE_CLOCK: 16 checks, 0 failed
+==> Charge on the real engine loop with real input (no --fixed-fps)
+CHARGE_REALTIME steady                               game   666.8 ms  handlers   666.6 ms  diff   +0.2 ms  stall_added    0.0 ms
+CHARGE_REALTIME 250 ms stall mid-hold                game   884.0 ms  handlers   884.1 ms  diff   -0.1 ms  stall_added    0.0 ms
+CHARGE_REALTIME 250 ms stall before release          game   283.9 ms  handlers   283.9 ms  diff   -0.0 ms  stall_added  233.9 ms
+CHARGE_REALTIME 120 ms stall before release          game   520.7 ms  handlers   520.7 ms  diff   -0.0 ms  stall_added  104.0 ms
+CHARGE_REALTIME stalls mid-hold and before release   game   951.3 ms  handlers   951.4 ms  diff   -0.1 ms  stall_added  183.9 ms
+CHARGE_REALTIME: 20 checks, 0 failed
+==> Web E2E probe: landing window agrees with the game (controlled clock)
+E2E_PROBE_CHECK: 304 checks, 0 failed
+==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)
+STREAM sarajevo/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=152 ambient_pops=0/2068
+STREAM sarajevo/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=166 ambient_pops=0/1869
+STREAM sarajevo/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=160 ambient_pops=0/1730
+STREAM istanbul/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=133 ambient_pops=0/1751
+STREAM istanbul/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=158 ambient_pops=0/1654
+STREAM istanbul/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=148 ambient_pops=0/1606
+STREAM paris/4242 tiles<=2101 houses<=22 rebase_shared=0.94 visible_changes=0/52519 prop_pops=0 floor_covers=70/70 ambient<=146 ambient_pops=0/1921
+STREAM paris/9001 tiles<=2104 houses<=23 rebase_shared=0.95 visible_changes=0/54296 prop_pops=0 floor_covers=70/70 ambient<=165 ambient_pops=0/1793
+STREAM paris/31337 tiles<=2134 houses<=22 rebase_shared=0.95 visible_changes=0/57529 prop_pops=0 floor_covers=70/70 ambient<=157 ambient_pops=0/1690
+DECOR_LIFECYCLE: 865 checks, 0 failed
+==> Monetization offline mock
+MONETIZATION_QA: 60 checks, 0 failed
+All requested suites passed.
+EXIT 0
+
+=== Gameplay fingerprint: sarajevo_ground_review --headless --fixed-fps 60 ===
+RC1 b3985be md5 (output without engine banner): 3521c3ab16e1a27e14efed42dab12b65
+RC2 final   md5 (output without engine banner): 3521c3ab16e1a27e14efed42dab12b65
+diff: identical
+
+=== tools/fps_charge_study.gd (godot --headless --script) ===
+FPS_CHARGE_STUDY samples=40000 seed=20261218 max_charge=1.40s distance=1.0..10.0 perfect_radius=0.60 delta_cap=0.1333s
+profile                          | clock |  mean ms   p95 ms   max ms |  mean du   p95 du | perf lost |  meter!=
+steady 120                       | dt    |     2.78     6.46     8.30 |    0.019    0.044 |    0.00% |    0.00%
+steady 120                       | rc1   |     2.78     6.46     8.30 |    0.019    0.044 |    0.00% |    0.00%
+steady 120                       | rc2   |     2.78     6.46     8.30 |    0.019    0.044 |    0.00% |    0.00%
+steady 120                       | stamp |     2.79     6.49     8.92 |    0.019    0.044 |    0.00% |    0.00%
+steady 60                        | dt    |     5.54    12.93    16.62 |    0.037    0.087 |    0.00% |    0.00%
+steady 60                        | rc1   |     5.54    12.93    16.62 |    0.037    0.087 |    0.00% |    0.00%
+steady 60                        | rc2   |     5.54    12.93    16.62 |    0.037    0.087 |    0.00% |    0.00%
+steady 60                        | stamp |     5.55    12.94    17.09 |    0.037    0.087 |    0.00% |    0.00%
+steady 30                        | dt    |    11.09    25.82    33.22 |    0.074    0.175 |    0.00% |    0.00%
+steady 30                        | rc1   |    11.09    25.82    33.22 |    0.074    0.175 |    0.00% |    0.00%
+steady 30                        | rc2   |    11.09    25.82    33.22 |    0.074    0.175 |    0.00% |    0.00%
+steady 30                        | stamp |    11.09    25.84    33.74 |    0.074    0.176 |    0.00% |    0.00%
+steady 24                        | dt    |    13.96    32.36    41.57 |    0.093    0.220 |    0.00% |    0.00%
+steady 24                        | rc1   |    13.96    32.36    41.57 |    0.093    0.220 |    0.00% |    0.00%
+steady 24                        | rc2   |    13.96    32.36    41.57 |    0.093    0.220 |    0.00% |    0.00%
+steady 24                        | stamp |    13.96    32.38    42.14 |    0.093    0.221 |    0.00% |    0.00%
+60 +-25% jitter                  | dt    |     5.85    13.76    20.28 |    0.039    0.093 |    0.00% |    0.00%
+60 +-25% jitter                  | rc1   |     5.85    13.76    20.28 |    0.039    0.093 |    0.00% |    0.00%
+60 +-25% jitter                  | rc2   |     5.85    13.76    20.28 |    0.039    0.093 |    0.00% |    0.00%
+60 +-25% jitter                  | stamp |     5.84    13.81    21.13 |    0.039    0.094 |    0.00% |   66.20%
+60 + 2% 80 ms hitches            | dt    |    12.55    63.36    96.07 |    0.084    0.414 |    0.67% |    0.00%
+60 + 2% 80 ms hitches            | rc1   |    12.55    63.36    96.07 |    0.084    0.414 |    0.67% |    0.00%
+60 + 2% 80 ms hitches            | rc2   |    12.50    62.72    96.07 |    0.084    0.415 |    0.70% |    9.65%
+60 + 2% 80 ms hitches            | stamp |    12.59    63.01    95.84 |    0.084    0.415 |    0.71% |   44.48%
+30 +-35% jitter                  | dt    |    12.31    29.30    43.66 |    0.082    0.198 |    0.00% |    0.00%
+30 +-35% jitter                  | rc1   |    12.31    29.30    43.66 |    0.082    0.198 |    0.00% |    0.00%
+30 +-35% jitter                  | rc2   |    12.31    29.30    43.66 |    0.082    0.198 |    0.00% |    0.00%
+30 +-35% jitter                  | stamp |    12.30    29.21    44.10 |    0.082    0.199 |    0.00% |   86.60%
+24 + 5% 120 ms hitches           | dt    |    36.92   110.35   270.31 |    0.250    0.750 |    9.30% |    0.00%
+24 + 5% 120 ms hitches           | rc1   |    26.95    98.86   194.02 |    0.180    0.657 |    6.51% |    0.00%
+24 + 5% 120 ms hitches           | rc2   |    26.91    98.52   169.10 |    0.181    0.663 |    6.67% |   16.67%
+24 + 5% 120 ms hitches           | stamp |    29.31   111.74   164.54 |    0.196    0.746 |    8.91% |   93.31%
+60 + 1% 250 ms hitches           | dt    |    60.59   229.63   559.84 |    0.415    1.536 |   32.49% |    0.00%
+60 + 1% 250 ms hitches           | rc1   |    28.31   151.23   392.57 |    0.188    1.006 |   11.71% |    0.00%
+60 + 1% 250 ms hitches           | rc2   |    27.84   146.20   302.79 |    0.189    1.004 |   11.77% |   13.19%
+60 + 1% 250 ms hitches           | stamp |    34.90   199.07   265.98 |    0.233    1.315 |   15.39% |   61.36%
+10 fps                           | dt    |    33.61    78.13   107.78 |    0.225    0.531 |    1.99% |    0.00%
+10 fps                           | rc1   |    33.61    78.13   107.78 |    0.225    0.531 |    1.99% |    0.00%
+10 fps                           | rc2   |    33.61    78.13   107.78 |    0.225    0.531 |    1.99% |    0.00%
+10 fps                           | stamp |    33.62    78.19   108.80 |    0.225    0.531 |    1.92% |   84.86%
+4 fps (Web E2E at DPR 3)         | dt    |   355.81   634.34   772.61 |    2.371    4.514 |   88.42% |    0.00%
+4 fps (Web E2E at DPR 3)         | rc1   |   122.03   281.62   405.57 |    0.805    1.867 |   57.44% |    0.00%
+4 fps (Web E2E at DPR 3)         | rc2   |   122.03   281.62   405.57 |    0.805    1.867 |   57.44% |    0.00%
+4 fps (Web E2E at DPR 3)         | stamp |    80.93   189.30   268.37 |    0.540    1.294 |   38.68% |  100.00%
+60 + 250 ms stall, then release  | dt    |   228.77   261.10   267.19 |    1.499    1.884 |   89.81% |    0.00%
+60 + 250 ms stall, then release  | rc1   |   228.77   261.10   267.19 |    1.499    1.884 |   89.81% |    0.00%
+60 + 250 ms stall, then release  | rc2   |    12.76    48.97   132.98 |    0.077    0.238 |    0.59% |   89.22%
+60 + 250 ms stall, then release  | stamp |    24.00   164.51   250.32 |    0.124    0.730 |    6.63% |  100.00%
+30 + 120 ms stall, then release  | dt    |   116.97   142.74   154.29 |    0.770    1.004 |   88.94% |    0.00%
+30 + 120 ms stall, then release  | rc1   |   116.97   142.74   154.29 |    0.770    1.004 |   88.94% |    0.00%
+30 + 120 ms stall, then release  | rc2   |    16.33    31.44    51.05 |    0.108    0.217 |    0.00% |   96.99%
+30 + 120 ms stall, then release  | stamp |    17.95    32.40   120.74 |    0.115    0.228 |    0.00% |  100.00%
+
+=== Draw calls, run A (idle container): tests/visual/draw_probe.tscn, llvmpipe 720x1280 ===
+M5_41e5173 DRAW_PROBE {"after4":{"draws":2904,"frame_ms":60.5,"objects":12472,"prims":75200},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":2442,"frame_ms":57.6,"objects":9899,"prims":67450}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1889,"frame_ms":52.0,"objects":7748,"prims":51695},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":1506,"frame_ms":47.3,"objects":6481,"prims":40380}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1917,"frame_ms":56.1,"objects":11106,"prims":56466},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":1533,"frame_ms":52.3,"objects":8471,"prims":43783}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1890,"frame_ms":53.4,"objects":11870,"prims":55824},"city":"paris","landed4":true,"mode":"endless","start":{"draws":1506,"frame_ms":48.9,"objects":8947,"prims":42853}}
+RC2 DRAW_PROBE {"after4":{"draws":6105,"frame_ms":78.8,"objects":33683,"prims":88355},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":6212,"frame_ms":79.6,"objects":36922,"prims":87041}}
+RC2 DRAW_PROBE {"after4":{"draws":6736,"frame_ms":85.6,"objects":38174,"prims":91144},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":5412,"frame_ms":76.9,"objects":31002,"prims":73825}}
+RC2 DRAW_PROBE {"after4":{"draws":6615,"frame_ms":112.2,"objects":61309,"prims":127156},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":5306,"frame_ms":86.4,"objects":49601,"prims":104327}}
+RC2 DRAW_PROBE {"after4":{"draws":5808,"frame_ms":91.9,"objects":43551,"prims":72342},"city":"paris","landed4":true,"mode":"endless","start":{"draws":4733,"frame_ms":79.0,"objects":40252,"prims":66352}}
+
+=== Draw calls, run B (all four builds; other work running) ===
+M5_41e5173 DRAW_PROBE {"after4":{"draws":2904,"frame_ms":50.7,"objects":12472,"prims":75200},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":2442,"frame_ms":49.2,"objects":9899,"prims":67450}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1889,"frame_ms":42.9,"objects":7748,"prims":51695},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":1506,"frame_ms":39.8,"objects":6481,"prims":40380}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1917,"frame_ms":45.7,"objects":11106,"prims":56466},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":1533,"frame_ms":42.2,"objects":8471,"prims":43783}}
+M5_41e5173 DRAW_PROBE {"after4":{"draws":1890,"frame_ms":47.3,"objects":11870,"prims":55824},"city":"paris","landed4":true,"mode":"endless","start":{"draws":1506,"frame_ms":43.2,"objects":8947,"prims":42853}}
+ceb5b29 DRAW_PROBE {"after4":{"draws":6742,"frame_ms":72.2,"objects":24924,"prims":90963},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":6275,"frame_ms":66.2,"objects":22512,"prims":83009}}
+ceb5b29 DRAW_PROBE {"after4":{"draws":7858,"frame_ms":90.8,"objects":33990,"prims":101783},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":6106,"frame_ms":76.3,"objects":26081,"prims":79905}}
+ceb5b29 DRAW_PROBE {"after4":{"draws":11447,"frame_ms":146.7,"objects":86670,"prims":208173},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":8860,"frame_ms":83.1,"objects":67670,"prims":166463}}
+ceb5b29 DRAW_PROBE {"after4":{"draws":9809,"frame_ms":135.9,"objects":29340,"prims":70621},"city":"paris","landed4":true,"mode":"endless","start":{"draws":7542,"frame_ms":111.3,"objects":22428,"prims":54522}}
+RC1_b3985be DRAW_PROBE {"after4":{"draws":6105,"frame_ms":90.7,"objects":33683,"prims":88355},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":6212,"frame_ms":96.2,"objects":36922,"prims":87041}}
+RC1_b3985be DRAW_PROBE {"after4":{"draws":6736,"frame_ms":108.0,"objects":38174,"prims":91144},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":5412,"frame_ms":96.1,"objects":31002,"prims":73825}}
+RC1_b3985be DRAW_PROBE {"after4":{"draws":6615,"frame_ms":127.9,"objects":61309,"prims":127156},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":5306,"frame_ms":104.7,"objects":49601,"prims":104327}}
+RC1_b3985be DRAW_PROBE {"after4":{"draws":5808,"frame_ms":113.8,"objects":43551,"prims":72342},"city":"paris","landed4":true,"mode":"endless","start":{"draws":4733,"frame_ms":96.3,"objects":40252,"prims":66352}}
+RC2 DRAW_PROBE {"after4":{"draws":6105,"frame_ms":93.3,"objects":33683,"prims":88355},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":6212,"frame_ms":95.5,"objects":36922,"prims":87041}}
+RC2 DRAW_PROBE {"after4":{"draws":6736,"frame_ms":110.8,"objects":38174,"prims":91144},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":5412,"frame_ms":91.9,"objects":31002,"prims":73825}}
+RC2 DRAW_PROBE {"after4":{"draws":6615,"frame_ms":124.2,"objects":61309,"prims":127156},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":5306,"frame_ms":107.9,"objects":49601,"prims":104327}}
+RC2 DRAW_PROBE {"after4":{"draws":5808,"frame_ms":120.1,"objects":43551,"prims":72342},"city":"paris","landed4":true,"mode":"endless","start":{"draws":4733,"frame_ms":97.8,"objects":40252,"prims":66352}}
+PROTOTYPE_batching_not_committed DRAW_PROBE {"after4":{"draws":4894,"frame_ms":101.6,"objects":39909,"prims":90778},"city":"sarajevo","landed4":true,"mode":"main","start":{"draws":5188,"frame_ms":97.4,"objects":40962,"prims":88415}}
+PROTOTYPE_batching_not_committed DRAW_PROBE {"after4":{"draws":4748,"frame_ms":108.3,"objects":47176,"prims":94783},"city":"sarajevo","landed4":true,"mode":"endless","start":{"draws":3952,"frame_ms":103.4,"objects":38731,"prims":77000}}
+PROTOTYPE_batching_not_committed DRAW_PROBE {"after4":{"draws":5058,"frame_ms":123.5,"objects":68254,"prims":128807},"city":"istanbul","landed4":true,"mode":"endless","start":{"draws":4283,"frame_ms":108.6,"objects":54077,"prims":105376}}
+PROTOTYPE_batching_not_committed DRAW_PROBE {"after4":{"draws":3699,"frame_ms":113.9,"objects":55860,"prims":76066},"city":"paris","landed4":true,"mode":"endless","start":{"draws":3368,"frame_ms":108.6,"objects":48171,"prims":68746}}
+
+=== Layers: tests/visual/layer_probe.tscn ===
+M5_41e5173 LAYER city=sarajevo mode=endless all=1506
+M5_41e5173 LAYER rooftops=3 other_world=[&"Fx", &"CatShadow", &"Cat"]
+M5_41e5173 LAYER rooftops                        538 draws when hidden  (-968)
+M5_41e5173 LAYER world/Fx                       1512 draws when hidden  (+6)
+M5_41e5173 LAYER world/CatShadow                1507 draws when hidden  (+1)
+M5_41e5173 LAYER world/Cat                      1271 draws when hidden  (-235)
+M5_41e5173 LAYER backdrop                       1233 draws when hidden  (-273)
+M5_41e5173 LAYER hud                            1495 draws when hidden  (-11)
+M5_41e5173 LAYER world (all)                     294 draws when hidden  (-1212)
+M5_41e5173 LAYER per-roof draws (first 4): [337, 251, 384]
+RC2 LAYER city=sarajevo mode=endless all=5412
+RC2 LAYER rooftops=21 other_world=[&"Fx", &"CatShadow", &"Cat"]
+RC2 LAYER rooftops                       2574 draws when hidden  (-2838)
+RC2 LAYER city ground (all)              3018 draws when hidden  (-2394)
+RC2 LAYER ground/Details                 3983 draws when hidden  (-1429)
+RC2 LAYER ground/Ambient                 4441 draws when hidden  (-971)
+RC2 LAYER world/Fx                       5407 draws when hidden  (-5)
+RC2 LAYER world/CatShadow                5404 draws when hidden  (-8)
+RC2 LAYER world/Cat                      5393 draws when hidden  (-19)
+RC2 LAYER horizon/sarajevo               5406 draws when hidden  (-6)
+RC2 LAYER sarajevo_horizon               5406 draws when hidden  (-6)
+RC2 LAYER backdrop                       5261 draws when hidden  (-151)
+RC2 LAYER hud                            5391 draws when hidden  (-21)
+RC2 LAYER world (all)                     164 draws when hidden  (-5248)
+RC2 LAYER per-roof draws (first 4): [484, 252, 454, 0]
+M5_41e5173 LAYER city=istanbul mode=endless all=1533
+M5_41e5173 LAYER rooftops=3 other_world=[&"Fx", &"CatShadow", &"Cat"]
+M5_41e5173 LAYER rooftops                        565 draws when hidden  (-968)
+M5_41e5173 LAYER world/Fx                       1539 draws when hidden  (+6)
+M5_41e5173 LAYER world/CatShadow                1534 draws when hidden  (+1)
+M5_41e5173 LAYER world/Cat                      1298 draws when hidden  (-235)
+M5_41e5173 LAYER backdrop                       1233 draws when hidden  (-300)
+M5_41e5173 LAYER hud                            1522 draws when hidden  (-11)
+M5_41e5173 LAYER world (all)                     321 draws when hidden  (-1212)
+M5_41e5173 LAYER per-roof draws (first 4): [337, 251, 384]
+M5_41e5173 LAYER city=paris mode=endless all=1506
+M5_41e5173 LAYER rooftops=3 other_world=[&"Fx", &"CatShadow", &"Cat"]
+M5_41e5173 LAYER rooftops                        538 draws when hidden  (-968)
+M5_41e5173 LAYER world/Fx                       1512 draws when hidden  (+6)
+M5_41e5173 LAYER world/CatShadow                1507 draws when hidden  (+1)
+M5_41e5173 LAYER world/Cat                      1271 draws when hidden  (-235)
+M5_41e5173 LAYER backdrop                       1233 draws when hidden  (-273)
+M5_41e5173 LAYER hud                            1495 draws when hidden  (-11)
+M5_41e5173 LAYER world (all)                     294 draws when hidden  (-1212)
+M5_41e5173 LAYER per-roof draws (first 4): [337, 251, 384]
+RC2 LAYER city=istanbul mode=endless all=5306
+RC2 LAYER rooftops=21 other_world=[&"Fx", &"CatShadow", &"Cat"]
+RC2 LAYER rooftops                       2972 draws when hidden  (-2334)
+RC2 LAYER city ground (all)              2516 draws when hidden  (-2790)
+RC2 LAYER ground/Details                 3678 draws when hidden  (-1628)
+RC2 LAYER ground/Ambient                 4139 draws when hidden  (-1167)
+RC2 LAYER world/Fx                       5301 draws when hidden  (-5)
+RC2 LAYER world/CatShadow                5298 draws when hidden  (-8)
+RC2 LAYER world/Cat                      5287 draws when hidden  (-19)
+RC2 LAYER horizon/istanbul               5298 draws when hidden  (-8)
+RC2 LAYER backdrop                       5153 draws when hidden  (-153)
+RC2 LAYER hud                            5285 draws when hidden  (-21)
+RC2 LAYER world (all)                     164 draws when hidden  (-5142)
+RC2 LAYER per-roof draws (first 4): [339, 266, 336, -1]
+RC2 LAYER city=paris mode=endless all=4733
+RC2 LAYER rooftops=21 other_world=[&"Fx", &"CatShadow", &"Cat"]
+RC2 LAYER rooftops                       3217 draws when hidden  (-1516)
+RC2 LAYER city ground (all)              1695 draws when hidden  (-3038)
+RC2 LAYER ground/Details                 3145 draws when hidden  (-1588)
+RC2 LAYER ground/Ambient                 3276 draws when hidden  (-1457)
+RC2 LAYER world/Fx                       4727 draws when hidden  (-6)
+RC2 LAYER world/CatShadow                4724 draws when hidden  (-9)
+RC2 LAYER world/Cat                      4713 draws when hidden  (-20)
+RC2 LAYER horizon/paris                  4726 draws when hidden  (-7)
+RC2 LAYER backdrop                       4582 draws when hidden  (-151)
+RC2 LAYER hud                            4711 draws when hidden  (-22)
+RC2 LAYER world (all)                     162 draws when hidden  (-4571)
+RC2 LAYER per-roof draws (first 4): [169, 169, 171, -1]
+PROTOTYPE_batching_not_committed LAYER city=istanbul mode=endless all=4283
+PROTOTYPE_batching_not_committed LAYER rooftops=21 other_world=[&"Fx", &"CatShadow", &"Cat"]
+PROTOTYPE_batching_not_committed LAYER rooftops                       2972 draws when hidden  (-1311)
+PROTOTYPE_batching_not_committed LAYER city ground (all)              1493 draws when hidden  (-2790)
+PROTOTYPE_batching_not_committed LAYER ground/Details                 2654 draws when hidden  (-1629)
+PROTOTYPE_batching_not_committed LAYER ground/Ambient                 3115 draws when hidden  (-1168)
+PROTOTYPE_batching_not_committed LAYER world/Fx                       4278 draws when hidden  (-5)
+PROTOTYPE_batching_not_committed LAYER world/CatShadow                4275 draws when hidden  (-8)
+PROTOTYPE_batching_not_committed LAYER world/Cat                      4264 draws when hidden  (-19)
+PROTOTYPE_batching_not_committed LAYER horizon/istanbul               4275 draws when hidden  (-8)
+PROTOTYPE_batching_not_committed LAYER backdrop                       4130 draws when hidden  (-153)
+PROTOTYPE_batching_not_committed LAYER hud                            4262 draws when hidden  (-21)
+PROTOTYPE_batching_not_committed LAYER world (all)                     164 draws when hidden  (-4119)
+PROTOTYPE_batching_not_committed LAYER per-roof draws (first 4): [238, 167, 278, -1]
+PROTOTYPE_batching_not_committed LAYER city=paris mode=endless all=3368
+PROTOTYPE_batching_not_committed LAYER rooftops=21 other_world=[&"Fx", &"CatShadow", &"Cat"]
+PROTOTYPE_batching_not_committed LAYER rooftops                       3217 draws when hidden  (-151)
+PROTOTYPE_batching_not_committed LAYER city ground (all)               330 draws when hidden  (-3038)
+PROTOTYPE_batching_not_committed LAYER ground/Details                 1781 draws when hidden  (-1587)
+PROTOTYPE_batching_not_committed LAYER ground/Ambient                 1912 draws when hidden  (-1456)
+PROTOTYPE_batching_not_committed LAYER world/Fx                       3363 draws when hidden  (-5)
+PROTOTYPE_batching_not_committed LAYER world/CatShadow                3360 draws when hidden  (-8)
+PROTOTYPE_batching_not_committed LAYER world/Cat                      3349 draws when hidden  (-19)
+PROTOTYPE_batching_not_committed LAYER horizon/paris                  3362 draws when hidden  (-6)
+PROTOTYPE_batching_not_committed LAYER backdrop                       3217 draws when hidden  (-151)
+PROTOTYPE_batching_not_committed LAYER hud                            3347 draws when hidden  (-21)
+PROTOTYPE_batching_not_committed LAYER world (all)                     162 draws when hidden  (-3206)
+PROTOTYPE_batching_not_committed LAYER per-roof draws (first 4): [14, 24, 14, -1]
+
+=== Android: godot --headless --export-debug "Android Local" ===
+package: name='com.ismailalibegovic.krovovi' versionCode='7' versionName='1.0.0-rc2' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.VIBRATE'
+native-code: 'arm64-v8a' 'x86_64'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+size: 63047287 bytes; krovovi-*.cfg inside: 0
+
+=== iOS: godot --headless --export-debug iOS (project.pbxproj) ===
+MARKETING_VERSION = 1.0.0; CURRENT_PROJECT_VERSION = 7; PRODUCT_BUNDLE_IDENTIFIER = com.ismailalibegovic.krovovi (unsigned)
+
+=== Web: tools/build_web.sh ===
+8351756 builds/web/index.pck
+32012415 builds/web/index.wasm
+index.wasm md5 3f89e6c36fcfc44fc2744a6a156f0e54 (same as RC1: 3f89e6c36fcfc44fc2744a6a156f0e54)

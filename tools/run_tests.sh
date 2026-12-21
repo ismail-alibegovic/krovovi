@@ -22,12 +22,19 @@ if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
 fi
 
 # Headless Godot 4.8 prints harmless "Stack underflow!" shutdown noise; drop it.
+# Exit leaks ("resources still in use", "ObjectDB instances") are no longer
+# filtered: tests quit through tests/test_exit.gd, so any such line is real.
 run_headless() {
 	"$GODOT_BIN" --headless --path . "$@" 2>&1 \
-		| grep -v -e "Stack underflow" -e "exit_function" -e "resources still in use" -e "ObjectDB instances"
+		| grep -v -e "Stack underflow" -e "exit_function"
 }
 
 STATUS=0
+
+# Refresh imports and the global class cache first: on a fresh clone (or after a
+# new class_name script) a stale cache makes scenes fail to load and hang.
+echo "==> Import"
+"$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || { echo "    import failed"; STATUS=1; }
 
 echo "==> Unit tests"
 UNIT_OUT="$(run_headless res://tests/test_runner.tscn | grep -E "^[0-9]+ tests, [0-9]+ passed" | tail -n 1)" || STATUS=1
@@ -58,6 +65,36 @@ echo "==> Ranked replay parity"
 RANKED_OUT="$(run_headless --fixed-fps 60 res://tests/ranked_integration.tscn)" || STATUS=1
 echo "$RANKED_OUT" | grep -E "RANKED_INTEGRATION|SCRIPT ERROR|ERROR:"
 echo "$RANKED_OUT" | grep -E -q "RANKED_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> All six cats: key poses through real jumps (fixed 60 FPS)"
+CAT_OUT="$(run_headless --fixed-fps 60 res://tests/cat_integration.tscn)" || STATUS=1
+echo "$CAT_OUT" | grep -E "CAT_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$CAT_OUT" | grep -E -q "CAT_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Charge timing through Game and input (controlled clock, deterministic)"
+TIMING_OUT="$(run_headless --fixed-fps 60 res://tests/charge_timing.tscn)" || STATUS=1
+echo "$TIMING_OUT" | grep -E "CHARGE_TIMING|SCRIPT ERROR|ERROR:"
+echo "$TIMING_OUT" | grep -E -q "CHARGE_TIMING: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Charge clock under long frames and stalls (real wall clock)"
+CLOCK_OUT="$(run_headless --fixed-fps 60 res://tests/charge_clock.tscn)" || STATUS=1
+echo "$CLOCK_OUT" | grep -E "CHARGE_CLOCK|SCRIPT ERROR|ERROR:"
+echo "$CLOCK_OUT" | grep -E -q "CHARGE_CLOCK: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Charge on the real engine loop with real input (no --fixed-fps)"
+REALTIME_OUT="$(run_headless --max-fps 60 res://tests/charge_realtime.tscn)" || STATUS=1
+echo "$REALTIME_OUT" | grep -E "CHARGE_REALTIME|SCRIPT ERROR|ERROR:"
+echo "$REALTIME_OUT" | grep -E -q "CHARGE_REALTIME: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Web E2E probe: landing window agrees with the game (controlled clock)"
+PROBE_OUT="$(run_headless --fixed-fps 60 res://tests/e2e_probe_check.tscn)" || STATUS=1
+echo "$PROBE_OUT" | grep -E "E2E_PROBE_CHECK|SCRIPT ERROR|ERROR:"
+echo "$PROBE_OUT" | grep -E -q "E2E_PROBE_CHECK: [0-9]+ checks, 0 failed" || STATUS=1
+
+echo "==> Decor lifecycle and Endless streaming stability (fixed 60 FPS)"
+DECOR_OUT="$(run_headless --fixed-fps 60 res://tests/decor_lifecycle.tscn)" || STATUS=1
+echo "$DECOR_OUT" | grep -E "DECOR_LIFECYCLE|STREAM|FAIL|SCRIPT ERROR"
+echo "$DECOR_OUT" | grep -E -q "DECOR_LIFECYCLE: [0-9]+ checks, 0 failed" || STATUS=1
 
 echo "==> Monetization offline mock"
 MONETIZATION_OUT="$(run_headless --fixed-fps 60 res://tests/monetization_qa.tscn)" || STATUS=1

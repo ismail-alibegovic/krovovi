@@ -16,6 +16,8 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/unit/test_frame_rate.gd",
 	"res://tests/unit/test_save_data.gd",
 	"res://tests/unit/test_localization.gd",
+	"res://tests/unit/test_cat_art.gd",
+	"res://tests/unit/test_charge_timer.gd",
 ]
 const REPORT_PATH := "res://tests/reports/last_run.txt"
 
@@ -24,7 +26,7 @@ func _ready() -> void:
 	# Let autoloads finish _ready before tests touch them.
 	await get_tree().process_frame
 	var exit_code := _run_all()
-	get_tree().quit(exit_code)
+	TestExit.quit(self, exit_code)
 
 
 func _run_all() -> int:

@@ -215,4 +215,4 @@ func _run() -> void:
 	main.queue_free()
 	await get_tree().process_frame
 	print("MONETIZATION_QA: %d checks, %d failed" % [checks,failures])
-	get_tree().quit(0 if failures==0 else 1)
+	TestExit.quit(self, 0 if failures==0 else 1)
