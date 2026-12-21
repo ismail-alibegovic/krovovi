@@ -185,6 +185,8 @@
 	"achievement.warm_threads.name": "Warm Threads",
 	"achievement.warm_threads.desc": "Unlock the second scarf.",
 	"online.heading": "Verified online",
+	"online.email": "Email",
+	"online.password": "Password",
 	"online.guest": "Continue as guest",
 	"online.logout": "Sign out",
 	"online.login": "Sign in",

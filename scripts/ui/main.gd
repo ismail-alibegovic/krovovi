@@ -11,9 +11,13 @@ const PAUSE_SCENE := preload("res://scenes/ui/pause_menu.tscn")
 const GAME_OVER_SCENE := preload("res://scenes/ui/game_over_screen.tscn")
 const COMPLETE_SCENE := preload("res://scenes/ui/completion_screen.tscn")
 const SARAJEVO_HORIZON := preload("res://scripts/gameplay/sarajevo_horizon.gd")
+const CITY_SKYLINE := preload("res://scripts/gameplay/city_skyline.gd")
 
 var backdrop: Backdrop
 var sarajevo_horizon: Node2D
+## Decorative far horizons, one per city, all children of the Backdrop. Only
+## the active city's horizon is ever visible (see _sync_city_horizon).
+var city_horizons: Dictionary = {}
 var game: Game
 var hud: Hud
 var menu: MainMenu
@@ -49,6 +53,7 @@ func _ready() -> void:
 	sarajevo_horizon.name = "SarajevoHorizon"
 	sarajevo_horizon.visible = false
 	backdrop.add_child(sarajevo_horizon)
+	city_horizons["sarajevo"] = sarajevo_horizon
 
 	game = GAME_SCENE.instantiate() as Game
 	game.name = "Game"
@@ -140,6 +145,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_setup_web_focus()
+	E2EProbe.attach(self)
 	# Fade the menu in from the midnight boot colour.
 	fade.visible = true
 	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 1.0)
@@ -294,7 +300,7 @@ func _start_run(instant: bool = false) -> void:
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
-	_sync_sarajevo_horizon()
+	_sync_city_horizon()
 	if not instant:
 		await _fade_to(0.0, 0.36)
 	_busy = false
@@ -311,7 +317,7 @@ func _show_menu() -> void:
 	await _fade_to(1.0, 0.22)
 	game.stop_run()
 	game.visible = false
-	_sync_sarajevo_horizon()
+	_sync_city_horizon()
 	hud.visible = false
 	pause_menu.close_immediately()
 	game_over.close_immediately()
@@ -324,13 +330,46 @@ func _show_menu() -> void:
 	_pause_after_transition = false
 
 
-func _sync_sarajevo_horizon() -> void:
+func _sync_city_horizon() -> void:
 	if not is_instance_valid(sarajevo_horizon):
 		return
-	var active := game != null and game.visible and game.route_id in ["main", "endless"] and game.city_id == "sarajevo" and game.sarajevo_ground_enabled
-	sarajevo_horizon.visible = active
+	var active := game != null and game.city_decor_active()
+	if game != null and not active:
+		# Same lifecycle as the horizon: no decor kept alive behind the menu.
+		game.release_city_decor()
+	var city := game.city_id if active else ""
+	if active and not city_horizons.has(city):
+		var skyline: Node2D = CITY_SKYLINE.new()
+		skyline.city = city
+		skyline.name = city.capitalize() + "Horizon"
+		skyline.visible = false
+		backdrop.add_child(skyline)
+		city_horizons[city] = skyline
+	for id: String in city_horizons:
+		var node: Node2D = city_horizons[id]
+		if is_instance_valid(node):
+			node.visible = id == city
 	if backdrop != null:
 		backdrop.set_sky_fade(active)
+	if game != null:
+		game.decor_horizon_top = Backdrop.DECOR_HORIZON - Backdrop.DECOR_BAND
+		game.decor_horizon_solid = Backdrop.DECOR_HORIZON + Backdrop.DECOR_BAND
+		var ground := game.city_ground()
+		if ground != null:
+			ground.set_horizon(game.decor_horizon_top, game.decor_horizon_solid)
+
+
+## The horizon node for the given city (created lazily), or null.
+func city_horizon(id: String) -> Node2D:
+	var node: Node2D = city_horizons.get(id)
+	return node if is_instance_valid(node) else null
+
+
+func city_horizon_visible() -> bool:
+	for node: Node2D in city_horizons.values():
+		if is_instance_valid(node) and node.visible:
+			return true
+	return false
 
 
 func _fade_to(alpha: float, duration: float) -> void:

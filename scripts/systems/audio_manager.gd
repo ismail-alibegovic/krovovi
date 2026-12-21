@@ -241,6 +241,15 @@ func stop_gameplay_loops() -> void:
 	stop_air()
 
 
+## Stops every stream. The audio server releases playbacks on its mixing
+## thread, so callers that quit right after should wait a few frames
+## (see tests/test_exit.gd).
+func silence() -> void:
+	for p: AudioStreamPlayer in _pool + [_music, _charge, _air]:
+		if is_instance_valid(p):
+			p.stop()
+
+
 # ---------------------------------------------------------------------------
 # Optional haptics (Android / native mobile; silently ignored elsewhere)
 # ---------------------------------------------------------------------------

@@ -86,5 +86,19 @@ PASS  test_localization.gd :: test_placeholder_formatting
 PASS  test_localization.gd :: test_supported_languages
 PASS  test_localization.gd :: test_unknown_key_falls_back_to_key
 PASS  test_localization.gd :: test_unsupported_language_is_rejected
+PASS  test_cat_art.gd :: test_derived_coats_keep_the_ginger_silhouette
+PASS  test_cat_art.gd :: test_every_cat_has_a_full_pose_set
+PASS  test_cat_art.gd :: test_every_state_shows_a_painted_pose
+PASS  test_charge_timer.gd :: test_engine_time_only_ignores_the_wall_clock
+PASS  test_charge_timer.gd :: test_hold_clamps_at_max_charge
+PASS  test_charge_timer.gd :: test_jittered_frames_never_change_the_hold
+PASS  test_charge_timer.gd :: test_long_frame_before_the_press
+PASS  test_charge_timer.gd :: test_multiple_stalls_are_each_counted_once
+PASS  test_charge_timer.gd :: test_release_before_any_tick_holds_nothing
+PASS  test_charge_timer.gd :: test_stall_mid_hold_over_the_cap_uses_the_wall_twin
+PASS  test_charge_timer.gd :: test_stall_mid_hold_under_the_cap_is_counted_by_its_delta
+PASS  test_charge_timer.gd :: test_stall_right_before_release_is_counted
+PASS  test_charge_timer.gd :: test_stall_threshold_is_two_and_a_half_frames
+PASS  test_charge_timer.gd :: test_steady_frame_rates_keep_the_shipped_hold
 
-88 tests, 88 passed, 0 failed, 31202 assertions, 427 ms
+102 tests, 102 passed, 0 failed, 32280 assertions, 1358 ms

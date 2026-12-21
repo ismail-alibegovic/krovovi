@@ -105,3 +105,31 @@ static func label(text: String, font: Font, size: int, color: Color, align: int 
 		l.add_theme_color_override("font_outline_color", Pal.with_alpha(Pal.DEEP_NAVY, 0.85))
 		l.add_theme_constant_override("outline_size", outline)
 	return l
+
+
+## Styles a text field to match the card buttons: navy well, soft lavender rim
+## that turns amber on focus, cream text and a muted placeholder. The box is
+## drawn 6 px inside the control, like SoftButton's body, so fields and buttons
+## of the same height line up in rows and columns.
+static func field(e: LineEdit, size: int = 22, min_height: float = 61.0) -> LineEdit:
+	e.add_theme_font_override("font", ui_medium())
+	e.add_theme_font_size_override("font_size", size)
+	e.custom_minimum_size.y = min_height
+	e.add_theme_color_override("font_color", Pal.CREAM)
+	e.add_theme_color_override("font_placeholder_color", Pal.with_alpha(Pal.LAVENDER.lerp(Pal.CREAM, 0.3), 0.75))
+	e.add_theme_color_override("caret_color", Pal.AMBER)
+	e.add_theme_color_override("selection_color", Pal.with_alpha(Pal.AMBER, 0.35))
+	for state in ["normal", "focus", "read_only"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Pal.with_alpha(Pal.DEEP_NAVY, 0.82)
+		box.border_color = Pal.with_alpha(Pal.AMBER, 0.85) if state == "focus" else Pal.with_alpha(Pal.LAVENDER, 0.55)
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(int(min_height * 0.5 - 6.0))
+		box.set_expand_margin_all(-6.0)
+		box.content_margin_left = 24
+		box.content_margin_right = 24
+		box.content_margin_top = 6
+		box.content_margin_bottom = 6
+		box.anti_aliasing = true
+		e.add_theme_stylebox_override(state, box)
+	return e

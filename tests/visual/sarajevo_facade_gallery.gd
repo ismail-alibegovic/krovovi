@@ -43,8 +43,8 @@ func _run() -> void:
 		var frame := get_viewport().get_texture().get_image()
 		var error := frame.save_png(folder.path_join(str(entry[2]) + ".png"))
 		if error != OK:
-			get_tree().quit(1)
+			TestExit.quit(self, 1)
 			return
 		remove_child(roof)
 		roof.queue_free()
-	get_tree().quit()
+	TestExit.quit(self)

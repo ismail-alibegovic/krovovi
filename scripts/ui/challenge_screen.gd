@@ -54,11 +54,9 @@ func _build_content() -> void:
 	var friend_row := HBoxContainer.new()
 	friend_row.add_theme_constant_override("separation", 8)
 	_challenge.add_child(friend_row)
-	_friend = LineEdit.new()
+	_friend = Typo.field(LineEdit.new(), 24)
 	_friend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_friend.max_length = 15
-	_friend.add_theme_font_override("font", Typo.ui_medium())
-	_friend.add_theme_font_size_override("font_size", 24)
 	_friend.text_changed.connect(func(_v): _refresh_friend())
 	friend_row.add_child(_friend)
 	_friend_button = _tab_button()
