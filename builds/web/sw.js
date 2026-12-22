@@ -8,7 +8,7 @@
  * The two engine files (index.wasm, index.pck) are warmed right after
  * activation without blocking anything; runtime caching catches them as well
  * whenever the page requests them through an active worker. */
-const BUILD = 'c4ec9a029d7f';
+const BUILD = '7f3604746e0c';
 const CACHE = 'krovovi-' + BUILD;
 const SHELL = [
   './',

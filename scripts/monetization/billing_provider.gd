@@ -66,7 +66,7 @@ func purchase(sku: String) -> bool:
 				_ios.call("purchase", {"product_id": store_id})
 				return true
 		"web":
-			var bridge: Variant = JavaScriptBridge.get_interface("KrovoviBilling")
+			var bridge: Variant = _js_interface("KrovoviBilling")
 			if bridge != null:
 				bridge.purchase(sku, store_id, _js_buy_cb)
 				return true
@@ -89,7 +89,7 @@ func restore() -> bool:
 				_ios.call("restore_purchases")
 				return true
 		"web":
-			var bridge: Variant = JavaScriptBridge.get_interface("KrovoviBilling")
+			var bridge: Variant = _js_interface("KrovoviBilling")
 			if bridge != null:
 				bridge.restore(_js_restore_cb)
 				return true
@@ -237,8 +237,22 @@ func _process(_delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Web Checkout Bridge (window.KrovoviBilling)
 # ---------------------------------------------------------------------------
+## Returns a browser global interface or null when it is not defined.
+## JavaScriptBridge.get_interface() logs an engine error for unknown names,
+## so probe with eval first; builds without the optional bridge stay quiet.
+static func _js_interface(global_name: String) -> Variant:
+	if not OS.has_feature("web"):
+		return null
+	var quoted := JSON.stringify(global_name)
+	var expr := "typeof window[%s] !== 'undefined' && window[%s] !== null" % [quoted, quoted]
+	var present: Variant = JavaScriptBridge.eval(expr, true)
+	if not bool(present):
+		return null
+	return JavaScriptBridge.get_interface(global_name)
+
+
 func _init_web_billing() -> bool:
-	var bridge: Variant = JavaScriptBridge.get_interface("KrovoviBilling")
+	var bridge: Variant = _js_interface("KrovoviBilling")
 	if bridge == null:
 		return false
 	backend = "web"

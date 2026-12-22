@@ -10,6 +10,10 @@ var _bridge: Variant = null
 func _ready() -> void:
 	if not OS.has_feature("web"):
 		return
+	# get_interface() logs an engine error for missing globals; probe first.
+	var present: Variant = JavaScriptBridge.eval("typeof window.KrovoviAds !== 'undefined' && window.KrovoviAds !== null", true)
+	if not bool(present):
+		return
 	_bridge = JavaScriptBridge.get_interface("KrovoviAds")
 	if _bridge == null:
 		return
