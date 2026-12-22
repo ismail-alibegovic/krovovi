@@ -47,10 +47,24 @@ HEAD_META = """\t\t<meta charset="utf-8">
 \tif (!('serviceWorker' in navigator)) return;
 \tif (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
 \twindow.addEventListener('load', function () {
-\t\tnavigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-\t\t\tfunction warm(worker) { if (worker) worker.postMessage({ type: 'warm' }); }
-\t\t\twarm(reg.active);
-\t\t\tnavigator.serviceWorker.ready.then(function (ready) { warm(ready.active); }).catch(function () {});
+\t\tnavigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function () {
+\t\t\treturn navigator.serviceWorker.ready;
+\t\t}).then(function () {
+\t\t\treturn caches.keys();
+\t\t}).then(function (keys) {
+\t\t\tvar name = keys.filter(function (k) { return k.indexOf('krovovi-') === 0; })[0];
+\t\t\tif (!name) return null;
+\t\t\treturn caches.open(name).then(function (cache) {
+\t\t\t\treturn Promise.all(['index.wasm', 'index.pck'].map(function (url) {
+\t\t\t\t\treturn cache.match(url).then(function (hit) {
+\t\t\t\t\t\tif (hit) return null;
+\t\t\t\t\t\treturn fetch(url, { cache: 'force-cache' }).then(function (response) {
+\t\t\t\t\t\t\tif (response && response.ok) return cache.put(url, response);
+\t\t\t\t\t\t\treturn null;
+\t\t\t\t\t\t});
+\t\t\t\t\t});
+\t\t\t\t}));
+\t\t\t});
 \t\t}).catch(function () {});
 \t});
 })();

@@ -25,10 +25,24 @@
 	if (!('serviceWorker' in navigator)) return;
 	if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
 	window.addEventListener('load', function () {
-		navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-			function warm(worker) { if (worker) worker.postMessage({ type: 'warm' }); }
-			warm(reg.active);
-			navigator.serviceWorker.ready.then(function (ready) { warm(ready.active); }).catch(function () {});
+		navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function () {
+			return navigator.serviceWorker.ready;
+		}).then(function () {
+			return caches.keys();
+		}).then(function (keys) {
+			var name = keys.filter(function (k) { return k.indexOf('krovovi-') === 0; })[0];
+			if (!name) return null;
+			return caches.open(name).then(function (cache) {
+				return Promise.all(['index.wasm', 'index.pck'].map(function (url) {
+					return cache.match(url).then(function (hit) {
+						if (hit) return null;
+						return fetch(url, { cache: 'force-cache' }).then(function (response) {
+							if (response && response.ok) return cache.put(url, response);
+							return null;
+						});
+					});
+				}));
+			});
 		}).catch(function () {});
 	});
 })();
