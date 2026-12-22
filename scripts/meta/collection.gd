@@ -2,6 +2,8 @@ extends Node
 ## Shared offline inventory, separated from the pre-M2 score save.
 signal changed
 var ledger := ProgressionStore.new()
+## Session-only 1-run free cosmetic/city trials granted via Rewarded Ad.
+var trial_overrides: Dictionary = {}
 
 
 func _ready() -> void:
@@ -11,9 +13,32 @@ func _ready() -> void:
 		int(Save.get_value("route_completions")), int(Save.get_value("bonus_route_completions")))
 
 
-
 func selected(group: String) -> String:
 	return ledger.chosen(group)
+
+
+## Returns an active 1-run trial override if set, otherwise the owned selection.
+func active_selection(group: String) -> String:
+	if trial_overrides.has(group):
+		var item := str(trial_overrides[group])
+		if CollectionCatalog.price(group, item) >= 0:
+			return item
+	return selected(group)
+
+
+func set_trial(group: String, item: String) -> bool:
+	if CollectionCatalog.price(group, item) < 0:
+		return false
+	trial_overrides[group] = item
+	changed.emit()
+	return true
+
+
+func consume_trials() -> void:
+	if trial_overrides.is_empty():
+		return
+	trial_overrides.clear()
+	changed.emit()
 
 
 func balance() -> int:
@@ -31,14 +56,57 @@ func settle(run: int, roofs: int, triples: int) -> int:
 	return earned
 
 
+func grant_coins(amount: int, tx_key: String = "") -> int:
+	var granted := ledger.grant_coins(amount, tx_key)
+	if granted > 0:
+		changed.emit()
+	return granted
+
+
+func spend_coins(amount: int) -> bool:
+	if not ledger.spend_coins(amount):
+		return false
+	changed.emit()
+	return true
+
+
+func grant_item(group: String, item: String, auto_equip: bool = false) -> bool:
+	if not ledger.grant_item(group, item, auto_equip):
+		return false
+	changed.emit()
+	return true
+
+
+func apply_purchase(receipt_id: String, sku: String, status: String, coins_bonus: int = 0, unlock_items: Array = [], entitlements: Array = []) -> bool:
+	if not ledger.apply_purchase(receipt_id, sku, status, coins_bonus, unlock_items, entitlements):
+		return false
+	changed.emit()
+	return true
+
+
+func has_entitlement(entitlement: String) -> bool:
+	return ledger.has_entitlement(entitlement)
+
+
+func has_all_chapters_pass() -> bool:
+	return has_entitlement("city_pack") or has_entitlement("founder_bundle")
+
+
+func is_ad_free() -> bool:
+	return has_entitlement("remove_interstitial") or has_entitlement("starter_pack") or has_entitlement("founder_bundle")
+
+
 func choose(group: String, item: String, purchase: bool = false) -> bool:
 	if not ledger.choose(group, item, purchase):
 		return false
 	changed.emit()
 	return true
 
+
 func finish(run: int, summary: Dictionary, now: int) -> Dictionary:
 	var result := ledger.finish(run, summary, now)
+	if int(result.get("total", 0)) > 0:
+		changed.emit()
 	return result
 
 

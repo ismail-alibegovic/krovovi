@@ -196,6 +196,21 @@ func play_landing(perfect: bool) -> void:
 	play_sfx("landing", 0.06, -1.0, 1.0 if perfect else 0.94)
 
 
+## Musical ascending pentatonic progression for consecutive perfect landings.
+func play_perfect_streak(consecutive: int) -> void:
+	const SCALE := [1.0, 1.059, 1.122, 1.189, 1.26, 1.335, 1.414, 1.498]
+	var idx := clampi(consecutive - 1, 0, SCALE.size() - 1)
+	play_sfx("perfect", 0.015, -1.5, SCALE[idx])
+
+
+func play_coin_gain() -> void:
+	play_sfx("ui_confirm", 0.02, -3.5, 1.28)
+
+
+func play_unlock() -> void:
+	play_sfx("perfect_combo", 0.01, -2.5, 1.08)
+
+
 # ---------------------------------------------------------------------------
 # Charge & air loops
 # ---------------------------------------------------------------------------

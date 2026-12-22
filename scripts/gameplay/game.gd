@@ -13,6 +13,7 @@ signal progress_changed(jumps: int, total_jumps: int, perfects: int)
 signal perfect_feedback(streak_count: int, bonus: int)
 signal hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: String)
 signal run_ended(kind: String, summary: Dictionary)
+signal achievement_unlocked(achievement_id: String)
 
 enum State { IDLE, CHARGING, AIRBORNE, LANDING, PERFECT, TEETER, FALLING, CELEBRATING }
 
@@ -52,6 +53,7 @@ var _start_week := -1
 var _run_started_at := 0
 var _run_cat := "black"
 var _run_scarf := "dusk"
+var _run_trail := "none"
 var ranked_ticket: Dictionary = {}
 var assisted := false
 var revive_context := ""
@@ -246,11 +248,12 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 			_challenge_total = RankedReplay.MAX_INPUTS
 
 	_failure_reason = ""
-	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.selected("city") if route_id == "endless" else "sarajevo")
+	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.active_selection("city") if route_id == "endless" else "sarajevo")
 	if route_id == "journey":
 		city_id = journey_level.city
-	_run_cat = Collection.selected("cat")
-	_run_scarf = Collection.selected("scarf")
+	_run_cat = Collection.selected("cat") if not ranked_ticket.is_empty() else Collection.active_selection("cat")
+	_run_scarf = Collection.selected("scarf") if not ranked_ticket.is_empty() else Collection.active_selection("scarf")
+	_run_trail = Collection.selected("trail") if not ranked_ticket.is_empty() else Collection.active_selection("trail")
 	cat.set_costume(_run_cat, _run_scarf)
 	_collection_run = Collection.reserve_run() if route_id != "friend" else 0
 	_clear_world()
@@ -763,6 +766,7 @@ func _abort_charge() -> void:
 	Audio.stop_charge()
 	_hold = 0.0
 	_charge_ratio = 0.0
+	fx.set_charge_ring(false)
 	cat.set_charge(0.0)
 	cat.set_state(Cat.State.IDLE)
 	state = State.IDLE
@@ -833,6 +837,7 @@ func _launch_jump() -> void:
 	state = State.AIRBORNE
 	_pending_press = false
 	state_time = 0.0
+	fx.set_charge_ring(false)
 	cat.set_charge(0.0)
 	cat.flight_progress = 0.0
 	cat.set_state(Cat.State.TAKEOFF)
@@ -857,6 +862,7 @@ func _update_airborne(delta: float) -> void:
 	shadow.position = Iso.project(ground, surface)
 	shadow.amount = clampf(1.0 - z / (_flight_apex * 1.9), 0.22, 1.0)
 	shadow.foot_scale = clampf(1.0 - z * 0.16, 0.5, 1.0)
+	fx.trail_step(cat.position, _run_trail, score.consecutive, delta)
 	if cat.state == Cat.State.TAKEOFF and _flight_t > 0.08:
 		cat.set_state(Cat.State.AIRBORNE)
 	if _flight_t >= _flight_time:
@@ -909,11 +915,16 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var bonus := 0
 	var streak_count := 0
 
+	var outcome := score.register_landing(perfect)
+	gained = int(outcome["gained"])
+	bonus = int(outcome["bonus"])
 	if perfect:
+		streak_count = score.consecutive
 		state = State.PERFECT
 		cat.set_state(Cat.State.PERFECT)
 		Audio.play_landing(true)
-		Audio.play_sfx("perfect", 0.03, -2.0)
+		Audio.play_perfect_streak(score.consecutive)
+		camera.pulse(1.35 if bonus > 0 else 1.0)
 		fx.dust(feet, 1.0)
 		fx.perfect(feet + Vector2(0, -8))
 	else:
@@ -922,16 +933,12 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		Audio.play_landing(false)
 		fx.dust(feet, 0.8)
 
-	var outcome := score.register_landing(perfect)
-	gained = int(outcome["gained"])
-	bonus = int(outcome["bonus"])
-	if perfect:
-		streak_count = int(outcome["streak_before"]) + 1
 	var gain_text := Loc.t("feedback.gain", [gained])
 	fx.popup(gain_text, feet + Vector2(0.0, -52.0), Pal.AMBER if perfect else Pal.CREAM, 34 if perfect else 28)
 	if bonus > 0:
 		Audio.play_sfx("perfect_combo", 0.02, -1.0)
 		fx.bonus_confetti(feet + Vector2(0.0, -16.0))
+		fx.fever_burst(feet + Vector2(0.0, -8.0), maxi(1, score.consecutive / 3))
 		fx.popup(Loc.t("feedback.gain", [bonus]), feet + Vector2(74.0, -78.0), Pal.CREAM, 30, 0.12)
 	Audio.haptic("perfect" if perfect else "landing")
 
@@ -1063,6 +1070,7 @@ func _update_charge(delta: float) -> void:
 	_hold = charge_timer.tick(delta)
 	_charge_ratio = tuning.charge_ratio(_hold)
 	cat.set_charge(_charge_ratio)
+	fx.set_charge_ring(true, Iso.project(current_ground, _current_elevation()), _charge_ratio)
 	Audio.update_charge(_charge_ratio)
 	if _charge_ratio >= 0.999 and not _full_announced:
 		_full_announced = true
@@ -1108,7 +1116,7 @@ func _update_falling(delta: float) -> void:
 
 
 func can_revive(context: String) -> bool:
-	return not _active and state == State.FALLING and not assisted and route_id == "endless" and ranked_ticket.is_empty() and index > 0 and not context.is_empty() and context == revive_context
+	return not _active and state == State.FALLING and not assisted and route_id in ["endless", "journey"] and ranked_ticket.is_empty() and index > 0 and not context.is_empty() and context == revive_context
 
 
 func revive_practice(context: String) -> bool:
@@ -1116,7 +1124,8 @@ func revive_practice(context: String) -> bool:
 		return false
 	revive_context = ""
 	assisted = true
-	_best_at_start = int(Save.get_value("assisted_best_score"))
+	if route_id == "endless":
+		_best_at_start = int(Save.get_value("assisted_best_score"))
 	score.streak = 0
 	score.consecutive = 0
 	_failure_reason = ""
@@ -1147,6 +1156,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	_pending_press = false
 	input.set_enabled(false)
 	Audio.stop_gameplay_loops()
+	fx.set_charge_ring(false)
 	_cam_pending = -1.0
 	var completed := kind == "complete"
 	var is_legacy_mode := not assisted and route_id in ["main", "bonus", "endless"]
@@ -1163,13 +1173,13 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		summary["ruleset"] = EndlessCourse.RULESET
 		summary["period"] = _challenge_id
 	summary["assisted"] = assisted
-	if assisted and score.score > _best_at_start and kind == "fall":
+	if assisted and route_id == "endless" and score.score > _best_at_start and kind == "fall":
 		Save.set_value("assisted_best_score",score.score)
-	var grants := Collection.finish(_collection_run if not assisted else 0, {
+	var grants := Collection.finish(_collection_run if (not assisted or (route_id == "journey" and completed)) else 0, {
 		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
 		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
 	}, int(Time.get_unix_time_from_system()))
-	if route_id == "journey" and not assisted and kind in ["complete", "fall"]:
+	if route_id == "journey" and kind in ["complete", "fall"]:
 		journey_result = Collection.record_journey(journey_level, {
 			"completed": completed, "score": score.score, "perfects": score.perfects, "streak": score.best_streak,
 		})
@@ -1184,13 +1194,17 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	summary["base_coins"] = int(grants.get("base", 0))
 	summary["challenge_reward"] = int(grants.get("daily", 0))
 	summary["grants"] = grants
-	if kind == "fall" and not assisted and route_id == "endless" and ranked_ticket.is_empty() and index > 0:
+	if kind == "fall" and not assisted and route_id in ["endless", "journey"] and ranked_ticket.is_empty() and index > 0:
 		revive_context = Online.uid_request_id()
 	else:
 		revive_context = ""
+	if revive_context.is_empty():
+		Collection.consume_trials()
 	if not assisted and not ranked_ticket.is_empty() and kind in ["fall","complete"]:
 		Online.submit_replay(ranked_ticket, ranked_inputs)
 	if emit_signal:
+		for ach_id: Variant in grants.get("new_achievements", []):
+			achievement_unlocked.emit(str(ach_id))
 		_refresh_hints()
 		run_ended.emit(kind, summary)
 

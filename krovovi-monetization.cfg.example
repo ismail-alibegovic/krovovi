@@ -1,0 +1,31 @@
+; Copy to res://krovovi-monetization.cfg before exporting a monetized build.
+; Never commit real publisher secrets. Ad Unit IDs are public client identifiers.
+
+[commerce]
+enabled=true
+shop_enabled=true
+; "auto" picks AdMob on Android/iOS, Web H5 bridge on Web. Use "sandbox" for local QA.
+provider="auto"
+; "auto" picks Google Play Billing / Apple StoreKit / Web Checkout. Use "sandbox" for local QA.
+billing="auto"
+; Cohort "A" = rewarded only; "B" = rewarded + natural-break interstitials (120s floor);
+; "C" = rewarded + gentler interstitials (180s floor).
+cohort="B"
+rewarded=true
+interstitials=true
+free_rounds=5
+min_session_ms=300000
+cooldown_ms=150000
+max_interstitials=2
+min_after_reward_ms=180000
+max_ads=5
+
+[admob]
+; Replace with your live Google AdMob unit IDs for release builds.
+; Debug builds always fall back to Google's official sample test units.
+android_rewarded=""
+android_interstitial=""
+ios_rewarded=""
+ios_interstitial=""
+; Set true only if targeting Google Play Families / Apple Kids categories.
+child_directed=false

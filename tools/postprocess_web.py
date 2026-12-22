@@ -42,6 +42,7 @@ HEAD_META = """\t\t<meta charset="utf-8">
 \t\t<link rel="icon" type="image/png" href="index.icon.png">
 \t\t<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
 \t\t<title>KROVOVI — ROOFTOPS</title>
+\t\t<script src="monetization_bridge.js"></script>
 \t\t<script>
 (function () {
 \tif (!('serviceWorker' in navigator)) return;

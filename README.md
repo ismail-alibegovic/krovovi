@@ -56,10 +56,9 @@ jump count and perfect landings alongside the score at the end of a run.
 See the [1.0 design and release gates](docs/KROVOVI-1.0.md) and the
 [Endless playtest evidence](docs/ENDLESS.md).
 
-### Collection
+### Collection, Trails & Daily Rewards
 
-Preview three city themes, six cat coats and two scarves. Coins come from playing Endless, not watching ads or paying.
-Sarajevo is free and remains the home of Classic. See
+Preview three city themes, six cat coats, seven luxury scarves and five animated jump trails (`Classic Air`, `Amber Sparks`, `Moonlight Stardust`, `Rose Petals`, `Royal Gold Ribbon`). Earn coins across Endless, Journey, Classic, Bonus, Daily/Weekly challenges, achievements, and the **7-Day Daily Gift** streak. Sarajevo is free and remains the home of Classic. See
 [the M2 collection, save design and screenshot comparison](docs/COLLECTION.md).
 
 ### Challenges and sharing
@@ -74,11 +73,13 @@ The game is offline by default. [M4 setup and QA](docs/online/M4.md) describes
 private test configuration, server-verified replays, cloud backup and scores.
 No privileged keys belong in game builds.
 
-### Private monetization QA
+### Commercial Monetization (Ads & In-App Purchases)
 
-[The M5 mock build and native checklist](docs/online/M5.md) explain optional
-test-only continuation after a natural loss. Normal builds stay ad-free; an
-assisted continuation does not change the regular record or grant more coins.
+KROVOVI ships with a full hybrid monetization stack ready for **Google Play**, **Apple App Store**, and **Web** (AdSense H5 Games Ads, Poki, CrazyGames, Web Checkout):
+- **Shop & 8 IAP SKUs:** Starter Pack ($1.99), Remove Break Ads ($2.99), Grand Tour Pass ($2.99), Royal Cat Wardrobe ($3.99), Founder's Complete Edition ($7.99), and three Coin Packs ($0.99 / $2.99 / $6.99) with persistent entitlements and purchase restoration.
+- **Opt-In Rewarded Video Placements:** Second Chance Continue (Endless & Journey), 2× Run Coins, 2× Daily Gift, Lucky Lantern Free Coins (+25 coins, 5/day), and Free 1-Run Cosmetic Trials.
+- **Respectful Natural-Break Interstitials:** Strictly paced (first 5 rounds & 5 minutes free, 120s+ cooldown, 180s grace after rewarded video) and permanently removed by Starter Pack, Remove Ads, or Founder's Edition.
+- See [docs/MONETIZATION_LAUNCH.md](docs/MONETIZATION_LAUNCH.md) for the step-by-step live store & ad setup guide, and [docs/online/M5.md](docs/online/M5.md) for QA harness details.
 
 ### Controls
 

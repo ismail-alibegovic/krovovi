@@ -1,7 +1,10 @@
 class_name CollectionScreen
 extends ModalOverlay
 
-const GROUPS := ["city", "cat", "scarf"]
+signal shop_requested
+signal trial_requested(group: String, item: String)
+
+const GROUPS := ["city", "cat", "scarf", "trail"]
 var group := "city"
 var current_item := ""
 var _tabs: Array[SoftButton] = []
@@ -11,6 +14,7 @@ var _preview: Control
 var _city_view: Backdrop
 var _cat_view: Cat
 var _preview_roof: Rooftop
+var _preview_fx: FeedbackFx
 const PREVIEW_ROOF := preload("res://resources/rooftops/terracotta_small.tres")
 var _item_name: Label
 var _item_note: Label
@@ -21,8 +25,11 @@ var _nav: HBoxContainer
 var _prev: SoftButton
 var _next: SoftButton
 var _use: SoftButton
+var _trial_btn: SoftButton
+var _shop_btn: SoftButton
 var _back: SoftButton
 var _status: Label
+var _preview_t := 0.0
 
 
 func _init() -> void:
@@ -47,6 +54,7 @@ func _build_content() -> void:
 	content.add_child(row)
 	for g: String in GROUPS:
 		var button := _small_button("", func(): _select_group(g))
+		button.font_size = 20
 		row.add_child(button)
 		_tabs.append(button)
 	add_spacer(6)
@@ -63,6 +71,8 @@ func _build_content() -> void:
 	_preview_roof.setup(RooftopGeometry.new(PREVIEW_ROOF))
 	_preview_roof.scale = Vector2.ONE * 0.71
 	_preview_roof.set_jump_target(false)
+	_preview_fx = FeedbackFx.new()
+	_preview.add_child(_preview_fx)
 	_cat_view = Cat.new()
 	_cat_view.scale = Vector2.ONE * 1.65
 	_cat_view.set_state(Cat.State.RESTING)
@@ -96,6 +106,10 @@ func _build_content() -> void:
 	_state = add_caption("", 18)
 	_item_note = add_subtitle("", 22, Pal.CREAM)
 	_use = add_button("", SoftButton.Kind.PRIMARY, "use", 72, 27)
+	_trial_btn = add_button("", SoftButton.Kind.SECONDARY, "trial", 58, 22)
+	_trial_btn.hide()
+	_shop_btn = add_button("", SoftButton.Kind.SECONDARY, "shop", 56, 22)
+	_shop_btn.hide()
 	_status = add_subtitle("", 21, Pal.AMBER)
 	_status.hide()
 	_back = add_button("", SoftButton.Kind.GHOST, "close", 58, 25)
@@ -130,6 +144,18 @@ func _layout_preview() -> void:
 	_cat_view.position = _preview_roof.position + Vector2(-8, -4)
 
 
+func _process(delta: float) -> void:
+	super._process(delta)
+	if is_open() and group == "trail" and is_instance_valid(_preview_fx):
+		_preview_t += delta
+		var arc_x := _preview.size.x * (0.28 + 0.44 * (0.5 + 0.5 * sin(_preview_t * 2.1)))
+		var arc_y := _preview.size.y * 0.68 - absf(cos(_preview_t * 2.1)) * (_preview.size.y * 0.16)
+		_cat_view.position = Vector2(arc_x, arc_y)
+		_cat_view.facing = 1.0 if cos(_preview_t * 2.1) >= 0.0 else -1.0
+		_cat_view.set_state(Cat.State.AIRBORNE)
+		_preview_fx.trail_step(Vector2(arc_x, arc_y - 12.0), current_item, 0, delta)
+
+
 func show_collection() -> void:
 	get_viewport().gui_release_focus()
 	_status.text = ""
@@ -138,10 +164,17 @@ func show_collection() -> void:
 	open()
 
 
+func set_trial_feedback(key: String) -> void:
+	_status.text = Loc.t(key)
+	refresh_texts()
+
+
 func _select_group(next_group: String) -> void:
 	group = next_group
 	current_item = Collection.selected(group)
 	_status.text = ""
+	if is_instance_valid(_preview_fx):
+		_preview_fx.clear()
 	refresh_texts()
 
 
@@ -149,15 +182,25 @@ func _move(delta: int) -> void:
 	var ids := CollectionCatalog.entries(group).keys()
 	current_item = str(ids[posmod(ids.find(current_item) + delta, ids.size())])
 	_status.text = ""
+	if is_instance_valid(_preview_fx):
+		_preview_fx.clear()
 	refresh_texts()
 
 
 func _on_action(id: String) -> void:
 	if id == "close":
 		close()
+	elif id == "shop":
+		close_immediately()
+		shop_requested.emit()
+	elif id == "trial":
+		trial_requested.emit(group, current_item)
 	elif id == "use":
 		var was_locked := not Collection.ledger.has_item(group, current_item)
 		if Collection.choose(group, current_item, was_locked):
+			if was_locked:
+				Audio.play_unlock()
+				Audio.haptic("perfect")
 			_status.text = Loc.t("collection.unlocked") if was_locked else ""
 		else:
 			_status.text = Loc.t("collection.save_error")
@@ -183,23 +226,33 @@ func refresh_texts() -> void:
 	_back.text = Loc.t("collection.back")
 	_city_view.set_city(current_item if group == "city" else Collection.selected("city"))
 	_cat_view.visible = group != "city"
-	_preview_roof.visible = _cat_view.visible
+	_preview_roof.visible = group in ["cat", "scarf"]
+	if group != "trail":
+		_cat_view.set_state(Cat.State.RESTING)
+		_cat_view.facing = 1.0
 	_preview_roof.def = CollectionCatalog.dress_roof(PREVIEW_ROOF, Collection.selected("city"))
 	_preview_roof.queue_redraw()
 	_cat_view.set_costume(current_item if group == "cat" else Collection.selected("cat"), current_item if group == "scarf" else Collection.selected("scarf"))
 	_layout_preview()
 	var selected := Collection.selected(group) == current_item
 	var owned := Collection.ledger.has_item(group, current_item)
+	var trial_active := str(Collection.trial_overrides.get(group, "")) == current_item
 	var price := CollectionCatalog.price(group, current_item)
-	_state.text = Loc.t("collection.selected" if selected else ("collection.owned" if owned else "collection.locked"))
+	_state.text = Loc.t("collection.selected" if selected else ("collection.trial_active" if trial_active else ("collection.owned" if owned else "collection.locked")))
 	_state.add_theme_color_override("font_color", Pal.with_alpha(Pal.CREAM, 0.72) if owned and not selected else Pal.AMBER)
 	_use.disabled = selected or not Collection.ledger.available or (not owned and Collection.balance() < price)
 	_use.kind = SoftButton.Kind.SECONDARY if _use.disabled else SoftButton.Kind.PRIMARY
 	_use.text = Loc.t("collection.selected") if selected else (Loc.t("collection.use") if owned else Loc.t("collection.unlock", [price]))
+	_trial_btn.visible = not owned and not trial_active and Monetization.can_offer_reward("trial")
+	_trial_btn.text = Loc.t("collection.try_video")
+	_shop_btn.visible = not owned and Collection.balance() < price and Monetization.shop_enabled()
+	_shop_btn.text = Loc.t("collection.get_coins")
 	if not owned:
 		_item_note.text = Loc.t("collection.need", [price - Collection.balance()]) if price > Collection.balance() else Loc.t("collection.afford")
 	elif group == "city":
 		_item_note.text = Loc.t("collection.city." + current_item)
+	elif group == "trail":
+		_item_note.text = Loc.t("collection.trail." + current_item)
 	else:
 		_item_note.text = Loc.t("collection.cosmetic")
 	_status.visible = not _status.text.is_empty()

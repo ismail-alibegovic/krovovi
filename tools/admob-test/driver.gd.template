@@ -1,20 +1,52 @@
 extends KrovoviAdProvider
-## Optional bridge for pinned Poing 5.1.0. No arbitrary IDs or live fallback.
-const UNIT_ANDROID := "ca-app-pub-3940256099942544/5224354917"
-const UNIT_IOS := "ca-app-pub-3940256099942544/1712485313"
-var _loaded: RewardedAd
-var _presented: RewardedAd
-var _loading := false
+## Production & QA bridge for Poing Godot AdMob Plugin v5.1.0 (Android + iOS).
+## Supports Rewarded Ads, Interstitial Ads, SSV custom data, and UMP Privacy Options.
+const TEST_REWARDED_ANDROID := "ca-app-pub-3940256099942544/5224354917"
+const TEST_REWARDED_IOS := "ca-app-pub-3940256099942544/1712485313"
+const TEST_INTERSTITIAL_ANDROID := "ca-app-pub-3940256099942544/1033173712"
+const TEST_INTERSTITIAL_IOS := "ca-app-pub-3940256099942544/4411468910"
+
+var _unit_rewarded_android := TEST_REWARDED_ANDROID
+var _unit_rewarded_ios := TEST_REWARDED_IOS
+var _unit_interstitial_android := TEST_INTERSTITIAL_ANDROID
+var _unit_interstitial_ios := TEST_INTERSTITIAL_IOS
+var _child_directed := false
+
+var _loaded_rewarded: RewardedAd
+var _presented_rewarded: RewardedAd
+var _loading_rewarded := false
+
+var _loaded_interstitial: InterstitialAd
+var _presented_interstitial: InterstitialAd
+var _loading_interstitial := false
+
 var _token := -1
 var _init_sent := false
 
 
+func configure_units(cfg: Dictionary) -> void:
+	if not OS.is_debug_build():
+		if not str(cfg.get("android_rewarded", "")).is_empty():
+			_unit_rewarded_android = str(cfg.get("android_rewarded"))
+		if not str(cfg.get("ios_rewarded", "")).is_empty():
+			_unit_rewarded_ios = str(cfg.get("ios_rewarded"))
+		if not str(cfg.get("android_interstitial", "")).is_empty():
+			_unit_interstitial_android = str(cfg.get("android_interstitial"))
+		if not str(cfg.get("ios_interstitial", "")).is_empty():
+			_unit_interstitial_ios = str(cfg.get("ios_interstitial"))
+	_child_directed = bool(cfg.get("child_directed", false))
+
+
 func _ready() -> void:
-	if not OS.is_debug_build() or not (OS.has_feature("android") or OS.has_feature("ios")):
+	if not (OS.has_feature("android") or OS.has_feature("ios")):
 		return
 	var params := ConsentRequestParameters.new()
-	params.tag_for_under_age_of_consent = true
-	UserMessagingPlatform.consent_information.update(params,_consent_updated,func(_error: FormError): permits_requests = false)
+	params.tag_for_under_age_of_consent = _child_directed
+	UserMessagingPlatform.consent_information.update(
+		params,
+		_consent_updated,
+		func(_error: FormError): permits_requests = false
+	)
 
 
 func _consent_updated() -> void:
@@ -29,79 +61,142 @@ func _consent_updated() -> void:
 		_start_if_allowed()
 
 
+func open_privacy_options() -> bool:
+	if not (OS.has_feature("android") or OS.has_feature("ios")):
+		return false
+	var info := UserMessagingPlatform.consent_information
+	if info.get_is_consent_form_available():
+		UserMessagingPlatform.load_consent_form(
+			func(form: ConsentForm): form.show(func(_err: FormError): pass),
+			func(_err: FormError): pass)
+		return true
+	return false
+
+
 func _start_if_allowed() -> void:
 	var status := UserMessagingPlatform.consent_information.get_consent_status()
-	if status not in [ConsentInformation.ConsentStatus.OBTAINED,ConsentInformation.ConsentStatus.NOT_REQUIRED] or _init_sent:
+	if status not in [ConsentInformation.ConsentStatus.OBTAINED, ConsentInformation.ConsentStatus.NOT_REQUIRED] or _init_sent:
 		return
 	_init_sent = true
 	var config := RequestConfiguration.new()
-	config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_G
-	config.tag_for_child_directed_treatment = RequestConfiguration.TagForChildDirectedTreatment.TRUE
-	config.tag_for_under_age_of_consent = RequestConfiguration.TagForUnderAgeOfConsent.TRUE
+	if _child_directed:
+		config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_G
+		config.tag_for_child_directed_treatment = RequestConfiguration.TagForChildDirectedTreatment.TRUE
+		config.tag_for_under_age_of_consent = RequestConfiguration.TagForUnderAgeOfConsent.TRUE
+		MobileAds.set_publisher_first_party_id_enabled(false)
+	else:
+		config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_PG
 	MobileAds.set_request_configuration(config)
-	MobileAds.set_publisher_first_party_id_enabled(false)
 	var callback := OnInitializationCompleteListener.new()
 	callback.on_initialization_complete = func(_status: InitializationStatus):
 		permits_requests = true
-		_load_sample()
+		_load_rewarded()
+		_load_interstitial()
 	MobileAds.initialize(callback)
 
 
 func is_ready(placement: String) -> bool:
-	return OS.is_debug_build() and permits_requests and _loaded != null and _presented == null and placement in ["revive","double","cosmetic","challenge"]
+	if not permits_requests:
+		return false
+	if placement == "interstitial":
+		return _loaded_interstitial != null and _presented_interstitial == null and _presented_rewarded == null
+	return _loaded_rewarded != null and _presented_rewarded == null and _presented_interstitial == null and placement in ["revive", "double", "daily_double", "free_coins", "trial", "cosmetic", "challenge"]
 
 
-func _load_sample() -> void:
-	if _loading or not permits_requests or _loaded != null:
+func _load_rewarded() -> void:
+	if _loading_rewarded or not permits_requests or _loaded_rewarded != null:
 		return
-	_loading = true
+	_loading_rewarded = true
 	var opts := RewardedAdLoadCallback.new()
 	opts.on_ad_loaded = func(ad: RewardedAd):
-		_loading = false
-		_loaded = ad
+		_loading_rewarded = false
+		_loaded_rewarded = ad
 	opts.on_ad_failed_to_load = func(_err: LoadAdError):
-		_loading = false
-		await get_tree().create_timer(30.0,true).timeout
-		_load_sample()
-	RewardedAdLoader.new().load(UNIT_ANDROID if OS.has_feature("android") else UNIT_IOS,AdRequest.new(),opts)
+		_loading_rewarded = false
+		await get_tree().create_timer(30.0, true).timeout
+		_load_rewarded()
+	var unit := _unit_rewarded_android if OS.has_feature("android") else _unit_rewarded_ios
+	RewardedAdLoader.new().load(unit, AdRequest.new(), opts)
+
+
+func _load_interstitial() -> void:
+	if _loading_interstitial or not permits_requests or _loaded_interstitial != null:
+		return
+	_loading_interstitial = true
+	var opts := InterstitialAdLoadCallback.new()
+	opts.on_ad_loaded = func(ad: InterstitialAd):
+		_loading_interstitial = false
+		_loaded_interstitial = ad
+	opts.on_ad_failed_to_load = func(_err: LoadAdError):
+		_loading_interstitial = false
+		await get_tree().create_timer(45.0, true).timeout
+		_load_interstitial()
+	var unit := _unit_interstitial_android if OS.has_feature("android") else _unit_interstitial_ios
+	InterstitialAdLoader.new().load(unit, AdRequest.new(), opts)
 
 
 func show_test(placement: String, token: int, custom_data: String = "") -> void:
 	if not is_ready(placement):
-		ad_event.emit(token,"no_fill")
+		ad_event.emit(token, "no_fill")
 		return
 	_token = token
-	_presented = _loaded
-	_loaded = null
+	if placement == "interstitial":
+		_show_interstitial(token)
+		return
+	_presented_rewarded = _loaded_rewarded
+	_loaded_rewarded = null
 	if not custom_data.is_empty():
 		var ssv := ServerSideVerificationOptions.new()
 		ssv.custom_data = custom_data
-		_presented.set_server_side_verification_options(ssv)
+		_presented_rewarded.set_server_side_verification_options(ssv)
 	var events := FullScreenContentCallback.new()
-	events.on_ad_showed_full_screen_content = func(): ad_event.emit(token,"shown")
+	events.on_ad_showed_full_screen_content = func(): ad_event.emit(token, "shown")
 	events.on_ad_failed_to_show_full_screen_content = func(_err: AdError):
-		ad_event.emit(token,"error")
-		_release_ad(token)
+		ad_event.emit(token, "error")
+		_release_rewarded(token)
 	events.on_ad_dismissed_full_screen_content = func():
-		ad_event.emit(token,"closed")
-		await get_tree().create_timer(0.50,true).timeout
-		_release_ad(token)
-	_presented.full_screen_content_callback = events
+		ad_event.emit(token, "closed")
+		await get_tree().create_timer(0.50, true).timeout
+		_release_rewarded(token)
+	_presented_rewarded.full_screen_content_callback = events
 	var reward := OnUserEarnedRewardListener.new()
-	reward.on_user_earned_reward = func(_item: RewardedItem): ad_event.emit(token,"earned")
-	_presented.show(reward)
+	reward.on_user_earned_reward = func(_item: RewardedItem): ad_event.emit(token, "earned")
+	_presented_rewarded.show(reward)
 
 
-func _release_ad(token: int) -> void:
+func _show_interstitial(token: int) -> void:
+	_presented_interstitial = _loaded_interstitial
+	_loaded_interstitial = null
+	var events := FullScreenContentCallback.new()
+	events.on_ad_showed_full_screen_content = func(): ad_event.emit(token, "shown")
+	events.on_ad_failed_to_show_full_screen_content = func(_err: AdError):
+		ad_event.emit(token, "error")
+		_release_interstitial(token)
+	events.on_ad_dismissed_full_screen_content = func():
+		ad_event.emit(token, "closed")
+		await get_tree().create_timer(0.50, true).timeout
+		_release_interstitial(token)
+	_presented_interstitial.full_screen_content_callback = events
+	_presented_interstitial.show()
+
+
+func _release_rewarded(token: int) -> void:
 	if token != _token:
 		return
-	if _presented != null:
-		_presented.destroy()
-		_presented = null
-	_load_sample()
+	if _presented_rewarded != null:
+		_presented_rewarded.destroy()
+		_presented_rewarded = null
+	_load_rewarded()
+
+
+func _release_interstitial(token: int) -> void:
+	if token != _token:
+		return
+	if _presented_interstitial != null:
+		_presented_interstitial.destroy()
+		_presented_interstitial = null
+	_load_interstitial()
 
 
 func cancel(_request: int) -> void:
-	# The fullscreen native ad cannot be forcibly dismissed. Game reward and audio
-	# state are cancelled independently; the SDK owns its presentation lifecycle.
 	pass

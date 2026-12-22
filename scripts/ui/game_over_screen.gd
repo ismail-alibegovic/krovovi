@@ -22,10 +22,12 @@ var _perfects := 0
 var _coins := 0
 var _coin_line: Label
 var _share_btn: SoftButton
+var _double_btn: SoftButton
 var _lab_btn: SoftButton
 var _revive_btn: SoftButton
 var _ad_status: Label
 var _assisted := false
+var _double_amount := 0
 ## Label of the "back" button; Journey runs return to the level list.
 var menu_label_key := "gameover.menu"
 
@@ -74,6 +76,8 @@ func _build_content() -> void:
 	_coin_line = add_caption("")
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
+	_double_btn = add_button("", SoftButton.Kind.SECONDARY, "double_coins", 62.0, 24)
+	_double_btn.hide()
 	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
 	_share_btn.hide()
 	_lab_btn = add_button(Loc.t("ads.lab.entry"), SoftButton.Kind.SECONDARY, "ad_lab", 54.0, 22)
@@ -88,8 +92,10 @@ func _build_content() -> void:
 
 func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0, shareable: bool = false, assisted_run: bool = false) -> void:
 	_coins = coins_earned
+	_double_amount = 0
 	_assisted = assisted_run
 	show_offer(false)
+	show_double_offer(0)
 	_share_btn.visible = shareable
 	_jumps = jumps
 	_total = total
@@ -114,10 +120,19 @@ func show_offer(available: bool) -> void:
 	_layout_card.call_deferred()
 
 
+func show_double_offer(amount: int) -> void:
+	_double_amount = amount
+	_double_btn.visible = amount > 0
+	_double_btn.disabled = false
+	_double_btn.text = Loc.t("ads.double_coins", [amount]) if amount > 0 else ""
+	_layout_card.call_deferred()
+
+
 func offer_status(key: String, locked: bool) -> void:
 	_ad_status.visible = true
 	_ad_status.text = Loc.t(key)
 	_revive_btn.disabled = locked
+	_double_btn.disabled = locked
 	_layout_card.call_deferred()
 
 
@@ -134,7 +149,10 @@ func refresh_texts() -> void:
 	_again_btn.text = Loc.t("gameover.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
 	_share_btn.text = Loc.t("share.menu")
-	_revive_btn.text = Loc.t("ads.test_continue")
+	_lab_btn.text = Loc.t("ads.lab.entry")
+	_revive_btn.text = Loc.t("ads.continue_video" if Monetization.is_live_commerce() else "ads.test_continue")
+	if _double_amount > 0:
+		_double_btn.text = Loc.t("ads.double_coins", [_double_amount])
 	_menu_btn.text = Loc.t(menu_label_key)
 	_menu_btn.tooltip_text = Loc.t("a11y.menu")
 	_layout_card.call_deferred()

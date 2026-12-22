@@ -301,7 +301,7 @@ func _handle(id: String) -> void:
 	match id:
 		"play":
 			var level := selected_level()
-			if level != null and JourneyBook.is_unlocked(Collection.journey(), level):
+			if level != null and JourneyBook.is_unlocked(Collection.journey(), level, Collection.has_all_chapters_pass()):
 				play_level.emit(String(level.id))
 		"classic":
 			classic_pressed.emit()
@@ -315,6 +315,7 @@ func refresh_texts() -> void:
 		return
 	var journey := Collection.journey()
 	var ch := JourneyCatalog.chapter(city)
+	var all_pass := Collection.has_all_chapters_pass()
 	_heading.text = Loc.t("journey.heading")
 	var chapter_index := clampi(JourneyCatalog.CITY_ORDER.find(city), 0, ROMAN.size() - 1)
 	_subheading.text = Loc.t("journey.map_subtitle", [ROMAN[chapter_index], Loc.t("journey.chapter." + city)]).to_upper()
@@ -338,7 +339,7 @@ func refresh_texts() -> void:
 			nodes.append({
 				"number": level.number,
 				"title": level.title(),
-				"unlocked": JourneyBook.is_unlocked(journey, level),
+				"unlocked": JourneyBook.is_unlocked(journey, level, all_pass),
 				"cleared": JourneyBook.is_cleared(journey, level_id),
 				"stars": JourneyBook.stars(journey, level_id),
 				"current": level == current and not JourneyBook.is_cleared(journey, level_id),
@@ -354,7 +355,7 @@ func refresh_texts() -> void:
 	var level := selected_level()
 	if level != null:
 		var level_id := String(level.id)
-		var unlocked := JourneyBook.is_unlocked(journey, level)
+		var unlocked := JourneyBook.is_unlocked(journey, level, all_pass)
 		var mask := JourneyBook.star_mask(journey, level_id)
 		_caption.text = Loc.t("journey.milestone_caption" if level.milestone else "journey.level_caption", [level.number]).to_upper()
 		_title.text = level.title()
@@ -368,7 +369,7 @@ func refresh_texts() -> void:
 		_best.text = Loc.t("journey.best", [best])
 		_best.visible = best > 0
 		var before_city := JourneyCatalog.previous_city(city)
-		if level.number <= 1 and before_city != "" and not JourneyBook.is_chapter_open(journey, ch):
+		if level.number <= 1 and before_city != "" and not JourneyBook.is_chapter_open(journey, ch, all_pass):
 			_locked_note.text = Loc.t("journey.chapter_locked", [Loc.t("journey.chapter." + before_city)])
 		else:
 			_locked_note.text = Loc.t("journey.locked", [maxi(level.number - 1, 1)])

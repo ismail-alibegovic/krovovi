@@ -11,7 +11,7 @@ func _init() -> void:
 
 
 func is_ready(placement: String) -> bool:
-	return permits_requests and placement in ["revive", "double", "cosmetic", "challenge", "interstitial"]
+	return permits_requests and placement in ["revive", "double", "daily_double", "free_coins", "trial", "cosmetic", "challenge", "interstitial"]
 
 
 func show_test(_placement: String, token: int, _custom_data: String = "") -> void:

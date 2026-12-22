@@ -86,6 +86,9 @@ func _objective(k: int) -> JourneyObjective:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	var animating := _pip_pop > 0.0 or _flash[0] > 0.0 or _flash[1] > 0.0
+	if not animating:
+		return
 	_t += delta
 	_pip_pop = maxf(0.0, _pip_pop - delta * 3.0)
 	for k in 2:

@@ -118,5 +118,10 @@ PASS  test_journey.gd :: test_rooftops_never_overlap_anywhere_on_a_route
 PASS  test_journey.gd :: test_sanitize_drops_only_malformed_entries
 PASS  test_journey.gd :: test_star_objectives_are_attainable_and_meaningful
 PASS  test_journey.gd :: test_three_chapters_ship_twenty_levels_each
+PASS  test_commerce.gd :: test_all_store_skus_have_localized_names_and_descriptions
+PASS  test_commerce.gd :: test_daily_rewards_seven_day_ladder_and_double
+PASS  test_commerce.gd :: test_grand_tour_pass_unlocks_journey_chapters_and_trails_purchase
+PASS  test_commerce.gd :: test_journey_and_classic_completions_award_real_coins
+PASS  test_commerce.gd :: test_starter_pack_and_refund_tombstone_persistence
 
-120 tests, 120 passed, 0 failed, 50164 assertions, 1013 ms
+125 tests, 125 passed, 0 failed, 50687 assertions, 3589 ms

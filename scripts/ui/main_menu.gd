@@ -9,6 +9,8 @@ signal journey_pressed
 signal endless_pressed
 signal collection_pressed
 signal challenges_pressed
+signal shop_pressed
+signal daily_gift_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -28,6 +30,8 @@ var _endless_btn: SoftButton
 var _journey_note: Label
 var _collection_btn: SoftButton
 var _challenge_btn: SoftButton
+var _shop_btn: SoftButton
+var _gift_btn: SoftButton
 var safe_top := 52.0
 var safe_bottom := 36.0
 var _panel: MenuPanel
@@ -90,16 +94,30 @@ func _build_ui() -> void:
 	_collection_btn.name = "Collection"
 	_collection_btn.custom_minimum_size = Vector2(210, 56)
 	_collection_btn.kind = SoftButton.Kind.SECONDARY
-	_collection_btn.font_size = 23
+	_collection_btn.font_size = 22
 	_collection_btn.pressed.connect(func(): collection_pressed.emit())
 	add_child(_collection_btn)
 	_challenge_btn = SoftButton.new()
 	_challenge_btn.name = "Challenges"
 	_challenge_btn.custom_minimum_size = Vector2(210, 56)
 	_challenge_btn.kind = SoftButton.Kind.SECONDARY
-	_challenge_btn.font_size = 23
+	_challenge_btn.font_size = 22
 	_challenge_btn.pressed.connect(func(): challenges_pressed.emit())
 	add_child(_challenge_btn)
+	_shop_btn = SoftButton.new()
+	_shop_btn.name = "Shop"
+	_shop_btn.custom_minimum_size = Vector2(210, 52)
+	_shop_btn.kind = SoftButton.Kind.SECONDARY
+	_shop_btn.font_size = 21
+	_shop_btn.pressed.connect(func(): shop_pressed.emit())
+	add_child(_shop_btn)
+	_gift_btn = SoftButton.new()
+	_gift_btn.name = "DailyGift"
+	_gift_btn.custom_minimum_size = Vector2(210, 52)
+	_gift_btn.kind = SoftButton.Kind.SECONDARY
+	_gift_btn.font_size = 21
+	_gift_btn.pressed.connect(func(): daily_gift_pressed.emit())
+	add_child(_gift_btn)
 
 	_best_chip = BestChip.new()
 	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,6 +162,12 @@ func refresh() -> void:
 	_overline.text = Loc.t("collection.item." + Collection.selected("city")).to_upper() + " · " + Loc.t("collection.dusk")
 	_collection_btn.text = Loc.t("collection.menu", [Collection.balance()])
 	_challenge_btn.text = Loc.t("challenge.menu")
+	_shop_btn.text = Loc.t("shop.menu")
+	_shop_btn.visible = Monetization.shop_enabled()
+	var gift_st := DailyRewards.status(Collection.ledger, int(Time.get_unix_time_from_system()))
+	var can_claim := bool(gift_st.can_claim)
+	_gift_btn.text = Loc.t("daily_gift.menu_ready" if can_claim else "daily_gift.menu")
+	_gift_btn.kind = SoftButton.Kind.ON if can_claim else SoftButton.Kind.SECONDARY
 	_cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
 	_roof.def = CollectionCatalog.dress_roof(_roof.geometry.def, Collection.selected("city"))
 	_roof.queue_redraw()
@@ -202,14 +226,23 @@ func _layout() -> void:
 	_subtitle.size = Vector2(w, 34)
 	var chip_size := Vector2(318, 50)
 	_best_chip.size = chip_size
-	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 222.0)
+	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 216.0)
 	var small_button_width := clampf((w - 54.0) * 0.5, 124.0, 210.0)
 	_collection_btn.custom_minimum_size.x = small_button_width
 	_challenge_btn.custom_minimum_size.x = small_button_width
-	_collection_btn.size = Vector2(small_button_width, 56)
-	_collection_btn.position = Vector2(cx - small_button_width - 5.0, top + 280.0)
-	_challenge_btn.size = Vector2(small_button_width, 56)
-	_challenge_btn.position = Vector2(cx + 5.0, top + 280.0)
+	_collection_btn.size = Vector2(small_button_width, 54)
+	_collection_btn.position = Vector2(cx - small_button_width - 5.0, top + 272.0)
+	_challenge_btn.size = Vector2(small_button_width, 54)
+	_challenge_btn.position = Vector2(cx + 5.0, top + 272.0)
+	_shop_btn.custom_minimum_size.x = small_button_width
+	_gift_btn.custom_minimum_size.x = small_button_width
+	_shop_btn.size = Vector2(small_button_width, 50)
+	_gift_btn.size = Vector2(small_button_width, 50)
+	if _shop_btn.visible:
+		_shop_btn.position = Vector2(cx - small_button_width - 5.0, top + 330.0)
+		_gift_btn.position = Vector2(cx + 5.0, top + 330.0)
+	else:
+		_gift_btn.position = Vector2(cx - small_button_width * 0.5, top + 330.0)
 
 	# Bottom block: Play, then the settings panel.
 	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - maxf(BOTTOM_MARGIN, safe_bottom - 12.0) - PANEL_SIZE.y)
@@ -225,10 +258,10 @@ func _layout() -> void:
 	_endless_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 88.0)
 
 	# Keep the showcase roof clear of the compact route control.
-	var title_bottom := top + 330.0
-	var stage_y := (title_bottom + _endless_btn.position.y) * 0.5 + 32.0
+	var title_bottom := top + 382.0
+	var stage_y := (title_bottom + _endless_btn.position.y) * 0.5 + 24.0
 	_stage.position = Vector2(cx, stage_y)
-	var s := clampf((w - 64.0) / 452.0, 0.86, 1.16)
+	var s := clampf((w - 64.0) / 480.0, 0.78, 1.08)
 	_stage.scale = Vector2(s, s)
 
 

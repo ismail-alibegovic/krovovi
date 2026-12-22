@@ -84,10 +84,13 @@ static func chapter_cleared(journey: Dictionary, chapter: JourneyChapter) -> boo
 
 
 ## Chapters are travelled in order: the first city is open from the start and
-## each later city opens once the chapter before it is cleared.
-static func is_chapter_open(journey: Dictionary, chapter: JourneyChapter) -> bool:
+## each later city opens once the chapter before it is cleared (or immediately
+## when the player owns the Grand Tour / Founder Pass).
+static func is_chapter_open(journey: Dictionary, chapter: JourneyChapter, all_chapters_open: bool = false) -> bool:
 	if chapter == null or chapter.levels.is_empty():
 		return false
+	if all_chapters_open:
+		return true
 	for id: String in JourneyCatalog.CITY_ORDER:
 		if id == chapter.city:
 			return true
@@ -97,14 +100,14 @@ static func is_chapter_open(journey: Dictionary, chapter: JourneyChapter) -> boo
 	return false
 
 
-static func is_unlocked(journey: Dictionary, level: JourneyLevel) -> bool:
+static func is_unlocked(journey: Dictionary, level: JourneyLevel, all_chapters_open: bool = false) -> bool:
 	if level == null:
 		return false
 	var ch := JourneyCatalog.chapter(level.city)
 	if ch == null:
 		return false
 	if level.number <= 1:
-		return is_chapter_open(journey, ch)
+		return is_chapter_open(journey, ch, all_chapters_open)
 	var previous := ch.level_at(level.number - 1)
 	return previous != null and is_cleared(journey, String(previous.id))
 

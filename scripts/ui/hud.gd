@@ -37,6 +37,13 @@ var _banner_kind: int = 0
 var _banner_t: float = 0.0
 var _banner_dur: float = 1.05
 
+# Achievement / reward toast banner.
+var _toast_queue: Array[Dictionary] = []
+var _toast_title: String = ""
+var _toast_sub: String = ""
+var _toast_t: float = 0.0
+const TOAST_DUR := 3.2
+
 const BANNER_FONT := preload("res://assets/fonts/Fraunces-Variable.ttf")
 
 
@@ -175,6 +182,24 @@ func show_banner(text: String, kind: int = 0) -> void:
 	queue_redraw()
 
 
+func show_toast(title: String, detail: String = "") -> void:
+	_toast_queue.append({"title": title, "detail": detail})
+	if _toast_t <= 0.0:
+		_pop_next_toast()
+
+
+func _pop_next_toast() -> void:
+	if _toast_queue.is_empty():
+		_toast_title = ""
+		_toast_sub = ""
+		return
+	var next: Dictionary = _toast_queue.pop_front()
+	_toast_title = str(next.get("title", ""))
+	_toast_sub = str(next.get("detail", ""))
+	_toast_t = TOAST_DUR
+	queue_redraw()
+
+
 func set_tutorial(on: bool, text: String = "") -> void:
 	_tutorial_on = on
 	if text != "":
@@ -206,14 +231,27 @@ func _process(delta: float) -> void:
 		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.86, delta * 4.0)
 	else:
 		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.0, delta * 5.0)
+	var need_redraw := false
 	if _banner_t > 0.0:
 		_banner_t = maxf(0.0, _banner_t - delta)
+		need_redraw = true
+	if _toast_t > 0.0:
+		_toast_t = maxf(0.0, _toast_t - delta)
+		need_redraw = true
+		if _toast_t <= 0.0:
+			_pop_next_toast()
+	if need_redraw:
 		queue_redraw()
 
 
 func _draw() -> void:
-	if _banner_t <= 0.0 or _banner_text == "":
-		return
+	if _banner_t > 0.0 and _banner_text != "":
+		_draw_banner()
+	if _toast_t > 0.0 and _toast_title != "":
+		_draw_toast()
+
+
+func _draw_banner() -> void:
 	var k := 1.0 - _banner_t / _banner_dur
 	var alpha_in := smoothstep(0.0, 0.14, k)
 	var alpha_out := 1.0 - smoothstep(0.68, 1.0, k)
@@ -267,3 +305,23 @@ func _draw() -> void:
 			var sy := cy + cos(float(i) * 1.9) * (ribbon_h * 0.46)
 			var tw := 0.5 + 0.5 * sin(_t * 9.0 + float(i) * 1.7)
 			UiDraw.sparkle(self, Vector2(sx, sy), 7.0 * (0.6 + 0.5 * tw) * scale_mul, Pal.with_alpha(Pal.CREAM, 0.85 * alpha * tw))
+
+
+func _draw_toast() -> void:
+	var k := 1.0 - _toast_t / TOAST_DUR
+	var alpha_in := smoothstep(0.0, 0.12, k)
+	var alpha_out := 1.0 - smoothstep(0.84, 1.0, k)
+	var alpha := alpha_in * alpha_out
+	var slide := (1.0 - alpha_in) * -28.0
+	var w := minf(size.x - 56.0, 520.0)
+	var h := 74.0 if not _toast_sub.is_empty() else 54.0
+	var rect := Rect2((size.x - w) * 0.5, safe_top + 10.0 + slide, w, h)
+	UiDraw.round_rect(self, rect, 22, Pal.with_alpha(Pal.DEEP_NAVY, 0.92 * alpha), Pal.with_alpha(Pal.AMBER, 0.75 * alpha), 2)
+	UiDraw.star(self, Vector2(rect.position.x + 30.0, rect.get_center().y), 11.0, Pal.with_alpha(Pal.AMBER, alpha))
+	var f_title := Typo.ui_semibold()
+	var f_sub := Typo.ui_regular()
+	if _toast_sub.is_empty():
+		draw_string(f_title, Vector2(rect.position.x + 54.0, rect.get_center().y + 8.0), _toast_title, HORIZONTAL_ALIGNMENT_LEFT, w - 72.0, 22, Pal.with_alpha(Pal.CREAM, alpha))
+	else:
+		draw_string(f_title, Vector2(rect.position.x + 54.0, rect.position.y + 32.0), _toast_title, HORIZONTAL_ALIGNMENT_LEFT, w - 72.0, 22, Pal.with_alpha(Pal.AMBER, alpha))
+		draw_string(f_sub, Vector2(rect.position.x + 54.0, rect.position.y + 58.0), _toast_sub, HORIZONTAL_ALIGNMENT_LEFT, w - 72.0, 18, Pal.with_alpha(Pal.CREAM, 0.88 * alpha))

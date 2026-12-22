@@ -7,7 +7,7 @@ const REQUEST_TIMEOUT_MS := 30000
 const SHOW_TIMEOUT_MS := 120000
 const CLOSE_GRACE_MS := 350
 const NEVER := -3600000
-const PLACEMENTS := ["revive","double","cosmetic","challenge","interstitial"]
+const PLACEMENTS := ["revive","double","daily_double","free_coins","trial","cosmetic","challenge","interstitial"]
 var provider: KrovoviAdProvider
 var allowed := false
 var interstitials := false # Shipping configuration always disabled.

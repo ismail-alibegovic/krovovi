@@ -20,9 +20,13 @@ func setup(p_roof: Rooftop) -> void:
 
 
 func _process(delta: float) -> void:
-	if roof == null or roof.def == null:
+	if roof == null or roof.def == null or not is_visible_in_tree():
 		return
 	_t += delta
+	var vp := get_viewport_rect()
+	var screen_pos := get_global_transform_with_canvas().origin
+	if screen_pos.x < -360.0 or screen_pos.x > vp.size.x + 360.0 or screen_pos.y < -420.0 or screen_pos.y > vp.size.y + 420.0:
+		return
 	queue_redraw()
 
 

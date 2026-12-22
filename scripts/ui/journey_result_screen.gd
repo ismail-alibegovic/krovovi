@@ -16,11 +16,16 @@ var _subtitle: Label
 var _stars: Array[JourneyWidgets.StarIcon] = []
 var _rows: Array[JourneyWidgets.ObjectiveRow] = []
 var _score_line: Label
+var _coin_line: Label
 var _record_chip: RecordChip
 var _postcard_line: Label
 var _postcard_btn: SoftButton
 var _next_btn: SoftButton
 var _retry_btn: SoftButton
+var _revive_btn: SoftButton
+var _revive_coins_btn: SoftButton
+var _double_btn: SoftButton
+var _ad_status: Label
 ## "complete" or "fall".
 var mode := "complete"
 var _progress_line: Label
@@ -32,6 +37,10 @@ var _star_clock := 0.0
 var _sounded := -1
 var _jumps := 0
 var _total := 0
+var _coins := 0
+var _double_amount := 0
+var _can_revive_ad := false
+var _can_revive_coins := false
 var _reason := ""
 
 
@@ -65,12 +74,22 @@ func _build_content() -> void:
 	content.add_child(_progress_line)
 	_score_line = Typo.label("", Typo.ui_medium(), 22, Pal.with_alpha(Pal.CREAM, 0.88))
 	content.add_child(_score_line)
+	_coin_line = add_caption("", 19, Pal.AMBER)
+	_coin_line.hide()
 	_record_chip = RecordChip.new()
 	content.add_child(_record_chip)
 	_postcard_line = add_caption("", 21, Pal.AMBER)
 	_postcard_btn = add_button("", SoftButton.Kind.PRIMARY, "postcard", 76.0, 28, "ui_confirm")
 	_next_btn = add_button("", SoftButton.Kind.PRIMARY, "next", 80.0, 30, "ui_confirm")
 	_retry_btn = add_button("", SoftButton.Kind.PRIMARY, "replay", 80.0, 30, "ui_confirm")
+	_revive_btn = add_button("", SoftButton.Kind.SECONDARY, "revive", 60.0, 23)
+	_revive_btn.hide()
+	_revive_coins_btn = add_button("", SoftButton.Kind.SECONDARY, "revive_coins", 58.0, 22)
+	_revive_coins_btn.hide()
+	_double_btn = add_button("", SoftButton.Kind.SECONDARY, "double_coins", 60.0, 23)
+	_double_btn.hide()
+	_ad_status = add_caption("", 17, Pal.AMBER)
+	_ad_status.hide()
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
 	content.add_child(row2)
@@ -98,6 +117,11 @@ func show_result(summary: Dictionary) -> void:
 	_result = summary.get("journey", {})
 	level_id = str(summary.get("level_id", _result.get("level_id", "")))
 	_score = int(summary.get("score", 0))
+	_coins = int(summary.get("coins_earned", 0))
+	_double_amount = 0
+	_can_revive_ad = false
+	_can_revive_coins = false
+	_ad_status.hide()
 	mode = "complete"
 	_jumps = int(summary.get("jumps", 0))
 	_total = int(summary.get("total_jumps", 0))
@@ -118,6 +142,26 @@ func show_fall(summary: Dictionary) -> void:
 	mode = "fall"
 	_star_clock = 10.0
 	refresh_texts()
+
+
+func show_revive_options(ad_available: bool, coins_available: bool) -> void:
+	_can_revive_ad = ad_available
+	_can_revive_coins = coins_available
+	refresh_texts()
+
+
+func show_double_offer(amount: int) -> void:
+	_double_amount = amount
+	refresh_texts()
+
+
+func offer_status(key: String, locked: bool) -> void:
+	_ad_status.visible = true
+	_ad_status.text = Loc.t(key)
+	_revive_btn.disabled = locked
+	_revive_coins_btn.disabled = locked
+	_double_btn.disabled = locked
+	_queue_layout()
 
 
 ## Which button the postcard flow should lead with (for tests and focus).
@@ -158,6 +202,8 @@ func refresh_texts() -> void:
 	_progress_line.text = Loc.t("journey.fall_progress", [_jumps, _total])
 	_progress_line.visible = fall
 	_score_line.text = "%s %d   ·   %s" % [Loc.t("complete.score"), _score, Loc.t("journey.best", [int(_result.get("best", _score))])]
+	_coin_line.visible = not fall and _coins > 0
+	_coin_line.text = Loc.t("collection.result", [_coins])
 	_record_chip.set_text(Loc.t("journey.new_record"))
 	_record_chip.visible = bool(_result.get("new_record", false)) and not fall
 	var postcard := has_postcard() and not fall
@@ -170,6 +216,15 @@ func refresh_texts() -> void:
 	_next_btn.visible = not fall and next_id != "" and bool(_result.get("next_unlocked", false)) and not postcard
 	_retry_btn.text = Loc.t("journey.try_again")
 	_retry_btn.visible = fall
+	_revive_btn.visible = fall and _can_revive_ad
+	_revive_btn.disabled = false
+	_revive_btn.text = Loc.t("ads.continue_video")
+	_revive_coins_btn.visible = fall and _can_revive_coins
+	_revive_coins_btn.disabled = false
+	_revive_coins_btn.text = Loc.t("journey.continue_coins", [KrovoviStoreCatalog.JOURNEY_CONTINUE_COINS])
+	_double_btn.visible = not fall and _double_amount > 0
+	_double_btn.disabled = false
+	_double_btn.text = Loc.t("ads.double_coins", [_double_amount]) if _double_amount > 0 else ""
 	_again_btn.text = Loc.t("journey.replay")
 	_again_btn.visible = not fall
 	_levels_btn.text = Loc.t("journey.levels")

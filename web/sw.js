@@ -20,6 +20,7 @@ const SHELL = [
   './index.png',
   './index.apple-touch-icon.png',
   './manifest.webmanifest',
+  './monetization_bridge.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'

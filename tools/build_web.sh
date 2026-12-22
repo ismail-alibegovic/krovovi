@@ -39,8 +39,8 @@ for f in "$STAGE"/index.*; do
   case "$f" in *.import) continue ;; esac
   cp "$f" "$OUT/"
 done
-echo "==> Adding web manifest, icons and service worker"
-for f in manifest.webmanifest vercel.json icon-192.png icon-512.png icon-maskable-512.png; do
+echo "==> Adding web manifest, icons, monetization bridge and service worker"
+for f in manifest.webmanifest vercel.json monetization_bridge.js icon-192.png icon-512.png icon-maskable-512.png; do
   cp "$ROOT/web/$f" "$OUT/$f"
 done
 STAMP="$(python3 - "$OUT/index.pck" <<'PY'

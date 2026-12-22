@@ -17,6 +17,18 @@ const CATS := {
 const SCARVES := {
 	"dusk": {"cost": 0, "colors": [Color("c4765a"), Color("9a5741"), Color("f4c77d")]},
 	"indigo": {"cost": 32, "colors": [Color("747aab"), Color("484871"), Color("bfb4db")]},
+	"midnight": {"cost": 55, "colors": [Color("27335c"), Color("161d38"), Color("f4c77d")]},
+	"crimson": {"cost": 70, "colors": [Color("b53b4a"), Color("78212e"), Color("f5c095")]},
+	"emerald": {"cost": 85, "colors": [Color("2e7d6c"), Color("1c4f46"), Color("a8e0cc")]},
+	"aurora": {"cost": 110, "colors": [Color("7e5ea8"), Color("4a346e"), Color("f5b9d2")]},
+	"gold": {"cost": 140, "colors": [Color("d9a441"), Color("8f631e"), Color("fff0b8")]},
+}
+const TRAILS := {
+	"none": {"cost": 0, "colors": [Color("f4e9d7"), Color("f4c77d")]},
+	"ember": {"cost": 40, "colors": [Color("f4c77d"), Color("c4765a")]},
+	"stardust": {"cost": 75, "colors": [Color("fff3d7"), Color("747aab")]},
+	"sakura": {"cost": 95, "colors": [Color("f5b9d2"), Color("d97a96")]},
+	"golden": {"cost": 150, "colors": [Color("ffd97d"), Color("f4a261")]},
 }
 
 
@@ -25,6 +37,7 @@ static func entries(group: String) -> Dictionary:
 		"city": return CITIES
 		"cat": return CATS
 		"scarf": return SCARVES
+		"trail": return TRAILS
 	return {}
 
 

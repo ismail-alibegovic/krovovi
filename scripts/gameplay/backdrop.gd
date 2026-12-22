@@ -110,6 +110,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_t += delta
 	_pan = _pan.lerp(_pan_target, clampf(delta * 2.6, 0.0, 1.0))
 	queue_redraw()

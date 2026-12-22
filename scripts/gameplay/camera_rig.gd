@@ -28,6 +28,8 @@ var _ref_focus := Vector2.ZERO
 var _has_ref := false
 var _shake_t := 0.0
 var _shake_amp := 0.0
+var _pulse_t := 0.0
+var _pulse_amp := 0.0
 
 
 func configure(p_view_size: Vector2, p_safe_top: float, p_safe_bottom: float) -> void:
@@ -91,6 +93,8 @@ func update(delta: float) -> void:
 	zoom = lerpf(zoom, _target_zoom, kz)
 	if _shake_t > 0.0:
 		_shake_t = maxf(0.0, _shake_t - delta)
+	if _pulse_t > 0.0:
+		_pulse_t = maxf(0.0, _pulse_t - delta)
 
 
 ## Safety fit for the actual top surfaces at charge time. Uniform scale and
@@ -135,8 +139,17 @@ func bump(strength: float = 1.0) -> void:
 	_shake_amp = 5.0 * strength
 
 
+## Brief elastic zoom pulse on Perfect and Streak landings.
+func pulse(strength: float = 1.0) -> void:
+	_pulse_t = 0.28
+	_pulse_amp = 0.022 * clampf(strength, 0.5, 2.0)
+
+
 func apply(world: Node2D) -> void:
 	var z := zoom
+	if _pulse_t > 0.0:
+		var pk := _pulse_t / 0.28
+		z *= 1.0 + sin(pk * PI) * _pulse_amp
 	var offset := _anchor
 	if _shake_t > 0.0:
 		offset.y += sin(_shake_t / 0.22 * PI * 3.0) * _shake_amp
@@ -160,6 +173,7 @@ func pan() -> Vector2:
 func reset() -> void:
 	_has_ref = false
 	_shake_t = 0.0
+	_pulse_t = 0.0
 
 
 ## Rebase the world without a visible snap or change in backdrop parallax.

@@ -27,6 +27,8 @@ var completion: CompletionScreen
 var collection_screen: CollectionScreen
 var challenge_screen: ChallengeScreen
 var share_screen: ShareScreen
+var shop_screen: ShopScreen
+var daily_reward_screen: DailyRewardScreen
 var ad_lab: MonetizationScreen
 var _break_wait := false
 var online_screen: OnlineScreen
@@ -100,6 +102,19 @@ func _ready() -> void:
 	collection_screen.z_index = OVERLAY_Z
 	add_child(collection_screen)
 	menu.collection_pressed.connect(collection_screen.show_collection)
+	shop_screen = ShopScreen.new()
+	shop_screen.name = "ShopScreen"
+	shop_screen.z_index = OVERLAY_Z + 1
+	add_child(shop_screen)
+	menu.shop_pressed.connect(shop_screen.show_shop)
+	collection_screen.shop_requested.connect(shop_screen.show_shop)
+	collection_screen.trial_requested.connect(_on_collection_trial)
+	daily_reward_screen = DailyRewardScreen.new()
+	daily_reward_screen.name = "DailyRewardScreen"
+	daily_reward_screen.z_index = OVERLAY_Z + 1
+	add_child(daily_reward_screen)
+	menu.daily_gift_pressed.connect(daily_reward_screen.show_gift)
+	daily_reward_screen.double_requested.connect(_on_daily_double)
 	challenge_screen = ChallengeScreen.new()
 	challenge_screen.name = "ChallengesScreen"
 	challenge_screen.z_index = OVERLAY_Z
@@ -181,6 +196,7 @@ func _ready() -> void:
 	game.perfect_feedback.connect(_on_perfect_feedback)
 	game.hints_changed.connect(_on_hints_changed)
 	game.run_ended.connect(_on_run_ended)
+	game.achievement_unlocked.connect(_on_achievement_unlocked)
 	Monetization.rewarded.connect(_on_test_reward)
 
 	resized.connect(_layout)
@@ -297,7 +313,7 @@ func _open_journey() -> void:
 
 func _start_journey(level_id: String) -> void:
 	var level := JourneyCatalog.level(level_id)
-	if _busy or level == null or not JourneyBook.is_unlocked(Collection.journey(), level):
+	if _busy or level == null or not JourneyBook.is_unlocked(Collection.journey(), level, Collection.has_all_chapters_pass()):
 		return
 	game.journey_level = level
 	_route_id = "journey"
@@ -507,12 +523,23 @@ func _on_result_action(action_name: String) -> void:
 		"ad_lab":
 			if Monetization.mode == "mock" and not _break_wait:
 				ad_lab.present()
+		"double_coins":
+			if Monetization.is_live_commerce() and Monetization.can_offer_reward("double"):
+				if game_over.is_open():
+					game_over.offer_status("ads.wait", true)
+				elif completion.is_open():
+					completion.offer_status("ads.wait", true)
+				if not Monetization.request_reward(Monetization.round_key, "double"):
+					if game_over.is_open():
+						game_over.offer_status("ads.unavailable", false)
+					elif completion.is_open():
+						completion.offer_status("ads.unavailable", false)
 		"revive":
 			var context := game.revive_context
 			if game_over.is_open() and game.can_revive(context) and Monetization.can_revive():
-				game_over.offer_status("ads.wait",true)
+				game_over.offer_status("ads.wait", true)
 				if not Monetization.revive(context):
-					game_over.offer_status("ads.unavailable",false)
+					game_over.offer_status("ads.unavailable", false)
 		"play_again":
 			if _route_id == "journey":
 				# Journey stays calm: no test break between attempts.
@@ -550,6 +577,35 @@ func _on_journey_action(action_name: String) -> void:
 			var id := str(journey_result._result.get("postcard", ""))
 			if id != "":
 				postcard_screen.show_postcard(id, true)
+		"revive":
+			var context := game.revive_context
+			if journey_result.is_open() and game.can_revive(context) and Monetization.can_revive():
+				journey_result.offer_status("ads.wait", true)
+				if not Monetization.revive(context):
+					journey_result.offer_status("ads.unavailable", false)
+		"revive_coins":
+			var context := game.revive_context
+			if journey_result.is_open() and game.can_revive(context) and Collection.spend_coins(KrovoviStoreCatalog.JOURNEY_CONTINUE_COINS):
+				if game.revive_practice(context):
+					Audio.play_unlock()
+					journey_result.close_immediately()
+					hud.set_pause_enabled(true)
+		"double_coins":
+			if Monetization.is_live_commerce() and Monetization.can_offer_reward("double"):
+				journey_result.offer_status("ads.wait", true)
+				if not Monetization.request_reward(Monetization.round_key, "double"):
+					journey_result.offer_status("ads.unavailable", false)
+
+
+func _on_collection_trial(group: String, item: String) -> void:
+	if not Monetization.request_trial(group, item):
+		collection_screen.set_trial_feedback("ads.unavailable")
+
+
+func _on_daily_double(day_id: int) -> void:
+	daily_reward_screen.set_feedback("ads.wait", [], true)
+	if not Monetization.request_daily_double(day_id):
+		daily_reward_screen.set_feedback("ads.unavailable", [], false)
 
 
 func _restart_from_result() -> void:
@@ -574,20 +630,57 @@ func _on_test_reward(context: String, placement: String, earned: bool, reason: S
 		if _break_wait:
 			_restart_from_result.call_deferred()
 		return
+	if placement == "daily_double":
+		if daily_reward_screen.is_open():
+			if earned:
+				var st := DailyRewards.status(Collection.ledger, int(Time.get_unix_time_from_system()))
+				daily_reward_screen.set_feedback("daily_gift.doubled", [int(st.coins)], false)
+			else:
+				daily_reward_screen.set_feedback("ads.unavailable" if reason in ["no_fill", "error"] else "ads.not_granted", [], false)
+		return
+	if placement == "trial":
+		if collection_screen.is_open():
+			collection_screen.set_trial_feedback("collection.trial_granted" if earned else "ads.unavailable")
+		return
+	if placement == "free_coins":
+		return
+	if placement == "double" and Monetization.is_live_commerce():
+		var msg := "ads.double_granted" if earned else ("ads.unavailable" if reason in ["no_fill", "error"] else "ads.not_granted")
+		if game_over.is_open():
+			if earned:
+				game_over.show_double_offer(0)
+			game_over.offer_status(msg, earned)
+		elif completion.is_open():
+			if earned:
+				completion.show_double_offer(0)
+			completion.offer_status(msg, earned)
+		elif journey_result.is_open():
+			if earned:
+				journey_result.show_double_offer(0)
+			journey_result.offer_status(msg, earned)
+		return
 	if placement != "revive":
 		if ad_lab.is_open() and context == Monetization.round_key:
 			var granted := earned and Monetization.settle_bonus(context, placement)
 			ad_lab.feedback("ads.lab.granted" if granted else ("ads.unavailable" if reason in ["no_fill","error"] else "ads.not_granted"))
 		return
-	if not game_over.is_open() or not game.can_revive(context):
+	var in_journey := journey_result.is_open()
+	if (not game_over.is_open() and not in_journey) or not game.can_revive(context):
 		return
 	if not earned:
-		game_over.offer_status("ads.unavailable" if reason in ["no_fill","error"] else "ads.not_granted",false)
+		var fail_key := "ads.unavailable" if reason in ["no_fill","error"] else "ads.not_granted"
+		if in_journey:
+			journey_result.offer_status(fail_key, false)
+		else:
+			game_over.offer_status(fail_key, false)
 		return
 	if game.revive_practice(context):
 		_share_result = {}
-		game_over.close_immediately()
-		hud.assisted = true
+		if in_journey:
+			journey_result.close_immediately()
+		else:
+			game_over.close_immediately()
+			hud.assisted = true
 		hud.ranked = false
 		hud.refresh_texts()
 		hud.set_pause_enabled(true)
@@ -613,12 +706,22 @@ func _on_perfect_feedback(streak_count: int, bonus: int) -> void:
 	var text := Loc.t("feedback.perfect")
 	var kind := 0
 	if bonus > 0:
-		text = "%s ×3   %s" % [Loc.t("feedback.perfect"), Loc.t("feedback.streak_bonus", [bonus])]
+		if streak_count >= 9:
+			text = "%s ×%d   %s" % [Loc.t("feedback.legendary"), streak_count, Loc.t("feedback.streak_bonus", [bonus])]
+		elif streak_count >= 6:
+			text = "%s ×%d   %s" % [Loc.t("feedback.on_fire"), streak_count, Loc.t("feedback.streak_bonus", [bonus])]
+		else:
+			text = "%s ×%d   %s" % [Loc.t("feedback.perfect"), streak_count, Loc.t("feedback.streak_bonus", [bonus])]
 		kind = 2
 	elif streak_count >= 2:
 		text = Loc.t("feedback.combo", [streak_count])
 		kind = 1
 	hud.show_banner(text, kind)
+
+
+func _on_achievement_unlocked(achievement_id: String) -> void:
+	Audio.play_unlock()
+	hud.show_toast(Loc.t("achievement.toast_title"), Loc.t("achievement." + achievement_id + ".name"))
 
 
 func _on_hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: String) -> void:
@@ -637,18 +740,28 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var coins := int(summary.get("coins_earned", 0))
 	summary["revive_token"] = game.revive_context
 	var journey := _route_id == "journey"
-	Monetization.prepare_result(summary, not bool(summary.get("assisted",false)) and game.ranked_ticket.is_empty() and _route_id != "friend" and not journey)
+	var eligible_commerce := not bool(summary.get("assisted", false)) and game.ranked_ticket.is_empty() and _route_id != "friend"
+	Monetization.prepare_result(summary, eligible_commerce and (not journey or Monetization.is_live_commerce()))
 	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty() and not journey
+	var double_bonus := int(summary.get("base_coins", 0)) if Monetization.is_live_commerce() and Monetization.can_offer_reward("double") else 0
 	if kind == "complete" and journey:
 		journey_result.show_result(summary)
+		journey_result.show_double_offer(double_bonus)
 	elif journey and summary.has("journey"):
 		journey_result.show_fall(summary)
+		var can_j_rev := game.can_revive(game.revive_context)
+		journey_result.show_revive_options(
+			can_j_rev and Monetization.can_revive(),
+			can_j_rev and Collection.balance() >= KrovoviStoreCatalog.JOURNEY_CONTINUE_COINS
+		)
 	elif kind == "complete":
 		completion.show_result(score, best, int(summary.get("perfects", 0)), int(summary.get("total_jumps", 12)), record, _route_id, coins, shareable)
+		completion.show_double_offer(double_bonus)
 		completion.show_ad_lab(show_lab)
 	else:
 		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable, bool(summary.get("assisted",false)))
 		game_over.show_offer(game.can_revive(game.revive_context) and Monetization.can_revive())
+		game_over.show_double_offer(double_bonus)
 		game_over.show_ad_lab(show_lab)
 
 

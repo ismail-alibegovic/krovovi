@@ -8,7 +8,7 @@
  * The two engine files (index.wasm, index.pck) are warmed right after
  * activation without blocking anything; runtime caching catches them as well
  * whenever the page requests them through an active worker. */
-const BUILD = '47980ba46986';
+const BUILD = '12e5f4669718';
 const CACHE = 'krovovi-' + BUILD;
 const SHELL = [
   './',
@@ -20,6 +20,7 @@ const SHELL = [
   './index.png',
   './index.apple-touch-icon.png',
   './manifest.webmanifest',
+  './monetization_bridge.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'

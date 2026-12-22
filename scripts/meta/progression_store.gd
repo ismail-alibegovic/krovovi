@@ -16,6 +16,10 @@ const DEFAULTS := {
 	# Journey Mode progress (see JourneyBook). Optional on disk: saves written
 	# before Journey simply start with an empty journey.
 	"journey": {"levels": {}, "postcards": []},
+	# Optional sanitized sections (never break v1/v2 saves).
+	"trails": {"owned": ["none"], "selected": "none"},
+	"commerce": {"entitlements": [], "receipts": {}, "txs": {}, "daily_ad_day": -1, "daily_ad_count": 0},
+	"daily_login": {"last_day": -1, "streak": 0, "doubled_day": -1},
 }
 var path := DEFAULT_PATH
 var state := DEFAULTS.duplicate(true)
@@ -33,11 +37,75 @@ func read() -> void:
 	if not b.is_empty() and int(b.revision) > int(state.revision):
 		state = b
 	state["journey"] = JourneyBook.sanitize(state.get("journey"))
+	state["trails"] = _sanitize_trails(state.get("trails"))
+	state["commerce"] = _sanitize_commerce(state.get("commerce"))
+	state["daily_login"] = _sanitize_daily_login(state.get("daily_login"))
+
+
+static func _sanitize_trails(raw: Variant) -> Dictionary:
+	var owned: Array = ["none"]
+	var sel := "none"
+	if raw is Dictionary:
+		var raw_owned: Variant = raw.get("owned")
+		if raw_owned is Array:
+			for item: Variant in raw_owned:
+				if item is String and CollectionCatalog.TRAILS.has(item) and not owned.has(item):
+					owned.append(item)
+		var raw_sel: Variant = raw.get("selected")
+		if raw_sel is String and owned.has(raw_sel):
+			sel = raw_sel
+	return {"owned": owned, "selected": sel}
+
+
+static func _sanitize_commerce(raw: Variant) -> Dictionary:
+	var out := {"entitlements": [], "receipts": {}, "txs": {}, "daily_ad_day": -1, "daily_ad_count": 0}
+	if not raw is Dictionary:
+		return out
+	var ents: Variant = raw.get("entitlements")
+	if ents is Array:
+		for e: Variant in ents:
+			if e is String and not e.is_empty() and not out.entitlements.has(e) and out.entitlements.size() < 64:
+				out.entitlements.append(e)
+	var recs: Variant = raw.get("receipts")
+	if recs is Dictionary:
+		for k: Variant in recs:
+			if k is String and recs[k] is Dictionary and out.receipts.size() < 128:
+				var row: Dictionary = recs[k]
+				var sku := str(row.get("sku", ""))
+				var status := str(row.get("status", ""))
+				if not sku.is_empty() and status in ["verified", "refunded"]:
+					out.receipts[k] = {"sku": sku, "status": status}
+	var txs: Variant = raw.get("txs")
+	if txs is Dictionary:
+		for k: Variant in txs:
+			if k is String and out.txs.size() < 256:
+				out.txs[k] = true
+	var d_day: Variant = raw.get("daily_ad_day", -1)
+	if (d_day is int or d_day is float) and d_day >= -1 and d_day <= LIMIT:
+		out.daily_ad_day = int(d_day)
+	var d_cnt: Variant = raw.get("daily_ad_count", 0)
+	if (d_cnt is int or d_cnt is float) and d_cnt >= 0 and d_cnt <= 100:
+		out.daily_ad_count = int(d_cnt)
+	return out
+
+
+static func _sanitize_daily_login(raw: Variant) -> Dictionary:
+	var out := {"last_day": -1, "streak": 0, "doubled_day": -1}
+	if not raw is Dictionary:
+		return out
+	for key: String in ["last_day", "doubled_day"]:
+		var v: Variant = raw.get(key, -1)
+		if (v is int or v is float) and v >= -1 and v <= LIMIT:
+			out[key] = int(v)
+	var st: Variant = raw.get("streak", 0)
+	if (st is int or st is float) and st >= 0 and st <= 10000:
+		out.streak = int(st)
+	return out
 
 
 func _read_slot(slot: int) -> Dictionary:
 	var file := FileAccess.open(path + "." + str(slot), FileAccess.READ)
-	if file == null or file.get_length() > 32768:
+	if file == null or file.get_length() > 65536:
 		return {}
 	var envelope: Variant = JSON.parse_string(file.get_as_text())
 	if not envelope is Dictionary or not envelope.get("payload") is String:
@@ -94,7 +162,7 @@ func import_legacy(run_count: int, classic_wins: int, bonus_wins: int) -> void:
 
 
 func finish(run: int, outcome: Dictionary, now: int) -> Dictionary:
-	var amounts := {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0}
+	var amounts := {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0, "new_achievements": []}
 	if run <= 0 or run != int(state.last_run) or run <= int(state.settled_run):
 		return amounts
 	var next := state.duplicate(true)
@@ -120,6 +188,12 @@ func finish(run: int, outcome: Dictionary, now: int) -> Dictionary:
 			next.stats[stat_key] = mini(LIMIT, int(next.stats[stat_key]) + 1)
 	if mode == "endless" and ended == "fall":
 		amounts.base = reward(roofs, int(outcome.get("combos", 0)))
+	elif mode == "journey" and ended == "complete":
+		amounts.base = 4 + mini(perfects, 6) + (3 if roofs >= 10 else 0)
+	elif mode == "main" and ended == "complete":
+		amounts.base = 8 + mini(perfects, 6)
+	elif mode == "bonus" and ended == "complete":
+		amounts.base = 6 + mini(perfects, 4)
 	var today := ChallengeRules.daily(now)
 	if mode == "daily" and period == today.id and period >= int(next.daily.period) and ended != "quit":
 		if period > int(next.daily.period):
@@ -142,10 +216,16 @@ func finish(run: int, outcome: Dictionary, now: int) -> Dictionary:
 			next.weekly.awarded = true
 			next.stats.weeklies = mini(LIMIT, int(next.stats.weeklies) + 1)
 			amounts.weekly = ChallengeRules.WEEKLY_REWARD
+	var before_ach: Array = next.achievements.duplicate()
 	amounts.achievements = AchievementBook.award(next)
+	var newly_unlocked: Array = []
+	for a: Variant in next.achievements:
+		if not before_ach.has(a):
+			newly_unlocked.append(str(a))
+	amounts["new_achievements"] = newly_unlocked
 	amounts.total = mini(LIMIT - int(next.coins), int(amounts.base) + int(amounts.daily) + int(amounts.weekly) + int(amounts.achievements))
 	next.coins = int(next.coins) + int(amounts.total)
-	return amounts if commit(next) else {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0}
+	return amounts if commit(next) else {"base": 0, "daily": 0, "weekly": 0, "achievements": 0, "total": 0, "new_achievements": []}
 
 
 func commit(next: Dictionary) -> bool:
@@ -163,6 +243,10 @@ func commit(next: Dictionary) -> bool:
 	var verified := _read_slot(slot)
 	if verified.is_empty() or int(verified.revision) != int(next.revision):
 		return false
+	verified["journey"] = JourneyBook.sanitize(verified.get("journey"))
+	verified["trails"] = _sanitize_trails(verified.get("trails"))
+	verified["commerce"] = _sanitize_commerce(verified.get("commerce"))
+	verified["daily_login"] = _sanitize_daily_login(verified.get("daily_login"))
 	state = verified
 	return true
 
@@ -185,11 +269,121 @@ func settle(run: int, earned: int) -> int:
 	return grant if commit(next) else 0
 
 
+func grant_coins(amount: int, tx_key: String = "") -> int:
+	if amount <= 0 or not available:
+		return 0
+	var next := state.duplicate(true)
+	var comm: Dictionary = _sanitize_commerce(next.get("commerce"))
+	if not tx_key.is_empty():
+		if comm.txs.has(tx_key):
+			return 0
+		# Cap transaction key cache cleanly while preserving recent idempotency.
+		if comm.txs.size() >= 240:
+			var keys: Array = comm.txs.keys()
+			for i in mini(40, keys.size()):
+				comm.txs.erase(keys[i])
+		comm.txs[tx_key] = true
+	var delta := clampi(amount, 0, LIMIT - int(next.coins))
+	next.coins = int(next.coins) + delta
+	next["commerce"] = comm
+	return delta if commit(next) else 0
+
+
+func spend_coins(amount: int) -> bool:
+	if amount <= 0 or int(state.coins) < amount or not available:
+		return false
+	var next := state.duplicate(true)
+	next.coins = int(next.coins) - amount
+	return commit(next)
+
+
+func grant_item(group: String, item: String, auto_equip: bool = false) -> bool:
+	if CollectionCatalog.price(group, item) < 0 or not available:
+		return false
+	var next := state.duplicate(true)
+	if group == "trail":
+		var tr: Dictionary = _sanitize_trails(next.get("trails"))
+		if not tr.owned.has(item):
+			tr.owned.append(item)
+		if auto_equip:
+			tr.selected = item
+		next["trails"] = tr
+	elif next.owned.has(group):
+		if not next.owned[group].has(item):
+			next.owned[group].append(item)
+		if auto_equip:
+			next.selected[group] = item
+		next.coins = mini(LIMIT, int(next.coins) + AchievementBook.award(next))
+	else:
+		return false
+	return commit(next)
+
+
+func apply_purchase(receipt_id: String, sku: String, status: String, coins_bonus: int = 0, unlock_items: Array = [], entitlements: Array = []) -> bool:
+	if receipt_id.is_empty() or sku.is_empty() or status not in ["verified", "refunded"] or not available:
+		return false
+	var next := state.duplicate(true)
+	var comm: Dictionary = _sanitize_commerce(next.get("commerce"))
+	var existing: Variant = comm.receipts.get(receipt_id)
+	if existing is Dictionary:
+		if str(existing.get("sku", "")) != sku or str(existing.get("status", "")) == "refunded":
+			return false
+		if str(existing.get("status", "")) == status:
+			return false
+	comm.receipts[receipt_id] = {"sku": sku, "status": status}
+	if status == "verified":
+		for e: Variant in entitlements:
+			var es := str(e)
+			if not es.is_empty() and not comm.entitlements.has(es):
+				comm.entitlements.append(es)
+		if coins_bonus > 0:
+			next.coins = mini(LIMIT, int(next.coins) + coins_bonus)
+		var tr: Dictionary = _sanitize_trails(next.get("trails"))
+		for pair: Variant in unlock_items:
+			if pair is Array and pair.size() == 2:
+				var grp := str(pair[0])
+				var itm := str(pair[1])
+				if CollectionCatalog.price(grp, itm) >= 0:
+					if grp == "trail":
+						if not tr.owned.has(itm):
+							tr.owned.append(itm)
+					elif next.owned.has(grp) and not next.owned[grp].has(itm):
+						next.owned[grp].append(itm)
+		next["trails"] = tr
+		next.coins = mini(LIMIT, int(next.coins) + AchievementBook.award(next))
+	else:
+		# Recompute active non-consumable entitlements from remaining verified receipts.
+		var active_skus := {}
+		for row: Dictionary in comm.receipts.values():
+			if str(row.get("status", "")) == "verified":
+				active_skus[str(row.get("sku", ""))] = true
+		var kept: Array = []
+		for e: Variant in comm.entitlements:
+			var es := str(e)
+			if not entitlements.has(es) or active_skus.has(sku):
+				kept.append(es)
+		comm.entitlements = kept
+	next["commerce"] = comm
+	return commit(next)
+
+
+func has_entitlement(entitlement: String) -> bool:
+	var comm: Dictionary = state.get("commerce", {})
+	var ents: Variant = comm.get("entitlements", [])
+	return ents is Array and ents.has(entitlement)
+
+
 func has_item(group: String, item: String) -> bool:
+	if group == "trail":
+		var tr: Dictionary = state.get("trails", {"owned": ["none"], "selected": "none"})
+		return tr.get("owned", ["none"]).has(item)
 	return state.owned.get(group, []).has(item)
 
 
 func chosen(group: String) -> String:
+	if group == "trail":
+		var tr: Dictionary = state.get("trails", {"owned": ["none"], "selected": "none"})
+		return str(tr.get("selected", "none"))
 	return str(state.selected.get(group, ""))
 
 
@@ -200,6 +394,16 @@ func choose(group: String, item: String, purchase: bool = false) -> bool:
 	if chosen(group) == item:
 		return true
 	var next := state.duplicate(true)
+	if group == "trail":
+		var tr: Dictionary = _sanitize_trails(next.get("trails"))
+		if not tr.owned.has(item):
+			if not purchase or int(next.coins) < price:
+				return false
+			next.coins = int(next.coins) - price
+			tr.owned.append(item)
+		tr.selected = item
+		next["trails"] = tr
+		return commit(next)
 	if not has_item(group, item):
 		if not purchase or int(next.coins) < price:
 			return false
