@@ -1,7 +1,8 @@
 extends TestCase
-## Journey Mode: every handcrafted level is physically achievable with the
-## shipped tuning, its stars are attainable, and progression persists safely
-## in the shared ledger without disturbing existing saves.
+## Journey Mode: all 60 handcrafted levels (Sarajevo, Istanbul, Paris) are
+## physically achievable with the shipped tuning, their stars are attainable,
+## the cities open in travel order, and progression persists safely in the
+## shared ledger without disturbing existing saves.
 
 const TEST_PATH := "user://unit_journey_ledger"
 const FACADE_ROOFS := {
@@ -13,8 +14,8 @@ const FACADE_ROOFS := {
 	4: [&"terracotta_small"],
 	5: [&"skylight_hall"],
 }
-## Brief: level number -> jumps.
-const BRIEF_JUMPS := {1: 6, 2: 8, 3: 10, 4: 12, 5: 10}
+## Brief: Sarajevo level number -> jumps (the authored 1-5, plus the finale).
+const BRIEF_JUMPS := {1: 6, 2: 8, 3: 10, 4: 12, 5: 10, 20: 10}
 
 var tuning: JumpTuning
 
@@ -44,31 +45,46 @@ func _sarajevo() -> JourneyChapter:
 # ---------------------------------------------------------------------------
 # Content
 # ---------------------------------------------------------------------------
-func test_sarajevo_chapter_has_the_five_brief_levels_in_order() -> void:
-	var ch := _sarajevo()
-	if not check(ch != null, "Sarajevo chapter loads"):
-		return
-	check_eq(ch.level_count(), 5, "first milestone ships five levels")
-	check(ch.level_count() <= JourneyChapter.SLOTS, "a chapter holds at most 20 levels")
+func test_three_chapters_ship_twenty_levels_each() -> void:
 	var ids := {}
-	for i in ch.levels.size():
-		var level := ch.levels[i]
-		check_eq(level.number, i + 1, "level order")
-		check_eq(level.city, "sarajevo", "level city")
-		check(not ids.has(level.id), "unique id %s" % level.id)
-		ids[level.id] = true
-		check_eq(level.jump_count(), BRIEF_JUMPS[level.number], "jumps of level %d" % level.number)
-		check(Loc.t(level.title_key) != level.title_key, "level %d has an English title" % level.number)
-		check(Loc.t(level.story_key) != level.story_key, "level %d has an English story" % level.number)
-	check(ch.levels[0].intro_relief, "First Paws keeps the Classic opening's gentle rim")
-	for i in range(1, 5):
-		check(not ch.levels[i].intro_relief, "only the first level uses intro relief")
-	var finale := ch.level_at(5)
-	check(finale.milestone and finale.reward_postcard == "sarajevo_letter", "level 5 is the chapter milestone with the first postcard")
-	check(JourneyCatalog.POSTCARDS.has(finale.reward_postcard), "postcard is catalogued")
-	check_eq(JourneyCatalog.level("sarajevo_03"), ch.level_at(3), "catalog lookup by id")
-	check_eq(JourneyCatalog.next_level("sarajevo_04"), finale, "next level")
-	check(JourneyCatalog.next_level("sarajevo_05") == null, "no level after the slice")
+	var all: Array[JourneyLevel] = JourneyCatalog.all_levels()
+	check_eq(all.size(), 60, "Journey ships 60 levels")
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var ch := JourneyCatalog.chapter(city)
+		if not check(ch != null, "%s chapter loads" % city):
+			continue
+		check_eq(ch.level_count(), 20, "%s has 20 levels" % city)
+		check(ch.level_count() <= JourneyChapter.SLOTS, "a chapter holds at most 20 levels")
+		check_eq(ch.city, city, "%s chapter city" % city)
+		for i in ch.levels.size():
+			var level := ch.levels[i]
+			check_eq(level.number, i + 1, "%s level order" % city)
+			check_eq(level.city, city, "%s level city" % city)
+			check_eq(String(level.id), "%s_%02d" % [city, i + 1], "%s level id" % city)
+			check(not ids.has(level.id), "unique id %s" % level.id)
+			ids[level.id] = true
+			if city == "sarajevo" and BRIEF_JUMPS.has(level.number):
+				check_eq(level.jump_count(), BRIEF_JUMPS[level.number], "jumps of sarajevo_%02d" % level.number)
+			check(Loc.t(level.title_key) != level.title_key, "%s has an English title" % level.id)
+			check(Loc.t(level.story_key) != level.story_key, "%s has an English story" % level.id)
+			check_eq(level.intro_relief, level.number == 1, "%s uses intro relief only on level 1" % level.id)
+			check_eq(level.milestone, level.number in [5, 10, 15, 20], "%s milestone schedule" % level.id)
+			if level.number == 20:
+				check_eq(level.reward_postcard, city + "_letter", "%s finale rewards its letter" % level.id)
+				check(JourneyCatalog.POSTCARDS.has(level.reward_postcard), "%s postcard is catalogued" % level.id)
+				check_eq(JourneyCatalog.chapter_finale(level), level, "%s is its chapter's finale" % level.id)
+			else:
+				check_eq(level.reward_postcard, "", "%s does not reward a postcard" % level.id)
+		check_eq(JourneyCatalog.chapter_finale(ch.level_at(1)), ch.level_at(20), "%s finale lookup" % city)
+		check_eq(JourneyCatalog.next_level("%s_19" % city), ch.level_at(20), "%s next level reaches finale" % city)
+		check(JourneyCatalog.next_level("%s_20" % city) == null, "no level after %s finale" % city)
+	check_eq(JourneyCatalog.level("sarajevo_03"), _sarajevo().level_at(3), "catalog lookup by id")
+	check_eq(JourneyCatalog.previous_city("sarajevo"), "", "Sarajevo is the first chapter")
+	check_eq(JourneyCatalog.previous_city("istanbul"), "sarajevo", "Istanbul follows Sarajevo")
+	check_eq(JourneyCatalog.previous_city("paris"), "istanbul", "Paris follows Istanbul")
+	check_eq(JourneyCatalog.next_city("sarajevo"), "istanbul", "after Sarajevo comes Istanbul")
+	check_eq(JourneyCatalog.next_city("istanbul"), "paris", "after Istanbul comes Paris")
+	check_eq(JourneyCatalog.next_city("paris"), "", "Paris is the last chapter")
 
 
 func test_every_level_passes_route_validation() -> void:
@@ -142,6 +158,7 @@ func test_facades_match_their_painted_rooftops() -> void:
 				continue
 			check(FACADE_ROOFS.has(facade) and FACADE_ROOFS[facade].has(level.route.steps[i].rooftop.id),
 				"%s step %d façade %d fits %s" % [level.id, i, facade, level.route.steps[i].rooftop.id])
+			check_eq(level.city, "sarajevo", "%s: only Sarajevo wears Sarajevo façades" % level.id)
 
 
 func test_star_objectives_are_attainable_and_meaningful() -> void:
@@ -206,22 +223,60 @@ func test_levels_unlock_in_order_and_stars_are_kept() -> void:
 	check_eq(JourneyBook.chapter_stars(j2, ch), 3, "chapter star total")
 
 
-func test_finale_awards_the_postcard_exactly_once() -> void:
-	var ch := _sarajevo()
+func test_chapters_open_in_travel_order() -> void:
+	var s := _ledger()
+	var j: Dictionary = s.state.journey
+	var sar := JourneyCatalog.chapter("sarajevo")
+	var ist := JourneyCatalog.chapter("istanbul")
+	var par := JourneyCatalog.chapter("paris")
+	check(JourneyBook.is_chapter_open(j, sar), "Sarajevo open from the start")
+	check(not JourneyBook.is_chapter_open(j, ist), "Istanbul locked on a fresh save")
+	check(not JourneyBook.is_chapter_open(j, par), "Paris locked on a fresh save")
+	check(not JourneyBook.is_unlocked(j, ist.level_at(1)), "Istanbul level 1 is locked")
+	check_eq(JourneyBook.current_level(j, ist), ist.level_at(1), "a locked chapter points at level 1")
+	check_eq(JourneyBook.total_levels(), 60, "60 levels total")
+	check_eq(JourneyBook.total_max_stars(), 180, "180 stars available")
+	check_eq(JourneyBook.total_cleared(j), 0, "no levels cleared on a fresh save")
+	check_eq(JourneyBook.total_stars(j), 0, "no stars on a fresh save")
+
+	var next := s.state.duplicate(true)
+	for level in sar.levels:
+		JourneyBook.record(next, level, {"completed": true, "score": level.jump_count(), "perfects": 0, "streak": 0})
+	check(s.commit(next), "commit Sarajevo clear")
+	check(JourneyBook.chapter_cleared(s.state.journey, sar), "Sarajevo chapter cleared")
+	check(not JourneyBook.chapter_cleared(s.state.journey, ist), "Istanbul chapter not cleared")
+	check(JourneyBook.is_chapter_open(s.state.journey, ist), "Istanbul opens after Sarajevo")
+	check(not JourneyBook.is_chapter_open(s.state.journey, par), "Paris still locked")
+	check(JourneyBook.is_unlocked(s.state.journey, ist.level_at(1)), "Istanbul level 1 unlocked")
+	check_eq(JourneyBook.current_level(s.state.journey, ist), ist.level_at(1), "Istanbul starts at level 1")
+	check_eq(JourneyBook.total_cleared(s.state.journey), 20, "20 levels cleared")
+	check_eq(JourneyBook.total_stars(s.state.journey), 20, "plain clears earn one star each")
+
+	next = s.state.duplicate(true)
+	for level in ist.levels:
+		JourneyBook.record(next, level, {"completed": true, "score": level.jump_count(), "perfects": 0, "streak": 0})
+	check(s.commit(next), "commit Istanbul clear")
+	check(JourneyBook.is_chapter_open(s.state.journey, par), "Paris opens after Istanbul")
+	check(JourneyBook.is_unlocked(s.state.journey, par.level_at(1)), "Paris level 1 unlocked")
+	check_eq(JourneyBook.total_cleared(s.state.journey), 40, "40 levels cleared")
+
+
+func test_each_finale_awards_its_postcard_exactly_once() -> void:
 	var s := _ledger()
 	var next := s.state.duplicate(true)
-	var r := JourneyBook.record(next, ch.level_at(5), {"completed": false, "score": 9, "perfects": 3, "streak": 3})
-	check_eq(r.postcard, "", "no postcard for a fall")
-	r = JourneyBook.record(next, ch.level_at(5), {"completed": true, "score": 12, "perfects": 1, "streak": 1})
-	check_eq(r.postcard, "sarajevo_letter", "postcard on first completion")
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var finale := JourneyCatalog.chapter(city).level_at(20)
+		var r := JourneyBook.record(next, finale, {"completed": false, "score": 9, "perfects": 3, "streak": 3})
+		check_eq(r.postcard, "", "%s: no postcard for a fall" % city)
+		r = JourneyBook.record(next, finale, {"completed": true, "score": 12, "perfects": 1, "streak": 1})
+		check_eq(r.postcard, city + "_letter", "%s: postcard on first completion" % city)
+		r = JourneyBook.record(next, finale, {"completed": true, "score": 29, "perfects": 10, "streak": 10})
+		check_eq(r.postcard, "", "%s: postcard is not awarded twice" % city)
 	check(s.commit(next), "commit")
-	next = s.state.duplicate(true)
-	r = JourneyBook.record(next, ch.level_at(5), {"completed": true, "score": 29, "perfects": 10, "streak": 10})
-	check_eq(r.postcard, "", "postcard is not awarded twice")
-	check(s.commit(next), "commit replay")
 	s = _ledger()
-	check(JourneyBook.has_postcard(s.state.journey, "sarajevo_letter"), "postcard persists")
-	check_eq(s.state.journey.postcards.size(), 1, "single postcard entry")
+	for city: String in JourneyCatalog.CITY_ORDER:
+		check(JourneyBook.has_postcard(s.state.journey, city + "_letter"), "%s postcard persists" % city)
+	check_eq(s.state.journey.postcards.size(), 3, "three postcard entries")
 
 
 func test_existing_saves_without_journey_load_unchanged() -> void:
@@ -266,12 +321,12 @@ func test_sanitize_drops_only_malformed_entries() -> void:
 			"sarajevo_03": {"stars": 1, "best": -4},
 			"sarajevo_04": "nonsense",
 		},
-		"postcards": ["sarajevo_letter", "sarajevo_letter", "forged", 7],
+		"postcards": ["sarajevo_letter", "sarajevo_letter", "istanbul_letter", "paris_letter", "forged", 7],
 	}
 	var clean := JourneyBook.sanitize(raw)
 	check_eq(clean.levels.keys(), ["sarajevo_01"], "only the valid entry survives")
 	check_eq(int(clean.levels.sarajevo_01.stars), 7, "star mask clamps to three stars")
-	check_eq(clean.postcards, ["sarajevo_letter"], "unknown and duplicate postcards dropped")
+	check_eq(clean.postcards, ["sarajevo_letter", "istanbul_letter", "paris_letter"], "unknown and duplicate postcards dropped")
 	check_eq(JourneyBook.sanitize("garbage"), JourneyBook.empty(), "garbage becomes empty")
 	check_eq(JourneyBook.sanitize(null), JourneyBook.empty(), "missing becomes empty")
 
@@ -290,21 +345,35 @@ func test_between_the_minarets_alternates_short_and_long() -> void:
 
 func test_every_level_has_its_own_atmosphere() -> void:
 	var moods := {}
-	for level in _sarajevo().levels:
+	var landmarks := {}
+	var motes := {}
+	for level in JourneyCatalog.all_levels():
 		var atm := level.atmosphere
 		if not check(atm != null, "%s has an atmosphere" % level.id):
 			continue
 		check(not moods.has(atm.mood), "%s mood %s is unique" % [level.id, atm.mood])
 		moods[atm.mood] = true
+		landmarks[atm.landmark] = true
+		motes[atm.motes] = true
 		# The light may tint the world, never hide it: rooftops stay readable.
 		var g := atm.world_grade
 		check(minf(g.r, minf(g.g, g.b)) >= 0.78 and maxf(g.r, maxf(g.g, g.b)) <= 1.15 and is_equal_approx(g.a, 1.0), "%s world grade stays gentle" % level.id)
 		check(atm.mote_count <= 40, "%s keeps ambient motes light" % level.id)
+		if level.number == 20:
+			check_eq(atm.destination, JourneyAtmosphere.Destination.LETTER, "%s finale ends at a letter" % level.id)
+		else:
+			check_eq(atm.destination, JourneyAtmosphere.Destination.LANTERN, "%s ends at a lantern" % level.id)
 	var ch := _sarajevo()
 	check(ch.level_at(3).atmosphere.celestial_scale > 1.2, "Golden Hour has the big low sun")
 	check(ch.level_at(4).atmosphere.landmark == JourneyAtmosphere.Landmark.MINARETS, "Between the Minarets shows minarets")
-	check(ch.level_at(5).atmosphere.celestial == JourneyAtmosphere.Celestial.MOON, "the finale is an evening under the moon")
-	check(ch.level_at(5).atmosphere.destination == JourneyAtmosphere.Destination.LETTER, "the finale ends at the letter")
+	check_eq(ch.level_at(5).atmosphere.mood, "lanterns", "Sarajevo 5 is Lanterns over Baščaršija")
+	check_eq(ch.level_at(20).atmosphere.celestial, JourneyAtmosphere.Celestial.MOON, "the finale is an evening under the moon")
+	check_eq(ch.level_at(20).atmosphere.landmark, JourneyAtmosphere.Landmark.SEBILJ, "the finale shows the Sebilj")
+	check_eq(ch.level_at(20).atmosphere.mood, "farewell", "the finale has its own farewell mood")
+	for landmark: int in [JourneyAtmosphere.Landmark.HAGIA, JourneyAtmosphere.Landmark.GALATA, JourneyAtmosphere.Landmark.EIFFEL, JourneyAtmosphere.Landmark.SACRE_COEUR, JourneyAtmosphere.Landmark.NOTRE_DAME]:
+		check(landmarks.has(landmark), "landmark %d appears somewhere in the Journey" % landmark)
+	for mote: int in [JourneyAtmosphere.Motes.SNOW, JourneyAtmosphere.Motes.LEAVES, JourneyAtmosphere.Motes.RAIN]:
+		check(motes.has(mote), "motes %d appear somewhere in the Journey" % mote)
 
 
 func test_above_the_mahala_is_all_traditional_houses() -> void:
@@ -318,9 +387,10 @@ func test_postcards_are_complete_data() -> void:
 		var def := JourneyCatalog.postcard(id)
 		if not check(def != null and def.id == id, "postcard %s loads" % id):
 			continue
+		check(JourneyCatalog.CITY_ORDER.has(def.city), "%s belongs to a Journey city" % id)
 		for key in [def.greeting_key, def.city_key, def.title_key, def.letter_key, def.from_key, def.postmark_key]:
 			check(Loc.t(key) != key, "%s has text for %s" % [id, key])
-	for level in _sarajevo().levels:
+	for level in JourneyCatalog.all_levels():
 		check(Loc.t("journal.memory.%s" % level.id) != "journal.memory.%s" % level.id, "%s has a journal memory" % level.id)
 
 

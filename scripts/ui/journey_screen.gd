@@ -14,6 +14,7 @@ signal journal_pressed
 
 const PAPER := Color("141d34")
 const SHEET := Color("1b2742")
+const ROMAN := ["I", "II", "III", "IV", "V"]
 
 var city := "sarajevo"
 var selected_number := 1
@@ -237,8 +238,19 @@ func _animate(delta: float) -> void:
 ## Opens the chapter on the player's current level ("you are here").
 func show_screen() -> void:
 	get_viewport().gui_release_focus()
+	var journey := Collection.journey()
 	var ch := JourneyCatalog.chapter(city)
-	var current := JourneyBook.current_level(Collection.journey(), ch)
+	# A finished chapter passes the baton to the next open city.
+	if ch != null and JourneyBook.chapter_cleared(journey, ch):
+		var next_id := JourneyCatalog.next_city(city)
+		while next_id != "":
+			var next_ch := JourneyCatalog.chapter(next_id)
+			if next_ch != null and JourneyBook.is_chapter_open(journey, next_ch):
+				city = next_id
+				ch = next_ch
+				break
+			next_id = JourneyCatalog.next_city(next_id)
+	var current := JourneyBook.current_level(journey, ch)
 	selected_number = current.number if current != null else 1
 	open()
 	_map.play_reveal()
@@ -268,7 +280,9 @@ func _select_city(id: String) -> void:
 	if not JourneyCatalog.has_chapter(id):
 		return
 	city = id
+	selected_number = 1
 	refresh_texts()
+	_scroll_to_selected()
 
 
 func _on_level_selected(number: int) -> void:
@@ -302,7 +316,8 @@ func refresh_texts() -> void:
 	var journey := Collection.journey()
 	var ch := JourneyCatalog.chapter(city)
 	_heading.text = Loc.t("journey.heading")
-	_subheading.text = Loc.t("journey.map_subtitle", [Loc.t("journey.chapter." + city)]).to_upper()
+	var chapter_index := clampi(JourneyCatalog.CITY_ORDER.find(city), 0, ROMAN.size() - 1)
+	_subheading.text = Loc.t("journey.map_subtitle", [ROMAN[chapter_index], Loc.t("journey.chapter." + city)]).to_upper()
 	_total.text = "%d / %d" % [JourneyBook.chapter_stars(journey, ch), ch.max_stars() if ch != null else 0]
 	_back_btn.tooltip_text = Loc.t("journey.back")
 	_journal_btn.tooltip_text = Loc.t("journey.journal")
@@ -352,7 +367,11 @@ func refresh_texts() -> void:
 		var best := int(JourneyBook.entry(journey, level_id).best)
 		_best.text = Loc.t("journey.best", [best])
 		_best.visible = best > 0
-		_locked_note.text = Loc.t("journey.locked", [level.number - 1])
+		var before_city := JourneyCatalog.previous_city(city)
+		if level.number <= 1 and before_city != "" and not JourneyBook.is_chapter_open(journey, ch):
+			_locked_note.text = Loc.t("journey.chapter_locked", [Loc.t("journey.chapter." + before_city)])
+		else:
+			_locked_note.text = Loc.t("journey.locked", [maxi(level.number - 1, 1)])
 		_locked_note.visible = not unlocked
 		_play_btn.text = Loc.t("journey.play_level", [level.number])
 		_play_btn.disabled = not unlocked

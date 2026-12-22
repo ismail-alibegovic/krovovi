@@ -152,9 +152,8 @@ func refresh() -> void:
 	_endless_btn.tooltip_text = Loc.t("menu.endless")
 	_play_btn.text = Loc.t("menu.journey")
 	_play_btn.tooltip_text = Loc.t("a11y.journey")
-	var chapter := JourneyCatalog.chapter("sarajevo")
-	if chapter != null:
-		_journey_note.text = Loc.t("menu.journey_progress", [Loc.t(chapter.title_key), JourneyBook.chapter_stars(Collection.journey(), chapter), chapter.max_stars()])
+	var journey := Collection.journey()
+	_journey_note.text = Loc.t("menu.journey_progress", [JourneyBook.total_stars(journey), JourneyBook.total_max_stars(), JourneyBook.total_cleared(journey), JourneyBook.total_levels()])
 	_best_chip.caption = Loc.t("menu.endless_best").to_upper()
 	_best_chip.value = Save.best_score("endless")
 	_best_chip.queue_redraw()

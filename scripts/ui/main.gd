@@ -127,7 +127,7 @@ func _ready() -> void:
 	journal_screen.name = "JournalScreen"
 	journal_screen.z_index = PAGE_Z + 1
 	add_child(journal_screen)
-	journey_screen.journal_pressed.connect(journal_screen.show_journal)
+	journey_screen.journal_pressed.connect(func() -> void: journal_screen.show_journal(journey_screen.city))
 	postcard_screen = PostcardScreen.new()
 	postcard_screen.name = "PostcardScreen"
 	postcard_screen.z_index = PAGE_Z + 2

@@ -96,7 +96,7 @@ func refresh_texts() -> void:
 	if def == null or _title == null:
 		return
 	_view.refresh()
-	_caption.text = Loc.t("postcard.caption").to_upper()
+	_caption.text = Loc.t("postcard.caption", [Loc.t("journey.chapter." + def.city)]).to_upper()
 	_title.text = Loc.t(def.title_key)
 	_hint.text = Loc.t("postcard.hint_back" if _view.show_back else "postcard.hint_front")
 	_turn.text = Loc.t("postcard.turn_front" if _view.show_back else "postcard.turn_back")

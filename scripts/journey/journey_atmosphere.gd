@@ -7,9 +7,9 @@ extends Resource
 
 enum Celestial { SUN, MOON }
 ## Ambient particles drawn over the street, never over the HUD.
-enum Motes { NONE, DUST, FIREFLIES }
+enum Motes { NONE, DUST, FIREFLIES, SNOW, LEAVES, RAIN }
 ## Landmark silhouettes on the horizon band, in front of the far skyline.
-enum Landmark { NONE, MINARETS, SEBILJ }
+enum Landmark { NONE, MINARETS, SEBILJ, HAGIA, GALATA, EIFFEL, SACRE_COEUR, NOTRE_DAME }
 ## The marker on the level's last rooftop.
 enum Destination { LANTERN, LETTER }
 

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PostcardDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/journey/postcard_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "istanbul_letter"
+city = "istanbul"
+greeting_key = "postcard.greeting"
+city_key = "postcard.istanbul.city"
+title_key = "postcard.istanbul.title"
+letter_key = "postcard.istanbul.letter"
+from_key = "postcard.istanbul.from"
+postmark_key = "postcard.istanbul.postmark"
+stamp_value = "30"
+stamp_motif = 2
+stamp_color = Color(0.6275, 0.3216, 0.2902, 1.0)
+sky_top = Color(0.0902, 0.1294, 0.2902, 1.0)
+sky_horizon = Color(0.9216, 0.6196, 0.4588, 1.0)
+moon = true

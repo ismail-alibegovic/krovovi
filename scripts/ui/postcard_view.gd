@@ -301,6 +301,33 @@ func _draw_stamp(ci: CanvasItem, r: Rect2, k: float) -> void:
 			ci.draw_line(c + Vector2(0, -31) * k, c + Vector2(0, -38) * k, ink, 2.0 * k, true)
 			for x: float in [-7.0, 0.0, 7.0]:
 				ci.draw_rect(Rect2(c.x + (x - 2.0) * k, c.y - 8.0 * k, 4.0 * k, 12.0 * k), def.stamp_color)
+		PostcardDef.Motif.DOME:
+			ci.draw_rect(Rect2(c.x - 19.0 * k, c.y - 4.0 * k, 38.0 * k, 16.0 * k), ink)
+			var dome := PackedVector2Array()
+			for i in 15:
+				var a := PI + PI * float(i) / 14.0
+				dome.append(c + Vector2(cos(a) * 20.0, -4.0 + sin(a) * 20.0) * k)
+			ci.draw_colored_polygon(dome, ink)
+			ci.draw_line(c + Vector2(0, -24) * k, c + Vector2(0, -36) * k, ink, 2.4 * k, true)
+			ci.draw_circle(c + Vector2(0, -37.5) * k, 2.8 * k, ink)
+			for x: float in [-11.0, 0.0, 11.0]:
+				ci.draw_rect(Rect2(c.x + (x - 2.5) * k, c.y - 1.0 * k, 5.0 * k, 9.0 * k), def.stamp_color)
+		PostcardDef.Motif.TOWER:
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(0, -38) * k, c + Vector2(5, -12) * k, c + Vector2(-5, -12) * k,
+			]), ink)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(5, -12) * k, c + Vector2(10, 1) * k, c + Vector2(-10, 1) * k, c + Vector2(-5, -12) * k,
+			]), ink)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-10, 1) * k, c + Vector2(-6, 1) * k, c + Vector2(-10, 13) * k, c + Vector2(-18, 13) * k,
+			]), ink)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(6, 1) * k, c + Vector2(10, 1) * k, c + Vector2(18, 13) * k, c + Vector2(10, 13) * k,
+			]), ink)
+			ci.draw_rect(Rect2(c.x - 13.0 * k, c.y + 1.0 * k, 26.0 * k, 2.6 * k), ink)
+			ci.draw_rect(Rect2(c.x - 7.5 * k, c.y - 8.0 * k, 15.0 * k, 2.4 * k), ink)
+			ci.draw_circle(c + Vector2(0, -39.5) * k, 2.4 * k, ink)
 		_:
 			ci.draw_rect(Rect2(c.x - 3.0 * k, c.y - 34.0 * k, 6.0 * k, 44.0 * k), ink)
 	var vf := Typo.ui_semibold()

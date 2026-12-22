@@ -3,8 +3,8 @@ extends FullScreenPage
 ## The travel journal: a hand-kept notebook page per city. Inked passport
 ## stamps for every level reached (pencil rings for stops still ahead), the
 ## star tally, a handwritten memory for each completed level, and the city's
-## postcard taped to the page (a sealed envelope until it is earned).
-## Istanbul and Paris get their pages when their chapters arrive.
+## postcard taped to the page (a sealed envelope until it is earned). Each
+## city in the Journey has its own page.
 
 signal open_postcard(id: String)
 
@@ -76,7 +76,9 @@ func _build() -> void:
 	add_child(_back_btn)
 
 
-func show_journal() -> void:
+func show_journal(city_id: String = "sarajevo") -> void:
+	city = city_id if JourneyCatalog.has_chapter(city_id) else "sarajevo"
+	_postcard_id = city + "_letter"
 	get_viewport().gui_release_focus()
 	open()
 	_scroll.scroll_vertical = 0
@@ -142,7 +144,8 @@ func _layout_page(pw: float) -> void:
 	_ahead.position = Vector2(lx, y)
 	_ahead.size = Vector2(cw, 0)
 	_ahead.size = Vector2(cw, _ahead.get_minimum_size().y)
-	y += _ahead.size.y + 40.0
+	if _ahead.visible:
+		y += _ahead.size.y + 40.0
 	_page_h = maxf(y, _scroll.size.y)
 	_page.custom_minimum_size = Vector2(pw, _page_h)
 	_page.size = Vector2(pw, _page_h)
@@ -183,11 +186,13 @@ func refresh_texts() -> void:
 	_art.set_postcard(JourneyCatalog.postcard(_postcard_id))
 	_art.set_face(false)
 	_art.sealed = not owned
-	_sealed_note.text = Loc.t("journal.sealed")
+	var finale: JourneyLevel = (ch.levels.back() as JourneyLevel) if ch != null and not ch.levels.is_empty() else null
+	_sealed_note.text = Loc.t("journal.sealed", [finale.title() if finale != null else ""])
 	_sealed_note.visible = not owned
 	_open_btn.text = Loc.t("journal.open")
 	_open_btn.visible = owned
 	_ahead.text = Loc.t("journey.city_soon_note")
+	_ahead.visible = ch != null and ch.level_count() < JourneyChapter.SLOTS
 	_back_btn.tooltip_text = Loc.t("journal.close")
 	_layout()
 

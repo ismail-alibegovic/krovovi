@@ -113,7 +113,7 @@ func _tour() -> void:
 	_section = "2. Journey chapter selection"
 	main._open_journey()
 	await _wait(0.9)
-	await _shot("02_chapter_fresh", "Chapter screen, fresh: level 1 current (pulsing ring), 2–5 locked")
+	await _shot("02_chapter_fresh", "Chapter screen, fresh: level 1 current (pulsing ring), 2–20 locked")
 
 	_section = "3. Level cards"
 	await _shot("03_card_level1_fresh", "Level 1 card: story, three objectives, Play")
@@ -169,19 +169,38 @@ func _tour() -> void:
 		main.journey_result.close_immediately()
 		await _play_level("sarajevo_%02d" % n)
 		await _shot("1%d_l%d_start" % [n + 3, n], "%s start" % JourneyCatalog.level("sarajevo_%02d" % n).title())
-	# Level 5 played for real, all Perfect, into the finale card.
-	await _jump(0.0, "19_l5_jump1_", "A Letter from Sarajevo jump 1")
+	# Level 5 is the lantern milestone, played for real.
+	await _jump(0.0, "19_l5_jump1_", "Lanterns over Baščaršija jump 1")
 	for i in 8:
 		await _jump()
 	await _wait(0.6)
-	await _shot("19d_l5_destination", "Finale: the letter waits under a string of lights on the last roof")
+	await _shot("19d_l5_destination", "Milestone: a lantern glows on the last roof")
 	await _jump()
 	await _wait(0.5)
-	await _shot("19e_l5_arrival", "Finale: the letter lifts away as the cat arrives")
+	await _shot("19e_l5_arrival", "Milestone: the lantern lifts away as the cat arrives")
+	_section = "5. Level completion and star animation"
+	await _wait_until(func() -> bool: return main.journey_result.is_open(), 6.0)
+	await _wait(1.2)
+	await _shot("22_result_l5_milestone", "Milestone card: next level offered, no postcard yet")
+
+	# Seed 5-19 as cleared, then play the Sarajevo finale (level 20) for real.
+	for n in range(5, 20):
+		_seed_clear("sarajevo_%02d" % n, 10, 2, 1)
+	main.journey_result.close_immediately()
+	await _play_level("sarajevo_20")
+	await _shot("19f_l20_start", "A Letter from Sarajevo start")
+	await _jump(0.0, "19g_l20_jump1_", "A Letter from Sarajevo jump 1")
+	for i in 8:
+		await _jump()
+	await _wait(0.6)
+	await _shot("19h_l20_destination", "Finale: the letter waits on the last roof")
+	await _jump()
+	await _wait(0.5)
+	await _shot("19i_l20_arrival", "Finale: the letter lifts away as the cat arrives")
 	_section = "5. Level completion and star animation"
 	await _wait_until(func() -> bool: return main.journey_result.is_open(), 6.0)
 	await _wait(2.6)
-	await _shot("22_result_l5_finale", "Finale card: chapter complete, postcard announcement")
+	await _shot("22_result_l20_finale", "Finale card: chapter complete, postcard announcement")
 
 	_section = "7. Sarajevo postcard"
 	main._on_journey_action("postcard")
@@ -207,8 +226,8 @@ func _tour() -> void:
 	_section = "3. Level cards"
 	await main._show_menu(true)
 	await _wait(0.9)
-	await _shot("07_chapter_complete", "Chapter after all five levels (stars per stop)")
-	for n in range(1, 6):
+	await _shot("07_chapter_complete", "Sarajevo chapter after all twenty levels (stars per stop)")
+	for n in [1, 2, 3, 4, 5, 10, 15, 20]:
 		main.journey_screen._on_level_selected(n)
 		await _wait(0.35)
 		await _shot("08_card_level%d" % n, "Level %d card with earned stars and best" % n)
@@ -216,7 +235,7 @@ func _tour() -> void:
 	_section = "6. Travel journal"
 	main.journey_screen.journal_pressed.emit()
 	await _wait(0.9)
-	await _shot("31_journal_complete", "Journal after the chapter: five stamps, postcard collected")
+	await _shot("31_journal_complete", "Journal after the chapter: twenty stamps, postcard collected")
 	main.journal_screen._scroll.scroll_vertical = 2000
 	await _wait(0.4)
 	await _shot("31b_journal_postcard", "Journal, lower half: memories and the taped postcard")
@@ -256,7 +275,7 @@ func _write_index() -> void:
 	var html := "<!doctype html><meta charset=utf-8><title>KROVOVI Journey V2 review</title>"
 	html += "<style>body{background:#111a2e;color:#f4e9d7;font:15px -apple-system,sans-serif;margin:24px}h2{color:#f4c77d;margin-top:40px}"
 	html += ".g{display:flex;flex-wrap:wrap;gap:18px}figure{margin:0;width:300px}img{width:300px;border-radius:12px;border:1px solid #344563}figcaption{margin-top:6px;opacity:.85}</style>"
-	html += "<h1>KROVOVI · Journey V2 · Sarajevo 1–5</h1><p>Rendered by tests/visual/journey_review.gd at 720×1561 (iPhone 15 Pro aspect) with real jumps.</p>"
+	html += "<h1>KROVOVI · Journey V2 · Sarajevo 1–20</h1><p>Rendered by tests/visual/journey_review.gd at 720×1561 (iPhone 15 Pro aspect) with real jumps.</p>"
 	var current := ""
 	for s in _shots:
 		if s[1] != current:

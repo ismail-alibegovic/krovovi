@@ -136,12 +136,14 @@ func refresh_texts() -> void:
 	var met: Array = _result.get("met", [])
 	_caption.text = Loc.t("journey.level_caption", [level.number])
 	_title.text = level.title()
-	var chapter_done := level.milestone and bool(_result.get("first_clear", false))
+	var chapter_done := JourneyCatalog.chapter_finale(level) == level and bool(_result.get("first_clear", false))
 	if fall:
 		var known := _reason in ["too_short", "too_far", "missed_edge"]
 		_subtitle.text = Loc.t("failure.hint." + _reason) if known else Loc.t("journey.fall_title")
+	elif chapter_done:
+		_subtitle.text = Loc.t("journey.chapter_complete", [Loc.t("journey.chapter." + level.city)])
 	else:
-		_subtitle.text = Loc.t("journey.chapter_complete" if chapter_done else "journey.complete_title")
+		_subtitle.text = Loc.t("journey.complete_title")
 	for i in 3:
 		# A fall shows the stars already kept from earlier runs.
 		_stars[i].earned = (mask & (1 << i)) != 0

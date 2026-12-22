@@ -6,10 +6,14 @@ extends RefCounted
 const CITY_ORDER := ["sarajevo", "istanbul", "paris"]
 const CHAPTER_PATHS := {
 	"sarajevo": "res://resources/journey/sarajevo/chapter.tres",
+	"istanbul": "res://resources/journey/istanbul/chapter.tres",
+	"paris": "res://resources/journey/paris/chapter.tres",
 }
 ## Collectible postcards: id -> PostcardDef resource.
 const POSTCARDS := {
 	"sarajevo_letter": "res://resources/journey/postcards/sarajevo_letter.tres",
+	"istanbul_letter": "res://resources/journey/postcards/istanbul_letter.tres",
+	"paris_letter": "res://resources/journey/postcards/paris_letter.tres",
 }
 
 static var _cache: Dictionary = {}
@@ -45,6 +49,30 @@ static func level(level_id: String) -> JourneyLevel:
 			if lv != null and String(lv.id) == level_id:
 				return lv
 	return null
+
+
+## The city whose chapter comes before [param city] in travel order ("" = first).
+static func previous_city(city: String) -> String:
+	var i := CITY_ORDER.find(city)
+	for k in range(i - 1, -1, -1):
+		if CHAPTER_PATHS.has(CITY_ORDER[k]):
+			return CITY_ORDER[k]
+	return ""
+
+
+## The next chapter city in travel order that has content ("" = none).
+static func next_city(city: String) -> String:
+	var i := CITY_ORDER.find(city)
+	for k in range(i + 1, CITY_ORDER.size()):
+		if CHAPTER_PATHS.has(CITY_ORDER[k]):
+			return CITY_ORDER[k]
+	return ""
+
+
+## The last level of the chapter [param level] belongs to, or null.
+static func chapter_finale(level: JourneyLevel) -> JourneyLevel:
+	var ch := chapter(level.city) if level != null else null
+	return ch.levels.back() as JourneyLevel if ch != null and not ch.levels.is_empty() else null
 
 
 ## The level after [param level_id] in the same chapter, or null at the end.

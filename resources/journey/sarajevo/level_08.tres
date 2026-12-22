@@ -1,0 +1,156 @@
+[gd_resource type="Resource" script_class="JourneyLevel" load_steps=31 format=3]
+
+[ext_resource type="Script" path="res://scripts/journey/journey_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/journey/journey_atmosphere.gd" id="5_atm"]
+[ext_resource type="Script" path="res://scripts/journey/journey_objective.gd" id="2_goal"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_def.gd" id="3_route"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_step.gd" id="4_step"]
+[ext_resource type="Resource" path="res://resources/rooftops/flat_chimney.tres" id="r0_flat_chimney"]
+[ext_resource type="Resource" path="res://resources/rooftops/garden.tres" id="r1_garden"]
+[ext_resource type="Resource" path="res://resources/rooftops/old_tower.tres" id="r2_old_tower"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_small.tres" id="r3_terracotta_small"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_wide.tres" id="r4_terracotta_wide"]
+[ext_resource type="Resource" path="res://resources/rooftops/townhouse.tres" id="r5_townhouse"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r4_terracotta_wide")
+direction = Vector2i(1, 0)
+gap = 0.0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r1_garden")
+direction = Vector2i(1, 0)
+gap = 1.55
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(0, 1)
+gap = 3.6
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(0, 1)
+gap = 2.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(1, 0)
+gap = 2.8
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(1, 0)
+gap = 2.3
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(0, 1)
+gap = 3.2
+
+[sub_resource type="Resource" id="s7"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(1, 0)
+gap = 3.05
+
+[sub_resource type="Resource" id="s8"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(1, 0)
+gap = 3.5
+
+[sub_resource type="Resource" id="s9"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(0, 1)
+gap = 2.6
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(0, 1)
+gap = 3.05
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(1, 0)
+gap = 3.3
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(1, 0)
+gap = 3.55
+
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(1, 0)
+gap = 3.65
+
+[sub_resource type="Resource" id="route"]
+script = ExtResource("3_route")
+id = &"journey_sarajevo_08"
+display_name = "Sarajevo 08"
+steps = Array[ExtResource("4_step")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7"), SubResource("s8"), SubResource("s9"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13")])
+
+[sub_resource type="Resource" id="g0"]
+script = ExtResource("2_goal")
+kind = 0
+target = 0
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2_goal")
+kind = 3
+target = 5
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2_goal")
+kind = 1
+target = 21
+
+[sub_resource type="Resource" id="atm"]
+script = ExtResource("5_atm")
+mood = "sarajevo_08_rose"
+sky_top = Color(0.2039, 0.1647, 0.3451, 1)
+sky_mid = Color(0.5529, 0.302, 0.451, 1)
+sky_horizon = Color(0.9569, 0.6353, 0.498, 1)
+celestial = 0
+celestial_height = 0.04
+celestial_x = 0.32
+celestial_scale = 1.25
+celestial_color = Color(1.0, 0.8353, 0.6039, 1)
+stars = 0.3
+clouds = 1.0
+cloud_tint = Color(0.9137, 0.6275, 0.6588, 0.45)
+birds = 2
+world_grade = Color(1.08, 0.95, 0.94, 1.0)
+haze = Color(0.49, 0.35, 0.43, 1.0)
+skyline_grade = Color(1.12, 0.95, 0.96, 1.0)
+motes = 1
+mote_count = 22
+landmark = 2
+destination = 0
+
+[resource]
+script = ExtResource("1_level")
+id = &"sarajevo_08"
+city = "sarajevo"
+number = 8
+title_key = "journey.sarajevo.08.title"
+story_key = "journey.sarajevo.08.story"
+route = SubResource("route")
+objectives = Array[ExtResource("2_goal")]([SubResource("g0"), SubResource("g1"), SubResource("g2")])
+facades = PackedInt32Array(1, 1, 0, 4, 0, 4, 4, 3, 2, 3, 0, 2, 2, 3)
+intro_relief = false
+atmosphere = SubResource("atm")
+milestone = false
+reward_postcard = ""

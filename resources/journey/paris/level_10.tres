@@ -1,0 +1,162 @@
+[gd_resource type="Resource" script_class="JourneyLevel" load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/journey/journey_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/journey/journey_atmosphere.gd" id="5_atm"]
+[ext_resource type="Script" path="res://scripts/journey/journey_objective.gd" id="2_goal"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_def.gd" id="3_route"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_step.gd" id="4_step"]
+[ext_resource type="Resource" path="res://resources/rooftops/flat_chimney.tres" id="r0_flat_chimney"]
+[ext_resource type="Resource" path="res://resources/rooftops/garden.tres" id="r1_garden"]
+[ext_resource type="Resource" path="res://resources/rooftops/old_tower.tres" id="r2_old_tower"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_small.tres" id="r3_terracotta_small"]
+[ext_resource type="Resource" path="res://resources/rooftops/terracotta_wide.tres" id="r4_terracotta_wide"]
+[ext_resource type="Resource" path="res://resources/rooftops/townhouse.tres" id="r5_townhouse"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r4_terracotta_wide")
+direction = Vector2i(1, 0)
+gap = 0.0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(1, 0)
+gap = 1.35
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(0, 1)
+gap = 2.45
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(0, 1)
+gap = 2.15
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(1, 0)
+gap = 3.8
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r1_garden")
+direction = Vector2i(1, 0)
+gap = 0.55
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(0, 1)
+gap = 1.7
+
+[sub_resource type="Resource" id="s7"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(1, 0)
+gap = 1.8
+
+[sub_resource type="Resource" id="s8"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(0, 1)
+gap = 2.1
+
+[sub_resource type="Resource" id="s9"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(1, 0)
+gap = 2.85
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r5_townhouse")
+direction = Vector2i(0, 1)
+gap = 3.2
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r0_flat_chimney")
+direction = Vector2i(0, 1)
+gap = 0.95
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(1, 0)
+gap = 3.55
+
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r2_old_tower")
+direction = Vector2i(0, 1)
+gap = 2.25
+
+[sub_resource type="Resource" id="s14"]
+script = ExtResource("4_step")
+rooftop = ExtResource("r3_terracotta_small")
+direction = Vector2i(0, 1)
+gap = 1.75
+
+[sub_resource type="Resource" id="route"]
+script = ExtResource("3_route")
+id = &"journey_paris_10"
+display_name = "Paris 10"
+steps = Array[ExtResource("4_step")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7"), SubResource("s8"), SubResource("s9"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14")])
+
+[sub_resource type="Resource" id="g0"]
+script = ExtResource("2_goal")
+kind = 0
+target = 0
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2_goal")
+kind = 2
+target = 7
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2_goal")
+kind = 1
+target = 22
+
+[sub_resource type="Resource" id="atm"]
+script = ExtResource("5_atm")
+mood = "paris_10_montmartre_sunset"
+sky_top = Color(0.2314, 0.1647, 0.3608, 1)
+sky_mid = Color(0.6275, 0.3529, 0.4392, 1)
+sky_horizon = Color(0.9686, 0.6824, 0.502, 1)
+celestial = 0
+celestial_height = 0.065
+celestial_x = 0.42
+celestial_scale = 1.25
+celestial_color = Color(1.0, 0.8353, 0.6039, 1)
+stars = 0.2
+clouds = 1.15
+cloud_tint = Color(0.9412, 0.6588, 0.6275, 0.45)
+birds = 2
+world_grade = Color(1.08, 0.96, 0.93, 1.0)
+haze = Color(0.5, 0.36, 0.47, 1.0)
+skyline_grade = Color(1.12, 0.96, 0.95, 1.0)
+motes = 4
+mote_count = 26
+landmark = 6
+destination = 0
+
+[resource]
+script = ExtResource("1_level")
+id = &"paris_10"
+city = "paris"
+number = 10
+title_key = "journey.paris.10.title"
+story_key = "journey.paris.10.story"
+route = SubResource("route")
+objectives = Array[ExtResource("2_goal")]([SubResource("g0"), SubResource("g1"), SubResource("g2")])
+facades = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+intro_relief = false
+atmosphere = SubResource("atm")
+milestone = true
+reward_postcard = ""

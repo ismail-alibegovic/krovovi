@@ -1,9 +1,11 @@
 class_name JourneyLevel
 extends Resource
 ## One handcrafted Journey level: a [RouteDef] built from the shared rooftop
-## designs, three star objectives, cosmetic Sarajevo façades per step and an
+## designs, three star objectives, optional cosmetic façades per step and an
 ## optional postcard reward. Gameplay reads only [member route]; everything
-## else is presentation or progression.
+## else is presentation or progression. [member facades] paints the Sarajevo
+## façades; Istanbul and Paris dress their roofs with the city's own façades
+## from [CollectionCatalog.dress_roof].
 
 @export var id: StringName = &"sarajevo_01"
 @export var city: String = "sarajevo"

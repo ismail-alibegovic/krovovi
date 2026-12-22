@@ -28,7 +28,7 @@ func run() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	_check(main.menu._play_btn.text == Loc.t("menu.journey"), "Menu offers Journey in Classic's place")
-	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", ["Sarajevo", 0, 15]), "Menu shows Journey star progress")
+	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", [0, 180, 0, 60]), "Menu shows Journey star and level totals")
 	main.menu.journey_pressed.emit()
 	_check(main.journey_screen.is_open() and main.journey_screen.selected_number == 1, "Journey opens on level 1")
 	_check(main.journey_screen._bonus_btn.disabled, "Bonus button must start locked")
@@ -36,18 +36,28 @@ func run() -> void:
 	_check(not main.journey_screen._play_btn.disabled and main.journey_screen._title.text == Loc.t("journey.sarajevo.01.title"), "Level 1 is open")
 	main.journey_screen._on_level_selected(2)
 	_check(main.journey_screen._play_btn.disabled and main.journey_screen._locked_note.visible, "Level 2 starts locked")
-	_check(main.journey_screen._city_tabs[1].disabled and main.journey_screen._city_tabs[2].disabled, "Istanbul and Paris are still ahead")
+	_check(not main.journey_screen._city_tabs[1].disabled and not main.journey_screen._city_tabs[2].disabled, "All three city tabs are open")
+	main.journey_screen._select_city("istanbul")
+	_check(main.journey_screen.city == "istanbul" and main.journey_screen._play_btn.disabled and main.journey_screen._locked_note.text == Loc.t("journey.chapter_locked", ["Sarajevo"]), "Istanbul waits for the Sarajevo chapter")
+	_check(main.journey_screen._map.nodes.size() == 20 and main.journey_screen._map.remaining == 0, "Istanbul lays out 20 stops")
+	_check(main.journey_screen._subheading.text == Loc.t("journey.map_subtitle", ["II", "Istanbul"]).to_upper(), "Map subtitle names the chapter numeral and city")
+	main.journey_screen.journal_pressed.emit()
+	_check(main.journal_screen.is_open() and main.journal_screen._art.sealed and main.journal_screen._sealed_note.text == Loc.t("journal.sealed", ["A Letter from Istanbul"]), "Journal follows the selected city")
+	main.journal_screen.close_immediately()
+	main.journey_screen._select_city("sarajevo")
+	main.journey_screen._on_level_selected(2)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var js := main.journey_screen
 	_check(js._sheet.position.y > js._scroll.position.y + 120.0 and js._sheet.position.y + js._sheet_box.get_combined_minimum_size().y <= main.size.y, "Journey level sheet fits below the map")
 	_check(js._play_btn.size.y >= 80.0 and js._back_btn.size.x >= 64.0, "Journey touch targets stay large")
-	_check(js._map.nodes.size() == 5 and js._map.remaining == 15, "Map lays out 5 levels and 15 future slots")
+	_check(js._map.nodes.size() == 20 and js._map.remaining == 0, "Map lays out all 20 levels and no future slots")
 	var p2 := js._map.node_position(1)
 	_check(js._map.node_at(p2) == 2 and js._map.node_at(Vector2(-500, -500)) == 0, "Map hit-tests its medallions")
 	_check(js.z_index > main.game.shadow.z_index, "Full-screen Journey pages sit above the world (incl. cat shadow)")
 	main.journey_screen.journal_pressed.emit()
-	_check(main.journal_screen.is_open() and main.journal_screen._art.sealed and not main.journal_screen._open_btn.visible, "Journal shows a sealed postcard")
+	_check(main.journal_screen.is_open() and main.journal_screen.city == "sarajevo" and main.journal_screen._art.sealed and not main.journal_screen._open_btn.visible, "Journal shows a sealed postcard")
+	_check(main.journal_screen._sealed_note.text == Loc.t("journal.sealed", ["A Letter from Sarajevo"]) and not main.journal_screen._ahead.visible, "Journal points at the chapter finale and hides the coming-soon note")
 	main.journal_screen.close_immediately()
 	main.journey_screen.close_immediately()
 	_check(not main.sarajevo_horizon.visible, "Sarajevo horizon stays hidden in the menu")
@@ -166,7 +176,7 @@ func run() -> void:
 	main._on_journey_action("levels")
 	await get_tree().create_timer(0.9).timeout
 	_check(main.menu.visible and main.journey_screen.is_open() and main.journey_screen.selected_number == 2, "Levels returns to the chapter at level 2")
-	# The milestone: level 5 awards the first postcard, shown from the card.
+	# Level 5 is a chapter milestone; the postcard waits at level 20.
 	var level5 := JourneyCatalog.level("sarajevo_05")
 	var unlock := Collection.ledger.state.duplicate(true)
 	for n in [2, 3, 4]:
@@ -186,21 +196,39 @@ func run() -> void:
 	main.game.index = 10
 	main.game._finish_run("complete", true)
 	await get_tree().process_frame
+	_check(main.journey_result._next_btn.visible and not main.journey_result.has_postcard(), "Level 5 is a milestone, not the finale")
+	main._on_journey_action("levels")
+	await get_tree().create_timer(0.9).timeout
+	_check(main.journey_screen.is_open() and main.journey_screen.city == "sarajevo", "Milestone returns to the Sarajevo map")
+	var finale_unlock := Collection.ledger.state.duplicate(true)
+	for n in range(5, 20):
+		JourneyBook.record(finale_unlock, JourneyCatalog.level("sarajevo_%02d" % n), {"completed": true, "score": 10, "perfects": 0, "streak": 0})
+	_check(Collection.ledger.commit(finale_unlock), "Seed levels 5-19 as cleared")
+	main.journey_screen.close_immediately()
+	main._start_journey("sarajevo_20")
+	await get_tree().create_timer(0.8).timeout
+	_check(main.game.journey_level == JourneyCatalog.level("sarajevo_20"), "Finale starts once level 19 is cleared")
+	main.game.score.score = 17
+	main.game.index = 10
+	main.game._finish_run("complete", true)
+	await get_tree().process_frame
 	_check(main.journey_result.has_postcard() and main.journey_result._postcard_btn.visible and not main.journey_result._next_btn.visible, "Finale announces the postcard")
-	_check(main.journey_result._subtitle.text == Loc.t("journey.chapter_complete"), "Finale marks the chapter")
+	_check(main.journey_result._subtitle.text == Loc.t("journey.chapter_complete", ["Sarajevo"]), "Finale marks the chapter")
 	main._on_journey_action("postcard")
 	_check(main.postcard_screen.is_open() and main.postcard_screen._title.text == Loc.t("postcard.sarajevo.title"), "Postcard opens")
+	_check(main.postcard_screen._caption.text == Loc.t("postcard.caption", ["Sarajevo"]).to_upper(), "Postcard caption names its city")
 	main.postcard_screen.turn_over()
 	_check(main.postcard_screen._view.show_back and main.postcard_screen._turn.text == Loc.t("postcard.turn_front"), "Postcard turns over to the letter")
 	main.postcard_screen.close_immediately()
-	main.journal_screen.show_journal()
+	main.journal_screen.show_journal("sarajevo")
 	_check(not main.journal_screen._art.sealed and main.journal_screen._open_btn.visible, "Journal holds the postcard")
-	_check(main.journal_screen._levels.text == Loc.t("journal.levels", [5, 5]), "Journal counts cleared levels")
+	_check(main.journal_screen._levels.text == Loc.t("journal.levels", [20, 20]), "Journal counts cleared levels")
 	main.journal_screen.close_immediately()
-	_check(main.journal_screen._memories.size() == 5 and main.journal_screen._memories[0].text.contains(Loc.t("journal.memory.sarajevo_01")), "Journal writes a memory per cleared level")
+	_check(main.journal_screen._memories.size() == 20 and main.journal_screen._memories[0].text.contains(Loc.t("journal.memory.sarajevo_01")) and main.journal_screen._memories[19].text.contains(Loc.t("journal.memory.sarajevo_20")), "Journal writes a memory per cleared level")
 	await main._show_menu()
 	_check(main.backdrop.atmosphere() == null and not main.journey_scenery.visible and not main.journey_ambience.visible, "Menu returns to the shared dusk")
-	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", ["Sarajevo", JourneyBook.chapter_stars(Collection.journey(), JourneyCatalog.chapter("sarajevo")), 15]), "Menu progress follows the journey")
+	_check(JourneyBook.total_cleared(Collection.journey()) == 20, "Sarajevo chapter counts 20 cleared levels")
+	_check(main.menu._journey_note.text == Loc.t("menu.journey_progress", [JourneyBook.total_stars(Collection.journey()), 180, 20, 60]), "Menu progress follows the journey totals")
 	_check(Collection.choose("city", "sarajevo"), "Free Sarajevo can be selected for Endless")
 	main._start_endless()
 	await get_tree().create_timer(0.8).timeout

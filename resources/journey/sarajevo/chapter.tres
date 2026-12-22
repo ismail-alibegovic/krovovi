@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="JourneyChapter" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="JourneyChapter" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/journey/journey_chapter.gd" id="1_chapter"]
 [ext_resource type="Script" path="res://scripts/journey/journey_level.gd" id="2_level"]
@@ -7,9 +7,24 @@
 [ext_resource type="Resource" path="res://resources/journey/sarajevo/level_03.tres" id="l3"]
 [ext_resource type="Resource" path="res://resources/journey/sarajevo/level_04.tres" id="l4"]
 [ext_resource type="Resource" path="res://resources/journey/sarajevo/level_05.tres" id="l5"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_06.tres" id="l6"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_07.tres" id="l7"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_08.tres" id="l8"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_09.tres" id="l9"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_10.tres" id="l10"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_11.tres" id="l11"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_12.tres" id="l12"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_13.tres" id="l13"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_14.tres" id="l14"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_15.tres" id="l15"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_16.tres" id="l16"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_17.tres" id="l17"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_18.tres" id="l18"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_19.tres" id="l19"]
+[ext_resource type="Resource" path="res://resources/journey/sarajevo/level_20.tres" id="l20"]
 
 [resource]
 script = ExtResource("1_chapter")
 city = "sarajevo"
 title_key = "journey.chapter.sarajevo"
-levels = Array[ExtResource("2_level")]([ExtResource("l1"), ExtResource("l2"), ExtResource("l3"), ExtResource("l4"), ExtResource("l5")])
+levels = Array[ExtResource("2_level")]([ExtResource("l1"), ExtResource("l2"), ExtResource("l3"), ExtResource("l4"), ExtResource("l5"), ExtResource("l6"), ExtResource("l7"), ExtResource("l8"), ExtResource("l9"), ExtResource("l10"), ExtResource("l11"), ExtResource("l12"), ExtResource("l13"), ExtResource("l14"), ExtResource("l15"), ExtResource("l16"), ExtResource("l17"), ExtResource("l18"), ExtResource("l19"), ExtResource("l20")])

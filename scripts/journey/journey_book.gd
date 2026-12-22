@@ -73,13 +73,39 @@ static func is_cleared(journey: Dictionary, level_id: String) -> bool:
 	return int(entry(journey, level_id).clears) > 0
 
 
+## True when every level of [param chapter] has been completed at least once.
+static func chapter_cleared(journey: Dictionary, chapter: JourneyChapter) -> bool:
+	if chapter == null or chapter.levels.is_empty():
+		return false
+	for level in chapter.levels:
+		if not is_cleared(journey, String(level.id)):
+			return false
+	return true
+
+
+## Chapters are travelled in order: the first city is open from the start and
+## each later city opens once the chapter before it is cleared.
+static func is_chapter_open(journey: Dictionary, chapter: JourneyChapter) -> bool:
+	if chapter == null or chapter.levels.is_empty():
+		return false
+	for id: String in JourneyCatalog.CITY_ORDER:
+		if id == chapter.city:
+			return true
+		var before := JourneyCatalog.chapter(id)
+		if before != null and not before.levels.is_empty() and not chapter_cleared(journey, before):
+			return false
+	return false
+
+
 static func is_unlocked(journey: Dictionary, level: JourneyLevel) -> bool:
 	if level == null:
 		return false
-	if level.number <= 1:
-		return true
 	var ch := JourneyCatalog.chapter(level.city)
-	var previous := ch.level_at(level.number - 1) if ch != null else null
+	if ch == null:
+		return false
+	if level.number <= 1:
+		return is_chapter_open(journey, ch)
+	var previous := ch.level_at(level.number - 1)
 	return previous != null and is_cleared(journey, String(previous.id))
 
 
@@ -96,10 +122,55 @@ static func chapter_stars(journey: Dictionary, chapter: JourneyChapter) -> int:
 static func current_level(journey: Dictionary, chapter: JourneyChapter) -> JourneyLevel:
 	if chapter == null or chapter.levels.is_empty():
 		return null
+	if not is_chapter_open(journey, chapter):
+		return chapter.level_at(1)
 	for level in chapter.levels:
 		if is_unlocked(journey, level) and not is_cleared(journey, String(level.id)):
 			return level
 	return chapter.levels.back()
+
+
+## Stars collected across every chapter of the Journey.
+static func total_stars(journey: Dictionary) -> int:
+	var total := 0
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var ch := JourneyCatalog.chapter(city)
+		if ch != null:
+			total += chapter_stars(journey, ch)
+	return total
+
+
+## Stars available across every playable chapter.
+static func total_max_stars() -> int:
+	var total := 0
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var ch := JourneyCatalog.chapter(city)
+		if ch != null:
+			total += ch.max_stars()
+	return total
+
+
+## Levels completed at least once across the whole Journey.
+static func total_cleared(journey: Dictionary) -> int:
+	var total := 0
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var ch := JourneyCatalog.chapter(city)
+		if ch == null:
+			continue
+		for level in ch.levels:
+			if is_cleared(journey, String(level.id)):
+				total += 1
+	return total
+
+
+## Levels available across every playable chapter.
+static func total_levels() -> int:
+	var total := 0
+	for city: String in JourneyCatalog.CITY_ORDER:
+		var ch := JourneyCatalog.chapter(city)
+		if ch != null:
+			total += ch.level_count()
+	return total
 
 
 static func has_postcard(journey: Dictionary, postcard_id: String) -> bool:

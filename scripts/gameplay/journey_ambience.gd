@@ -56,3 +56,27 @@ func _draw() -> void:
 				if breath > 0.02:
 					draw_circle(p, 9.0, Color(1.0, 0.82, 0.45, 0.08 * breath))
 					draw_circle(p, 2.2, Color(1.0, 0.93, 0.7, 0.85 * breath))
+			JourneyAtmosphere.Motes.SNOW:
+				# Slow flakes drifting down and sideways.
+				var p := Vector2(
+					(m.x + sin(_t * 0.35 * m.z + m.w) * 0.022) * s.x,
+					fposmod(m.y + _t * 0.045 * m.z, 1.0) * s.y)
+				var twinkle := 0.55 + 0.3 * sin(_t * 1.4 * m.z + m.w)
+				draw_circle(p, 1.2 + m.z * 1.25, Color(1.0, 1.0, 1.0, 0.6 * twinkle))
+			JourneyAtmosphere.Motes.LEAVES:
+				# Tumbling amber leaves falling across the roofs.
+				var fall := fposmod(m.y + _t * 0.035 * m.z, 1.0)
+				var p := Vector2(
+					(m.x + fall * 0.12 + sin(_t * 0.5 * m.z + m.w) * 0.03) * s.x,
+					(0.16 + fall * 0.84) * s.y)
+				var ang := _t * 0.9 * m.z + m.w
+				var d := Vector2(cos(ang), sin(ang)) * (3.2 + m.z * 1.8)
+				var n := Vector2(-d.y, d.x) * 0.55
+				var tint := Color(1.0, 0.66, 0.32, 0.72) if int(m.x * 10.0) % 2 == 0 else Color(0.88, 0.5, 0.32, 0.66)
+				draw_colored_polygon(PackedVector2Array([p - d, p - n, p + d, p + n]), tint)
+			JourneyAtmosphere.Motes.RAIN:
+				# Slanted streaks of fine rain.
+				var fall := fposmod(m.y + _t * 0.9 * m.z, 1.0)
+				var p := Vector2((m.x + fall * 0.05) * s.x, (0.02 + fall * 0.9) * s.y)
+				var dir := Vector2(-0.28, 1.0).normalized()
+				draw_line(p, p + dir * (16.0 + m.z * 16.0), Color(0.78, 0.86, 0.96, 0.2 + 0.14 * m.z), 1.2, true)
