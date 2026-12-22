@@ -1,15 +1,19 @@
-/* KROVOVI service worker: precaches one complete build so the game starts
- * offline and loads instantly on repeat visits. The cache name carries the
- * build stamp that tools/build_web.sh writes in, so a new deploy replaces the
- * old cache as a whole and an old page can never mix files from two builds. */
+/* KROVOVI service worker: keeps one complete build in the Cache API so the
+ * game starts offline and loads instantly on repeat visits. The cache name
+ * carries the build stamp that tools/build_web.sh writes in, so a new deploy
+ * replaces the old cache as a whole and an old page can never mix files from
+ * two builds.
+ *
+ * Install only waits for the small shell so the worker activates at once.
+ * The two engine files (index.wasm, index.pck) are warmed right after
+ * activation without blocking anything; runtime caching catches them as well
+ * whenever the page requests them through an active worker. */
 const BUILD = '460c9b2a56a2';
 const CACHE = 'krovovi-' + BUILD;
-const CORE = [
+const SHELL = [
   './',
   './index.html',
   './index.js',
-  './index.wasm',
-  './index.pck',
   './index.audio.worklet.js',
   './index.audio.position.worklet.js',
   './index.icon.png',
@@ -20,14 +24,30 @@ const CORE = [
   './icon-512.png',
   './icon-maskable-512.png'
 ];
+const ENGINE = [
+  './index.wasm',
+  './index.pck'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE))
+      .then((cache) => cache.addAll(SHELL))
       .then(() => self.skipWaiting())
   );
 });
+
+function warmEngine() {
+  return caches.open(CACHE).then((cache) => Promise.all(ENGINE.map((url) =>
+    cache.match(url).then((hit) => {
+      if (hit) return true;
+      return fetch(url, { cache: 'force-cache' }).then((response) => {
+        if (response && response.ok) return cache.put(url, response).then(() => true);
+        return false;
+      }).catch(() => false);
+    })
+  )));
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -36,7 +56,14 @@ self.addEventListener('activate', (event) => {
         .filter((key) => key.indexOf('krovovi-') === 0 && key !== CACHE)
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => { warmEngine().catch(() => {}); })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'warm') {
+    event.waitUntil(warmEngine().catch(() => {}));
+  }
 });
 
 self.addEventListener('fetch', (event) => {
