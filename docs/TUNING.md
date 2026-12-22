@@ -143,7 +143,12 @@ PERFECT zone is the region around that mark.
 
 Other timings live as constants in `scripts/gameplay/game.gd`:
 `LANDING_HOLD = 0.26` (NORMAL pose), `PERFECT_HOLD = 0.62`, `TEETER_TIME = 0.9`,
-`FALL_TIME = 1.02`, `CELEBRATE_TIME = 1.75`, `CAMERA_DELAY = 0.3`.
+`FALL_TIME = 1.02`, `CELEBRATE_TIME = 1.75`, `CAMERA_DELAY = 0.3`. The landing
+pose is not a lockout: a press during `LANDING`/`PERFECT` starts the next
+charge at once, and a pointer held through the flight starts it on the landing
+frame (see [ARCHITECTURE.md](ARCHITECTURE.md#7-gameplay-state-machine)). The
+hold is measured from the moment charging begins, so the timings above only
+shape the animation and the hints when the player waits.
 
 ---
 

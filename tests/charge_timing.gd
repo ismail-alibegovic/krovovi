@@ -141,6 +141,7 @@ func _run() -> void:
 	_focus_loss_and_interrupted_input()
 	_pause_and_resume()
 	_display_follows_the_hold()
+	_instant_recharge()
 
 	game.queue_free()
 	for _i in 2:
@@ -348,4 +349,166 @@ func _display_follows_the_hold() -> void:
 	var shown := game.charge_ratio()
 	release(F)
 	check(game.last_launch_ratio == shown, "a normal release launches the charge on the last frame")
+	end_run()
+
+
+# ---------------------------------------------------------------------------
+# No landing pause: the next charge can begin the instant the cat lands
+# ---------------------------------------------------------------------------
+## A press at the start of a frame, without the frame's _process yet.
+func press_only(wall: float = F) -> void:
+	clk.advance(wall)
+	press_us = clk.usec
+	key(true)
+
+
+## Holds until the charge matches the next landing centre, then releases.
+## The hold lands PERFECT (the 1/60 s overshoot is well inside the radius).
+func center_jump() -> void:
+	var need := game.tuning.charge_time_for_distance(game._next_center_distance())
+	press_frame()
+	for _i in 120:
+		if game._hold >= need:
+			break
+		frame()
+	release()
+	release_process(F)
+
+
+## Frames until the cat is back on a roof (or the run ended); returns the state.
+func frames_until_landed() -> int:
+	for i in 240:
+		frame()
+		if game.state in [Game.State.PERFECT, Game.State.LANDING, Game.State.CHARGING, Game.State.TEETER, Game.State.FALLING] or not game.is_running():
+			return game.state
+	return -1
+
+
+## Whole-frame hold (a multiple of F) whose landing outcome is [param want].
+func hold_for_outcome(want: int) -> float:
+	var next := game._next_roof()
+	var from := game.current_ground
+	var dir := (next.landing_center - from).normalized()
+	var relief := game.landing_relief()
+	for k in range(16, 84):
+		var held := float(k) * F
+		var point := JumpCalculator.landing_point(from, dir, game.tuning.distance_for_charge(held))
+		if LandingEvaluator.evaluate(point, next, game.tuning, dir, relief).outcome == want:
+			return held
+	return -1.0
+
+
+func _instant_recharge() -> void:
+	# 1. A press during the PERFECT pose starts the next charge at once.
+	fresh_run()
+	center_jump()
+	check(frames_until_landed() == Game.State.PERFECT and game.index == 1, "jump 1 lands PERFECT")
+	press_only()
+	check(game.state == Game.State.CHARGING, "a press during the PERFECT pose starts charging at once")
+	check(game._hold == 0.0 and game.charge_ratio() == 0.0, "the early charge starts from zero")
+	game._process(minf(F, cap()))
+	for _i in 19:
+		frame()
+	release()
+	launched_with(20.0 * F, "charge begun during the PERFECT pose")
+	check(game.index == 1, "jump 2 launches from roof 2")
+	end_run()
+
+	# 2. Holding through the flight starts the next charge on contact. The hold
+	#    counts from the landing, not from the mid-air press.
+	fresh_run()
+	center_jump()
+	check(game.state == Game.State.AIRBORNE, "jump 1 is airborne")
+	for _i in 4:
+		frame()
+	press_only()
+	check(game.state == Game.State.AIRBORNE and game._pending_press, "a mid-air press is held for the landing")
+	var landing_frame := -1
+	for i in 240:
+		frame()
+		if game.state == Game.State.CHARGING:
+			landing_frame = i
+			break
+	check(landing_frame >= 0, "holding through the landing starts charging on contact")
+	check(game.index == 1 and game._hold == 0.0, "the charge starts on the landing frame")
+	check(game.cat.state == Cat.State.CHARGING, "the cat is already in its charging pose")
+	for _i in 24:
+		frame()
+	var shown := game._hold
+	near(shown, 24.0 * F, "the hold counts from the landing, not from the mid-air press")
+	release()
+	launched_with(shown, "charge held through the landing")
+	end_run()
+
+	# 3. A press let go before the landing does not carry over.
+	fresh_run()
+	center_jump()
+	var launches_before := game.launches
+	for _i in 3:
+		frame()
+	press_only()
+	check(game._pending_press, "mid-air press buffered")
+	release()
+	check(game.state == Game.State.AIRBORNE and not game._pending_press, "letting go mid-air drops the buffered press")
+	check(frames_until_landed() in [Game.State.PERFECT, Game.State.LANDING], "the landing pose plays when the pointer was let go mid-air")
+	check(game.index == 1 and game.launches == launches_before, "no jump was launched from the dropped press")
+	end_run()
+
+	# 4. A NORMAL landing pose is skipped the same way by an early press.
+	fresh_run()
+	var normal_hold := hold_for_outcome(LandingEvaluator.Outcome.NORMAL)
+	check(normal_hold > 0.0, "the first roof has a NORMAL landing hold")
+	if normal_hold > 0.0:
+		press_frame()
+		for _i in range(1, int(round(normal_hold / F))):
+			frame()
+		release()
+		release_process(F)
+		check(frames_until_landed() == Game.State.LANDING, "the chosen hold lands NORMAL")
+		press_only()
+		check(game.state == Game.State.CHARGING, "a press during the LANDING pose starts charging at once")
+		game._process(minf(F, cap()))
+		for _i in 9:
+			frame()
+		release()
+		launched_with(10.0 * F, "charge begun during the LANDING pose")
+	end_run()
+
+	# 5. The last roof still leads into the celebration: no charge, no jump.
+	fresh_run()
+	var last := game._total_jumps() - 1
+	game.index = last
+	game.current_ground = game._roof(last).geometry.landing_center
+	game.cat.position = Iso.project(game.current_ground, game._roof(last).geometry.elevation)
+	center_jump()
+	check(frames_until_landed() in [Game.State.PERFECT, Game.State.LANDING], "landing pose on the last roof")
+	check(game.index == game._total_jumps(), "the cat reached the last roof")
+	var last_launches := game.launches
+	press_only()
+	check(game.state in [Game.State.PERFECT, Game.State.LANDING], "no charge starts on the last roof")
+	var celebrated := false
+	for _i in 120:
+		frame()
+		if game.state == Game.State.CELEBRATING:
+			celebrated = true
+			break
+	check(celebrated, "the last roof still leads into the celebration")
+	key(false)
+	frame()
+	check(game.launches == last_launches and game.state != Game.State.CHARGING, "the press on the last roof never launches a jump")
+	end_run()
+
+	# 6. Pausing while a mid-air press is buffered drops the buffer.
+	fresh_run()
+	center_jump()
+	frame()
+	press_only()
+	check(game._pending_press, "mid-air press buffered before pause")
+	game.set_paused(true)
+	check(not game._pending_press, "pausing drops the buffered press")
+	game.set_paused(false)
+	key(false)
+	frame()
+	check(game.state == Game.State.AIRBORNE, "no charge starts after resume")
+	check(frames_until_landed() in [Game.State.PERFECT, Game.State.LANDING], "the landing is not charged after resume")
 	end_run()

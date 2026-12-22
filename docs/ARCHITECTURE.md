@@ -254,6 +254,10 @@ IDLE ──press──▶ CHARGING ──release──▶ AIRBORNE ──▶ (re
   │                                                 ├─ TEETER ──▶ TEETER ──▶ FALLING ─▶ run_ended("fall")
   │                                                 └─ FALL ────▶ FALLING ─▶ run_ended("fall")
   └──────────────── after last roof ── CELEBRATING ─▶ run_ended("complete")
+
+Any press during LANDING / PERFECT (except on the last roof) jumps straight to
+CHARGING; a press made during AIRBORNE is remembered and starts CHARGING on the
+landing frame (see "Instant re-charge").
 ```
 
 Key behaviours:
@@ -296,8 +300,20 @@ Key behaviours:
 - **After a successful landing:** `index` advances, `tutorial_done` is persisted
   on the first successful landing, first-run hints are chosen for the next jump
   (`hint.perfect` after the first landing, `hint.streak` after the second), the
-  cat returns to `IDLE`, and after `CAMERA_DELAY` the camera focuses the new
-  pair of roofs.
+  cat returns to `IDLE` once the landing pose has played (`LANDING` 0.26 s,
+  `PERFECT` 0.62 s), and after `CAMERA_DELAY` the camera focuses the new pair
+  of roofs.
+- **Instant re-charge (no landing pause):** the landing pose is never a lockout.
+  A press during `LANDING` or `PERFECT` calls `_begin_charge()` immediately
+  (the pose's feedback — dust, popups, sound, score — still fires). A press
+  made while `AIRBORNE` sets `_pending_press`; if the pointer is still down at
+  the landing, `_land_success()` starts the next charge on that same frame, and
+  the hold counts from the landing, not from the mid-air press. Letting go
+  before the landing, cancelling, pausing or falling clears the pending press.
+  On the last roof no charge starts: the pose still leads into `CELEBRATING`.
+  `ChargeTimer.press()` is called at the moment charging really begins, so the
+  hold, the displayed meter and the Ranked input timestamps stay the same
+  clock.
 - **Route completion:** landing on the final roof (index 12) enters
   `CELEBRATING` (`CELEBRATE_TIME = 1.75 s`) and emits `run_ended("complete", summary)`.
 - **Run end:** `_finish_run(kind, emit_signal)` submits the score through

@@ -5,7 +5,9 @@ roofs of a Sarajevo-inspired old town at dusk.
 
 **Hold. Release.** Charge the jump for as long as you need, let go, and the cat
 leaps toward the next roof. Land near the painted mark for a *PERFECT*, build a
-streak of three for a bonus, and try not to think too hard about the gaps.
+streak of three for a bonus, and try not to think too hard about the gaps. You
+can chain jumps without waiting: press while still in the air and the next
+charge starts the moment the paws touch the roof.
 
 - **Engine:** Godot 4.8 stable, GDScript only, GL Compatibility renderer
 - **Platforms:** Web first (desktop + mobile browsers), portrait 9:16, designed

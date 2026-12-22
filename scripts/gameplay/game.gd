@@ -116,6 +116,10 @@ var index: int = 0
 var current_ground: Vector2 = Vector2.ZERO
 var _active: bool = false
 
+# A press made in mid-air: if the pointer is still down when the cat lands,
+# the next charge begins on contact. Cleared on release, cancel, pause, fall.
+var _pending_press: bool = false
+
 # Charge state.
 var _hold: float = 0.0
 var _full_announced: bool = false
@@ -257,6 +261,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	score.reset()
 	index = 0
 	state = State.IDLE
+	_pending_press = false
 	state_time = 0.0
 	_hold = 0.0
 	_full_announced = false
@@ -620,6 +625,7 @@ func _at_route_end() -> bool:
 func stop_run() -> void:
 	_active = false
 	state = State.IDLE
+	_pending_press = false
 	input.set_enabled(false)
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
@@ -649,6 +655,7 @@ func set_paused(paused: bool) -> void:
 		# Drop any held pointer and cancel a charge in progress so pausing (or
 		# losing focus) can never leave the cat stuck charging on resume.
 		input.force_release()
+		_pending_press = false
 		if state == State.CHARGING:
 			_abort_charge()
 		Audio.stop_gameplay_loops()
@@ -688,9 +695,29 @@ func camera_pan() -> Vector2:
 # Input
 # ---------------------------------------------------------------------------
 func _on_pressed() -> void:
-	if not _active or state != State.IDLE:
+	if not _active:
 		return
+	match state:
+		State.IDLE:
+			_begin_charge()
+		State.AIRBORNE:
+			# Hold through the landing: if the pointer is still down when the
+			# cat lands, the next charge starts on contact (see _land_success).
+			# Releasing before the landing cancels it (_on_released).
+			_pending_press = true
+		State.LANDING, State.PERFECT:
+			# No pause after a landing: an early press starts the next charge
+			# at once instead of waiting out the landing pose. At the route
+			# end the landing pose still leads into the celebration.
+			if not _at_route_end():
+				_begin_charge()
+
+
+## Starts a charge from a fresh press. Callers guarantee the cat is on a roof,
+## the run is live and this is not the final roof.
+func _begin_charge() -> void:
 	state = State.CHARGING
+	_pending_press = false
 	if not ranked_ticket.is_empty():
 		_rank_press = Time.get_ticks_msec() - _rank_started_ms
 	state_time = 0.0
@@ -706,6 +733,9 @@ func _on_pressed() -> void:
 
 
 func _on_released() -> void:
+	if state == State.AIRBORNE:
+		# A press let go before the landing does not carry over to the next roof.
+		_pending_press = false
 	if state == State.CHARGING:
 		if not ranked_ticket.is_empty() and _rank_press >= 0:
 			var released := Time.get_ticks_msec() - _rank_started_ms
@@ -723,6 +753,7 @@ func _on_released() -> void:
 func _on_cancelled() -> void:
 	# Interrupted touch, focus loss or an overlapping pointer: abort the charge
 	# without jumping so the cat is never lost to a stray gesture.
+	_pending_press = false
 	if state == State.CHARGING:
 		_abort_charge()
 
@@ -800,6 +831,7 @@ func _launch_jump() -> void:
 	_landing_ground = JumpCalculator.landing_point(from, dir, distance)
 
 	state = State.AIRBORNE
+	_pending_press = false
 	state_time = 0.0
 	cat.set_charge(0.0)
 	cat.flight_progress = 0.0
@@ -925,15 +957,24 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		perfect_feedback.emit(streak_count, bonus)
 
 	# Start the glide at contact, not after the player can already charge.
-	if _at_route_end():
+	var at_end := _at_route_end()
+	if at_end:
 		_cam_pending = 0.34
 	else:
 		_cam_pending = -1.0
 		camera.set_target(_camera_roofs())
+	# A pointer held through the flight begins the next charge on contact, so
+	# a chained jump has no landing pause. At the route end the landing pose
+	# leads into the celebration instead.
+	var held_through := _pending_press
+	_pending_press = false
+	if held_through and not at_end:
+		_begin_charge()
 	_refresh_hints()
 
 
 func _land_teeter(result: LandingEvaluator.LandingResult) -> void:
+	_pending_press = false
 	state = State.TEETER
 	state_time = 0.0
 	_charge_ratio = 0.0
@@ -950,6 +991,7 @@ func _land_teeter(result: LandingEvaluator.LandingResult) -> void:
 
 
 func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
+	_pending_press = false
 	state = State.FALLING
 	state_time = 0.0
 	_fall_t = 0.0
@@ -1029,6 +1071,7 @@ func _update_charge(delta: float) -> void:
 
 func _enter_idle() -> void:
 	state = State.IDLE
+	_pending_press = false
 	state_time = 0.0
 	cat.rotation = 0.0
 	cat.set_charge(0.0)
@@ -1039,6 +1082,7 @@ func _enter_idle() -> void:
 
 func _start_celebration() -> void:
 	state = State.CELEBRATING
+	_pending_press = false
 	state_time = 0.0
 	cat.set_state(Cat.State.CELEBRATE)
 	Audio.play_sfx("complete", 0.0, -1.0)
@@ -1079,6 +1123,7 @@ func revive_practice(context: String) -> bool:
 	_fall_t = 0.0
 	_hold = 0.0
 	_charge_ratio = 0.0
+	_pending_press = false
 	_tutorial = false
 	_hint = ""
 	fx.clear()
@@ -1099,6 +1144,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	if not _active:
 		return
 	_active = false
+	_pending_press = false
 	input.set_enabled(false)
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
