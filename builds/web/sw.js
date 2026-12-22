@@ -8,7 +8,7 @@
  * The two engine files (index.wasm, index.pck) are warmed right after
  * activation without blocking anything; runtime caching catches them as well
  * whenever the page requests them through an active worker. */
-const BUILD = '460c9b2a56a2';
+const BUILD = '27d8e5cf983c';
 const CACHE = 'krovovi-' + BUILD;
 const SHELL = [
   './',
@@ -56,7 +56,6 @@ self.addEventListener('activate', (event) => {
         .filter((key) => key.indexOf('krovovi-') === 0 && key !== CACHE)
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
-      .then(() => { warmEngine().catch(() => {}); })
   );
 });
 

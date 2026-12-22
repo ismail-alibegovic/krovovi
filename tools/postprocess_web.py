@@ -47,7 +47,11 @@ HEAD_META = """\t\t<meta charset="utf-8">
 \tif (!('serviceWorker' in navigator)) return;
 \tif (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
 \twindow.addEventListener('load', function () {
-\t\tnavigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+\t\tnavigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+\t\t\tfunction warm(worker) { if (worker) worker.postMessage({ type: 'warm' }); }
+\t\t\twarm(reg.active);
+\t\t\tnavigator.serviceWorker.ready.then(function (ready) { warm(ready.active); }).catch(function () {});
+\t\t}).catch(function () {});
 \t});
 })();
 \t\t</script>

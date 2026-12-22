@@ -56,7 +56,6 @@ self.addEventListener('activate', (event) => {
         .filter((key) => key.indexOf('krovovi-') === 0 && key !== CACHE)
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
-      .then(() => { warmEngine().catch(() => {}); })
   );
 });
 
