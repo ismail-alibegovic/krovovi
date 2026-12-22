@@ -1,107 +1,110 @@
-engine=chromium; web_dir=/private/tmp/krovovi-polish-v1-20261218/builds/web; server negotiates gzip for JS, WASM and PCK
+engine=chromium; web_dir=/Users/ismailalibegovic/Documents/Default Project/krovovi/builds/web; server negotiates gzip for JS, WASM and PCK
 Not covered here: iOS Safari / WebKit on iPhone, physical iPhone and Android devices, hardware WebGL.
 screenshot web_iphone_00_loading.png
 WASM HTTP 200 gzip 9564619 bytes
-PASS  web_iphone: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=6.5 fps=1
+PASS  web_iphone: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=5.7 fps=1
 [iPhone 13] Chromium device emulation of an iPhone 13 (viewport, DPR, touch, Safari user agent); NOT Safari/WebKit, NOT a device
 [iPhone 13] WebGL renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver); DPR 3
 [iPhone 13] viewport 390x844 scale=0.542 design=720x1558
 PASS  web_iphone: css_touch_action_none "none"
 PASS  web_iphone: css_overscroll_and_select_blocked 
 PASS  web_iphone: viewport_meta_cover_no_zoom 
+WASM HTTP 200 gzip 9564619 bytes
 screenshot web_iphone_01_menu.png
 PASS  web_iphone: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
-PASS  web_iphone: tap_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=160.8 fps=13
+PASS  web_iphone: tap_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=117.8 fps=17
 screenshot web_iphone_02_gameplay.png
-PASS  web_iphone: visibility_hidden_pauses screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=818.9 fps=3
+PASS  web_iphone: visibility_hidden_pauses screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=826.8 fps=2
 screenshot web_iphone_03_auto_paused.png
-PASS  web_iphone: tap_outside_pause_card_does_nothing screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=429.1 fps=2
+PASS  web_iphone: tap_outside_pause_card_does_nothing screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=441.9 fps=2
 PASS  web_iphone: pause_card_has_resume_button {"x":194.89936567497543,"y":357.5,"h":39,"w":232,"dpr":3}
-PASS  web_iphone: tap_resume_returns_to_game screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=430.4 fps=1
+PASS  web_iphone: tap_resume_returns_to_game screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=443.8 fps=2
 screenshot web_iphone_04_resumed.png
-BLOCK web_iphone: landing_success the charge the release can still add (0.591 of the meter, frames of 413.3 ms) is wider than what was left of the landing window; window=[0.4271, 0.94] released_at=0.3905 step=0.2953 reach=0.5906 launch_ratio=1.0000 release_delivery_delay=825 ms frame=413.3 ms screen=gameplay state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=1 landings=1 last=FALL failure=too_far launch_hold=1.4 stall=0.0229 input= ended=0/ frame_ms=414.9 fps=3
-PASS  web_iphone: landing_matches_window window=[0.4271, 0.94] released_at=0.3905 step=0.2953 reach=0.5906 launch_ratio=1.0000 release_delivery_delay=825 ms frame=413.3 ms outcome=FALL
+BLOCK web_iphone: landing_success the charge the release can still add (0.616 of the meter, frames of 431.4 ms) is wider than what was left of the landing window; window=[0.4271, 0.94] released_at=0.4094 step=0.3081 reach=0.6162 launch_ratio=1.0000 release_delivery_delay=865 ms frame=431.4 ms screen=gameplay state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=1 landings=1 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=0/ frame_ms=445.1 fps=2
+PASS  web_iphone: landing_matches_window window=[0.4271, 0.94] released_at=0.4094 step=0.3081 reach=0.6162 launch_ratio=1.0000 release_delivery_delay=865 ms frame=431.4 ms outcome=FALL
 BLOCK web_iphone: landing_scores_and_keeps_playing no landing to score (see landing_success)
 screenshot web_iphone_05_after_landing_test.png
-PASS  web_iphone: input_press_starts_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=0.0952 window=[0.4271,0.94] launches=1 landings=1 last=FALL failure= launch_hold=1.4 stall=0 input=touch ended=1/fall frame_ms=416.6 fps=2
-PASS  web_iphone: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=0 score=0 charge=0.8929 window=[-1,-1] launches=2 landings=1 last=FALL failure= launch_hold=1.25 stall=0.2825 input= ended=1/fall frame_ms=416.3 fps=2
-BLOCK web_iphone: input_hold_matches_real_hold frames too long to compare holds: game 1.250 s vs page-handled 1.250 s (clamped 1.250; err -0 ms, tolerance 851 ms from the longest frame 420 ms; event timestamps 1.254 s, delivery delay press 833 ms / release 830 ms; stall_added 0.2825)
+PASS  web_iphone: input_press_starts_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=0.0923 window=[0.4271,0.94] launches=1 landings=1 last=FALL failure= launch_hold=1.4 stall=0 input=touch ended=1/fall frame_ms=444.6 fps=3
+PASS  web_iphone: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=0 score=0 charge=0.9439 window=[-1,-1] launches=2 landings=1 last=FALL failure= launch_hold=1.3214 stall=0.3193 input= ended=1/fall frame_ms=449 fps=2
+BLOCK web_iphone: input_hold_matches_real_hold frames too long to compare holds: game 1.321 s vs page-handled 1.322 s (clamped 1.322; err -0 ms, tolerance 924 ms from the longest frame 457 ms; event timestamps 1.338 s, delivery delay press 891 ms / release 875 ms; stall_added 0.3193)
 screenshot web_iphone_06_charging.png
-PASS  web_iphone: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=1 score=1 charge=1 window=[0.3614,0.6443] launches=2 landings=2 last=NORMAL failure= launch_hold=1.25 stall=0 input=touch ended=1/fall frame_ms=365.5 fps=2
-PASS  web_iphone: overcharge_falls screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=368.2 fps=3
-PASS  web_iphone: game_over_card_opens screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=366.8 fps=3
+PASS  web_iphone: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=1 window=[0.4271,0.94] launches=2 landings=2 last=TEETER failure= launch_hold=1.3214 stall=0 input=touch ended=2/fall frame_ms=461.7 fps=2
+PASS  web_iphone: overcharge_falls screen=game_over state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=3/fall frame_ms=454.2 fps=2
+PASS  web_iphone: game_over_card_opens screen=game_over state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=3/fall frame_ms=453.2 fps=2
 screenshot web_iphone_07_game_over.png
-PASS  web_iphone: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=374.7 fps=3
+PASS  web_iphone: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=3/fall frame_ms=462.2 fps=3
 screenshot web_iphone_08_play_again.png
 PASS  web_iphone: no_console_errors 
 PASS  web_iphone: no_failed_requests 
-[iPhone 13] gameplay frame time in this browser: median 376 ms (2.7 fps), p90 419 ms, 61 frames sampled
+[iPhone 13] gameplay frame time in this browser: median 451 ms (2.2 fps), p90 462 ms, 65 frames sampled
 screenshot web_android_00_loading.png
 WASM HTTP 200 gzip 9564619 bytes
-PASS  web_android: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=5.1 fps=1
+PASS  web_android: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=4.8 fps=1
 [Pixel 5] Chromium device emulation of a Pixel 5 (viewport, DPR, touch, Chrome Android user agent); not a device
 [Pixel 5] WebGL renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver); DPR 2.75
 [Pixel 5] viewport 393x851 scale=0.546 design=720x1559
 PASS  web_android: css_touch_action_none "none"
 PASS  web_android: css_overscroll_and_select_blocked 
 PASS  web_android: viewport_meta_cover_no_zoom 
+WASM HTTP 200 gzip 9564619 bytes
 screenshot web_android_01_menu.png
 PASS  web_android: drag_does_not_scroll_or_zoom {"y":0,"x":0,"scale":1}
-PASS  web_android: tap_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=156.5 fps=15
+PASS  web_android: tap_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=101.5 fps=15
 screenshot web_android_02_gameplay.png
-PASS  web_android: visibility_hidden_pauses screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=802.2 fps=2
+PASS  web_android: visibility_hidden_pauses screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=860.2 fps=3
 screenshot web_android_03_auto_paused.png
-PASS  web_android: tap_outside_pause_card_does_nothing screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=427.6 fps=3
+PASS  web_android: tap_outside_pause_card_does_nothing screen=paused state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=453.8 fps=2
 PASS  web_android: pause_card_has_resume_button {"x":195.84563750123002,"y":343.9204440333025,"h":39,"w":233,"dpr":2.7506361323155217}
-PASS  web_android: tap_resume_returns_to_game screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=436.9 fps=3
+PASS  web_android: tap_resume_returns_to_game screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=447.5 fps=2
 screenshot web_android_04_resumed.png
-BLOCK web_android: landing_success the charge the release can still add (0.590 of the meter, frames of 413 ms) is wider than what was left of the landing window; window=[0.4271, 0.94] released_at=0.3903 step=0.2951 reach=0.5902 launch_ratio=1.0000 release_delivery_delay=815 ms frame=413 ms screen=gameplay state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=1 landings=1 last=FALL failure=too_far launch_hold=1.4 stall=0.0417 input= ended=0/ frame_ms=413.7 fps=3
-PASS  web_android: landing_matches_window window=[0.4271, 0.94] released_at=0.3903 step=0.2951 reach=0.5902 launch_ratio=1.0000 release_delivery_delay=815 ms frame=413 ms outcome=FALL
+BLOCK web_android: landing_success the charge the release can still add (0.621 of the meter, frames of 434.6 ms) is wider than what was left of the landing window; window=[0.4271, 0.94] released_at=0.3982 step=0.3104 reach=0.6208 launch_ratio=1.0000 release_delivery_delay=874 ms frame=434.6 ms screen=gameplay state=FALLING jumps=0 score=0 charge=0 window=[-1,-1] launches=1 landings=1 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=0/ frame_ms=441.7 fps=2
+PASS  web_android: landing_matches_window window=[0.4271, 0.94] released_at=0.3982 step=0.3104 reach=0.6208 launch_ratio=1.0000 release_delivery_delay=874 ms frame=434.6 ms outcome=FALL
 BLOCK web_android: landing_scores_and_keeps_playing no landing to score (see landing_success)
 screenshot web_android_05_after_landing_test.png
-PASS  web_android: input_press_starts_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=0.0996 window=[0.4271,0.94] launches=1 landings=1 last=FALL failure= launch_hold=1.4 stall=0 input=touch ended=1/fall frame_ms=411.5 fps=3
-PASS  web_android: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=0 score=0 charge=0.8833 window=[-1,-1] launches=2 landings=1 last=FALL failure= launch_hold=1.2366 stall=0.2709 input= ended=1/fall frame_ms=411 fps=2
-BLOCK web_android: input_hold_matches_real_hold frames too long to compare holds: game 1.237 s vs page-handled 1.237 s (clamped 1.237; err -0 ms, tolerance 860 ms from the longest frame 425 ms; event timestamps 1.240 s, delivery delay press 825 ms / release 822 ms; stall_added 0.2709)
+PASS  web_android: input_press_starts_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=0.0983 window=[0.4271,0.94] launches=1 landings=1 last=FALL failure= launch_hold=1.4 stall=0 input=touch ended=1/fall frame_ms=437.7 fps=2
+PASS  web_android: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=0 score=0 charge=0.9374 window=[-1,-1] launches=2 landings=1 last=FALL failure= launch_hold=1.3123 stall=0.2937 input= ended=1/fall frame_ms=431.7 fps=3
+BLOCK web_android: input_hold_matches_real_hold frames too long to compare holds: game 1.312 s vs page-handled 1.313 s (clamped 1.313; err -0 ms, tolerance 901 ms from the longest frame 446 ms; event timestamps 1.315 s, delivery delay press 875 ms / release 872 ms; stall_added 0.2937)
 screenshot web_android_06_charging.png
-PASS  web_android: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=1 score=1 charge=1 window=[0.3586,0.64] launches=2 landings=2 last=NORMAL failure= launch_hold=1.2366 stall=0 input=touch ended=1/fall frame_ms=366.1 fps=2
-PASS  web_android: overcharge_falls screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=360.5 fps=3
-PASS  web_android: game_over_card_opens screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=355.8 fps=3
+PASS  web_android: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=1 score=1 charge=1 window=[0.3757,0.6671] launches=2 landings=2 last=NORMAL failure= launch_hold=1.3123 stall=0 input=touch ended=1/fall frame_ms=384.8 fps=2
+PASS  web_android: overcharge_falls screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=379.6 fps=3
+PASS  web_android: game_over_card_opens screen=game_over state=FALLING jumps=1 score=1 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=382.7 fps=2
 screenshot web_android_07_game_over.png
-PASS  web_android: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=376.2 fps=2
+PASS  web_android: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=394.7 fps=3
 screenshot web_android_08_play_again.png
 PASS  web_android: no_console_errors 
 PASS  web_android: no_failed_requests 
-[Pixel 5] gameplay frame time in this browser: median 374 ms (2.7 fps), p90 415 ms, 63 frames sampled
+[Pixel 5] gameplay frame time in this browser: median 393 ms (2.5 fps), p90 440 ms, 62 frames sampled
 WASM HTTP 200 gzip 9564619 bytes
-PASS  desktop: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=6.9 fps=1
+PASS  desktop: boots_to_menu screen=menu state=IDLE jumps=0 score=0 charge=0 window=[-1,-1] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=5 fps=1
 [desktop] chromium desktop window 1280x800, mouse and keyboard
 [desktop] WebGL renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver); DPR 1
 [desktop] viewport 1280x800 scale=0.625 design=2048x1280
+WASM HTTP 200 gzip 9564619 bytes
 screenshot web_desktop_01_menu.png
-PASS  desktop: click_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=690.9 fps=8
+PASS  desktop: click_play_starts_classic screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=0 landings=0 last= failure= launch_hold=0 stall=0 input= ended=0/ frame_ms=89.1 fps=21
 screenshot web_desktop_02_gameplay.png
-PASS  desktop: landing_success window=[0.4271, 0.94] released_at=0.3938 step=0.2954 reach=0.5908 launch_ratio=0.8944 release_delivery_delay=420 ms frame=413.5 ms screen=gameplay state=LANDING jumps=1 score=1 charge=0 window=[-1,-1] launches=1 landings=1 last=NORMAL failure= launch_hold=1.2522 stall=0.2827 input= ended=0/ frame_ms=423 fps=3
-PASS  desktop: landing_matches_window window=[0.4271, 0.94] released_at=0.3938 step=0.2954 reach=0.5908 launch_ratio=0.8944 release_delivery_delay=420 ms frame=413.5 ms outcome=NORMAL
-PASS  desktop: landing_scores_and_keeps_playing screen=gameplay state=IDLE jumps=1 score=1 charge=0 window=[0.3614,0.6457] launches=1 landings=1 last=NORMAL failure= launch_hold=1.2522 stall=0.2827 input= ended=0/ frame_ms=420.2 fps=2
+BLOCK desktop: landing_success the charge the release can still add (0.629 of the meter, frames of 440.2 ms) is wider than what was left of the landing window; window=[0.4271, 0.94] released_at=0.411 step=0.3144 reach=0.6288 launch_ratio=0.9441 release_delivery_delay=438 ms frame=440.2 ms screen=gameplay state=TEETER jumps=0 score=0 charge=0 window=[-1,-1] launches=1 landings=1 last=TEETER failure=missed_edge launch_hold=1.3218 stall=0.3042 input= ended=0/ frame_ms=444.1 fps=2
+PASS  desktop: landing_matches_window window=[0.4271, 0.94] released_at=0.411 step=0.3144 reach=0.6288 launch_ratio=0.9441 release_delivery_delay=438 ms frame=440.2 ms outcome=TEETER
+BLOCK desktop: landing_scores_and_keeps_playing no landing to score (see landing_success)
 screenshot web_desktop_03_after_landing_test.png
-PASS  desktop: input_press_starts_charge screen=gameplay state=CHARGING jumps=1 score=1 charge=0.0919 window=[0.3614,0.6457] launches=1 landings=1 last=NORMAL failure= launch_hold=1.2522 stall=0 input=key ended=0/ frame_ms=439.7 fps=2
-PASS  desktop: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=1 score=1 charge=0.6158 window=[-1,-1] launches=2 landings=1 last=NORMAL failure= launch_hold=0.8621 stall=0.3009 input= ended=0/ frame_ms=429.8 fps=2
-BLOCK desktop: input_hold_matches_real_hold frames too long to compare holds: game 0.862 s vs page-handled 0.862 s (clamped 0.862; err -0 ms, tolerance 889 ms from the longest frame 440 ms; event timestamps 0.872 s, delivery delay press 439 ms / release 428 ms; stall_added 0.3009)
-PASS  desktop: hud_pause_button_opens_pause screen=paused state=IDLE jumps=2 score=2 charge=0 window=[0.4486,0.7871] launches=2 landings=2 last=NORMAL failure= launch_hold=0.8621 stall=0.3009 input= ended=0/ frame_ms=449.1 fps=2
+PASS  desktop: input_press_starts_charge screen=gameplay state=CHARGING jumps=0 score=0 charge=0.0904 window=[0.4271,0.94] launches=1 landings=1 last=TEETER failure= launch_hold=1.3218 stall=0 input=key ended=1/fall frame_ms=438.1 fps=3
+PASS  desktop: input_release_launches_jump screen=gameplay state=AIRBORNE jumps=0 score=0 charge=0.653 window=[-1,-1] launches=2 landings=1 last=TEETER failure= launch_hold=0.9142 stall=0.3469 input= ended=1/fall frame_ms=473.8 fps=2
+BLOCK desktop: input_hold_matches_real_hold frames too long to compare holds: game 0.914 s vs page-handled 0.914 s (clamped 0.914; err -0 ms, tolerance 958 ms from the longest frame 474 ms; event timestamps 0.881 s, delivery delay press 437 ms / release 470 ms; stall_added 0.3469)
+PASS  desktop: hud_pause_button_opens_pause screen=paused state=IDLE jumps=1 score=2 charge=0 window=[0.3429,0.6171] launches=2 landings=2 last=PERFECT failure= launch_hold=0.9142 stall=0.3469 input= ended=1/fall frame_ms=470.9 fps=2
 screenshot web_desktop_04_pause.png
-PASS  desktop: click_resume_returns_to_game screen=gameplay state=IDLE jumps=2 score=2 charge=0 window=[0.4486,0.7871] launches=2 landings=2 last=NORMAL failure= launch_hold=0.8621 stall=0.3009 input= ended=0/ frame_ms=20.5 fps=1
+PASS  desktop: click_resume_returns_to_game screen=gameplay state=IDLE jumps=1 score=2 charge=0 window=[0.3429,0.6171] launches=2 landings=2 last=PERFECT failure= launch_hold=0.9142 stall=0.3469 input= ended=1/fall frame_ms=23.2 fps=2
 screenshot web_desktop_05_resumed.png
 screenshot web_desktop_06_charging_space.png
-PASS  desktop: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=2 score=2 charge=1 window=[0.4486,0.7871] launches=2 landings=2 last=NORMAL failure= launch_hold=0.8621 stall=0 input=key ended=0/ frame_ms=442.4 fps=2
-PASS  desktop: overcharge_falls screen=game_over state=FALLING jumps=2 score=2 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=1/fall frame_ms=440.4 fps=2
-PASS  desktop: game_over_card_opens screen=game_over state=FALLING jumps=2 score=2 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=1/fall frame_ms=445.6 fps=2
+PASS  desktop: overcharge_reaches_full_charge screen=gameplay state=CHARGING jumps=1 score=2 charge=1 window=[0.3429,0.6171] launches=2 landings=2 last=PERFECT failure= launch_hold=0.9142 stall=0 input=key ended=1/fall frame_ms=452.8 fps=2
+PASS  desktop: overcharge_falls screen=game_over state=FALLING jumps=1 score=2 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=466.7 fps=2
+PASS  desktop: game_over_card_opens screen=game_over state=FALLING jumps=1 score=2 charge=0 window=[-1,-1] launches=3 landings=3 last=FALL failure=too_far launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=467.5 fps=2
 screenshot web_desktop_07_game_over.png
-PASS  desktop: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=1/fall frame_ms=443.2 fps=3
-PASS  desktop: resize_keeps_running screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=1/fall frame_ms=360.9 fps=3
+PASS  desktop: play_again_restarts screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=450.1 fps=3
+PASS  desktop: resize_keeps_running screen=gameplay state=IDLE jumps=0 score=0 charge=0 window=[0.4271,0.94] launches=3 landings=3 last=FALL failure= launch_hold=1.4 stall=0 input= ended=2/fall frame_ms=372.8 fps=2
 screenshot web_desktop_08_resized_900x1200.png
 PASS  desktop: no_console_errors 
 PASS  desktop: no_failed_requests 
-[desktop] gameplay frame time in this browser: median 442 ms (2.3 fps), p90 448 ms, 66 frames sampled
-browser chromium 159.0.8154.112
+[desktop] gameplay frame time in this browser: median 451 ms (2.2 fps), p90 464 ms, 77 frames sampled
+browser chromium 159.0.8154.113
 
-61 checks: 54 passed, 0 failed, 7 blocked by this host (not passed)
+61 checks: 52 passed, 0 failed, 9 blocked by this host (not passed)

@@ -332,6 +332,45 @@ function keyInput(page) {
   return { kind: 'key', down: () => page.keyboard.down('Space'), up: () => page.keyboard.up('Space') };
 }
 
+/** CSS pixel centre of a UI target the probe reports (normalized to viewport). */
+async function uiPoint(page, key) {
+  const s = await state(page);
+  const t = s && s.ui && s.ui[key];
+  if (!Array.isArray(t) || t.length !== 2) return null;
+  const vp = page.viewportSize() || await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  return { x: t[0] * vp.width, y: t[1] * vp.height, s, t };
+}
+
+/** Wait for a named UI target and return its CSS pixel centre once settled. */
+async function waitUi(page, key, gameSeconds = 4) {
+  const r = await waitState(page, (s) => !!(s.ui && s.ui[key]), gameSeconds);
+  if (!r.ok) return null;
+  // Let the screen transition finish so the button is not still moving.
+  await passGameTime(page, 0.45);
+  return await uiPoint(page, key);
+}
+
+/**
+ * From the title screen to Classic: the menu's Journey button opens the
+ * chapter screen, where Classic starts the fixed route. The probe reports the
+ * real button rectangles, so the test does not guess design coordinates.
+ */
+async function openClassic(page, tap, prefix) {
+  const journey = await waitUi(page, 'journey');
+  if (!journey) {
+    log.push(`[${prefix}] Journey button not found on the menu`);
+    return null;
+  }
+  await tap(journey.x, journey.y);
+  const classic = await waitUi(page, 'classic');
+  if (!classic) {
+    log.push(`[${prefix}] Classic button not found on the chapter screen`);
+    return null;
+  }
+  await tap(classic.x, classic.y);
+  return await waitState(page, (s) => s.screen === 'gameplay' && s.running && s.state === 'IDLE', 4);
+}
+
 /** The run is at IDLE on a roof; restarts from the game over card if needed. */
 async function ensureIdle(page, tap, prefix) {
   // Wait for a settled state first: a fall or teeter plays its animation
@@ -597,12 +636,9 @@ async function runMobile(browser, baseUrl, profile, prefix) {
   check(`${prefix}: drag_does_not_scroll_or_zoom`, scrolled.y === 0 && scrolled.x === 0 && Math.abs(scrolled.scale - 1) < 0.001, JSON.stringify(scrolled));
 
   const tap = (x, y) => page.touchscreen.tap(x, y);
-  // Classic (fixed route). Match MainMenu._layout: bottom settings, bonus row, then Classic.
-  const classicY = css.ch - Math.max(24, Math.max(36, css.ch * 0.04) - 12) - 341;
-  const play = designToCss(vp.width, vp.height, css.cw / 2, classicY);
-  await tap(play.x, play.y);
-  const started = await waitState(page, (s) => s.screen === 'gameplay' && s.running && s.state === 'IDLE', 4);
-  check(`${prefix}: tap_play_starts_classic`, started.ok && started.s.route === 'main', brief(started.s));
+  // Classic (fixed route): Journey on the menu, then Classic on the chapter screen.
+  const started = await openClassic(page, tap, prefix);
+  check(`${prefix}: tap_play_starts_classic`, !!started && started.ok && started.s.route === 'main', brief(started && started.s));
   await shot(page, prefix + '_02_gameplay');
 
   // Visibility change (tab/app switch) must auto-pause the running game.
@@ -662,11 +698,9 @@ async function runDesktop(browser, baseUrl) {
   await shot(page, 'web_desktop_01_menu');
 
   const tap = (x, y) => page.mouse.click(x, y);
-  const classicY = css.ch - Math.max(24, Math.max(36, css.ch * 0.04) - 12) - 341;
-  const play = designToCss(vp.width, vp.height, css.cw / 2, classicY);
-  await tap(play.x, play.y);
-  const started = await waitState(page, (s) => s.screen === 'gameplay' && s.running && s.state === 'IDLE', 4);
-  check('desktop: click_play_starts_classic', started.ok && started.s.route === 'main', brief(started.s));
+  // Classic (fixed route): Journey on the menu, then Classic on the chapter screen.
+  const started = await openClassic(page, tap, 'desktop');
+  check('desktop: click_play_starts_classic', !!started && started.ok && started.s.route === 'main', brief(started && started.s));
   await shot(page, 'web_desktop_02_gameplay');
 
   const field = designToCss(vp.width, vp.height, css.cw / 2, 900);

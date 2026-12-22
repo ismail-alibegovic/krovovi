@@ -94,6 +94,33 @@ static func success_window(g: Game) -> Vector2:
 	return best
 
 
+## Normalized centre (0..1 of the viewport) of a visible button, or [] when the
+## button is not on screen. The browser test multiplies it by the canvas rect.
+func _ui_target(control: Control) -> Array:
+	if control == null or not control.is_visible_in_tree() or control.size.x < 1.0:
+		return []
+	var vp := control.get_viewport().get_visible_rect().size
+	if vp.x < 1.0 or vp.y < 1.0:
+		return []
+	var c := control.get_global_rect().get_center()
+	return [snappedf(c.x / vp.x, 0.0001), snappedf(c.y / vp.y, 0.0001)]
+
+
+## Navigation buttons the browser test taps to reach Classic: the menu's
+## Journey button and, on the chapter screen, the Classic route button.
+func _ui_targets() -> Dictionary:
+	var out := {}
+	if main.menu.visible and main.menu._play_btn != null:
+		var journey := _ui_target(main.menu._play_btn)
+		if not journey.is_empty():
+			out["journey"] = journey
+	if main.journey_screen.is_open() and main.journey_screen._classic_btn != null:
+		var classic := _ui_target(main.journey_screen._classic_btn)
+		if not classic.is_empty():
+			out["classic"] = classic
+	return out
+
+
 func _current_window(g: Game) -> Vector2:
 	if not g.is_running() or not (g.state == Game.State.IDLE or g.state == Game.State.CHARGING):
 		return Vector2(-1.0, -1.0)
@@ -143,6 +170,7 @@ func snapshot(delta: float) -> Dictionary:
 		"input": g.input.held_kind(),
 		"runs_ended": _runs_ended,
 		"last_end": _last_end,
+		"ui": _ui_targets(),
 	}
 
 

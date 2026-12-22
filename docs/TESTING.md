@@ -212,22 +212,27 @@ The build is opened with `?e2e=1`. Only then does
 * landings and their outcome, charge, the landing window;
 * the launch hold;
 * wall-clock frame time;
-* run ends.
+* run ends;
+* the centres of the menu's Journey button and the chapter screen's Classic
+  button (`ui`), so the test taps the real buttons instead of guessed
+  coordinates.
 
 Without the parameter the probe does not exist. It never sends input or
 changes state.
 
 Checks wait on that state, not on pixel diffs or fixed sleeps. Waits are
 budgeted in game seconds (the probe's process clock), so a slow renderer gets
-the same game time, never a longer timeout. Pixels are only used to find the
-amber primary button for the next tap. All actions are real browser input:
-CDP touch events, Playwright mouse and keyboard.
+the same game time, never a longer timeout. Navigation taps use the button
+centres the probe reports (`ui`); pixels are only used to find the amber
+primary button (Resume / Play again). All actions are real browser input: CDP
+touch events, Playwright mouse and keyboard.
 
 Per profile (iPhone 13 and Pixel 5 emulation; desktop 1280×800):
 
 * **Boot and mobile guards.** The page boots to the menu. CSS guards and the
   viewport meta are in place. A drag does not scroll or zoom.
-* **Starting and pausing.** Classic starts at IDLE on the main route.
+* **Starting and pausing.** Journey on the menu opens the chapter screen and
+  Classic there starts the fixed route at IDLE.
   Visibility loss pauses (the HUD button on desktop). A tap outside the card
   does nothing. Resume returns to the game.
 * **Successful landing (its own test).** The probe publishes the charge

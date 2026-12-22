@@ -119,4 +119,4 @@ PASS  test_journey.gd :: test_sanitize_drops_only_malformed_entries
 PASS  test_journey.gd :: test_star_objectives_are_attainable_and_meaningful
 PASS  test_journey.gd :: test_three_chapters_ship_twenty_levels_each
 
-120 tests, 120 passed, 0 failed, 50164 assertions, 749 ms
+120 tests, 120 passed, 0 failed, 50164 assertions, 1013 ms
