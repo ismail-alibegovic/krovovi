@@ -108,20 +108,24 @@ func _draw_sprite() -> void:
 			var fr := clampf((c - 0.7) / 0.3, 0.0, 1.0)
 			shake = Vector2(sin(_t * 64.0), cos(_t * 57.0) * 0.5) * fr * 1.4
 		State.TAKEOFF:
-			sq = Vector2(0.96, 1.06)
-			rot = -0.08 if not posed else 0.0
+			sq = Vector2(0.93, 1.09)
+			rot = -0.10 if not posed else -0.04
 		State.AIRBORNE:
+			var arch := sin(clampf(flight_progress, 0.0, 1.0) * PI)
 			if not posed:
 				rot = -0.14 if flight_progress < 0.5 else 0.1
-				sq = Vector2(1.06, 0.97)
+				sq = Vector2(1.06 + 0.03 * arch, 0.96 - 0.02 * arch)
+			else:
+				sq = Vector2(1.04 + 0.03 * arch, 0.97 - 0.02 * arch)
 		State.LANDING:
-			sq = Vector2(1.0 + 0.08 * impact, 1.0 - 0.1 * impact)
+			sq = Vector2(1.0 + 0.10 * impact, 1.0 - 0.12 * impact)
 		State.TEETER:
 			rot = sin(_t * 15.0) * 0.14
 		State.FALLING:
 			rot = (0.0 if posed else 0.3) + sin(_t * 9.0) * 0.06
 	var lift := _hop_offset() if state == State.CELEBRATE else 0.0
-	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), rot * facing, Vector2(facing * s * sq.x, s * sq.y))
+	var vf := _render_facing()
+	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), rot * facing, Vector2(vf * s * sq.x, s * sq.y))
 	var tex := _sprite_texture(f.path)
 	if tex != null:
 		# Portraits keep a studio shadow under the paws: stop at the paw line.
@@ -185,6 +189,7 @@ var state: State = State.IDLE
 var state_time: float = 0.0
 ## +1 faces right, -1 faces left. Gameplay sets this from the jump direction.
 var facing: float = 1.0
+var _visual_facing: float = 1.0
 var _charge: float = 0.0
 
 # Pose parameters (current values, blended toward per-state targets).
@@ -210,6 +215,17 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.seed = 424242
 	_next_blink = _rng.randf_range(1.6, 3.6)
+
+
+func snap_facing(dir: float) -> void:
+	facing = 1.0 if dir >= 0.0 else -1.0
+	_visual_facing = facing
+
+
+func _render_facing() -> float:
+	if absf(_visual_facing) < 0.18:
+		return 0.18 if _visual_facing >= 0.0 else -0.18
+	return _visual_facing
 
 
 func set_state(s: State) -> void:
@@ -240,6 +256,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	state_time += delta
 	impact = maxf(0.0, impact - delta * 4.4)
+	_visual_facing = move_toward(_visual_facing, facing, delta * 15.0)
 	_update_blink(delta)
 	_blend_pose(delta)
 	queue_redraw()
@@ -346,7 +363,7 @@ func _draw() -> void:
 		shake = Vector2(sin(_t * 64.0), cos(_t * 57.0) * 0.55) * fr * 1.5
 	# Everything below is drawn facing right in local units; the transform flips
 	# for left-facing jumps. Rotation / world position live on the node.
-	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), 0.0, Vector2(facing * ART_SCALE, ART_SCALE))
+	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), 0.0, Vector2(_render_facing() * ART_SCALE, ART_SCALE))
 
 	var c := clampf(crouch + impact * 0.72, 0.0, 1.0)
 	var st := clampf(stretch, 0.0, 1.0)

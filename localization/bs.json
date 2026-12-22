@@ -589,5 +589,7 @@
 	"shop.sku.coins_medium.name": "Fenjer od 550 novčića",
 	"shop.sku.coins_medium.desc": "550 novčića (+22% gratis) za tvoju kolekciju krovova.",
 	"shop.sku.coins_large.name": "Riznica od 1.500 novčića",
-	"shop.sku.coins_large.desc": "1.500 novčića (+50% gratis) — otključaj sve što poželiš."
+	"shop.sku.coins_large.desc": "1.500 novčića (+50% gratis) — otključaj sve što poželiš.",
+	"ledge.tap_prompt": "TAPNI ZA HVAT!",
+	"ledge.saved": "SPAS ŠAPAMA!"
 }

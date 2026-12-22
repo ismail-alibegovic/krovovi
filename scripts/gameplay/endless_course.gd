@@ -46,15 +46,19 @@ func next(previous: RooftopGeometry, t: JumpTuning) -> RooftopGeometry:
 	var def := (POOL[pick] as RooftopDef).duplicate() as RooftopDef
 	def.width *= lerpf(1.05, 0.91, d)
 	def.depth *= lerpf(1.05, 0.91, d)
-	var desired_gap := lerpf(0.65, 1.60, d) + _roll() * (0.54 + 0.94 * d)
-	var elevation := clampf(previous.elevation + (_roll() - 0.5) * lerpf(0.26, 0.90, d), -0.6, 1.2)
-	var minimum := 0.56
+	var target_h := _style_elevation_target(def.style, _roll())
+	var max_step_up := lerpf(0.70, 0.95, d)
+	var max_step_down := lerpf(0.75, 1.05, d)
+	var elevation := clampf(previous.elevation + clampf(target_h - previous.elevation, -max_step_down, max_step_up), -0.95, 1.75)
+	var climb := maxf(0.0, elevation - previous.elevation)
+	var desired_gap := lerpf(1.12, 2.05, d) + _roll() * (0.68 + 0.92 * d) + climb * 0.42
+	var minimum := 0.96 + climb * 0.32
 	# With shipped geometry, the closest allowed candidate always passes.
 	# Search shortest-to-longest bounds rather than rolling an arbitrary fallback.
 	var roof := _place(previous, def, axis, minimum, elevation)
 	if not has_safe_window(previous, roof, t):
 		def = POOL[1]
-		roof = _place(previous, def, axis, minimum, previous.elevation)
+		roof = _place(previous, def, axis, 0.96, previous.elevation)
 	if not has_safe_window(previous, roof, t):
 		# Bad developer tuning must not create an impossible jump silently.
 		return null
@@ -76,6 +80,22 @@ func next(previous: RooftopGeometry, t: JumpTuning) -> RooftopGeometry:
 static func _place(previous: RooftopGeometry, def: RooftopDef, axis: Vector2i, gap: float, elevation: float) -> RooftopGeometry:
 	var distance := previous.def.half_extent(axis) + gap + def.half_extent(axis)
 	return RooftopGeometry.new(def, previous.center + Vector2(axis) * distance, previous.step_index + 1, elevation)
+
+
+static func _style_elevation_target(style: RooftopDef.Style, r: float) -> float:
+	match style:
+		RooftopDef.Style.TOWER:
+			return lerpf(0.85, 1.68, r)
+		RooftopDef.Style.TOWNHOUSE:
+			return lerpf(0.25, 1.05, r)
+		RooftopDef.Style.SKYLIGHT:
+			return lerpf(0.10, 0.80, r)
+		RooftopDef.Style.GARDEN:
+			return lerpf(-0.85, -0.05, r)
+		RooftopDef.Style.FLAT_CHIMNEY:
+			return lerpf(-0.45, 0.30, r)
+		_:
+			return lerpf(-0.30, 0.48, r)
 
 
 static func has_safe_window(previous: RooftopGeometry, candidate: RooftopGeometry, t: JumpTuning) -> bool:

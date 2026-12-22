@@ -221,10 +221,7 @@ func _draw() -> void:
 		SarajevoFacade.DOKSAT: _draw_doksat_facade()
 		_: _draw_facade()
 	if def.city_detail == "paris":
-		# Zinc seams and the stone terrace share the original landing plane.
-		_draw_paris_zinc()
-		if def.style == RooftopDef.Style.FLAT_CHIMNEY:
-			_draw_chimney(Vector2(-def.width * 0.5 + 0.44, -def.depth * 0.5 + 0.42), 1.12, 0.3)
+		_draw_paris_top()
 		_draw_rim()
 		return
 	if sarajevo_facade == SarajevoFacade.AVLIJA:
@@ -902,26 +899,172 @@ func _draw_reference_iron(x: float, y: float, half: float, iron: Color) -> void:
 			draw_line(Vector2(u, y+3), Vector2(u+half/3.0, y+8), iron, 0.57)
 
 
-func _draw_paris_zinc() -> void:
+func _draw_paris_top() -> void:
 	var r := def.top_rect_local()
-	var base := Color("6b727f")
+	var hw := def.width * 0.5
+	var hd := def.depth * 0.5
+	var marker := geometry.landing_center - geometry.center
+	match def.style:
+		RooftopDef.Style.TOWNHOUSE:
+			_draw_paris_slate_mansard(r, hw, hd, marker)
+		RooftopDef.Style.FLAT_CHIMNEY:
+			_draw_paris_limestone_terrace(r, hw, hd, marker)
+			_draw_chimney(Vector2(-hw + 0.44, -hd + 0.42), 1.12, 0.3)
+		RooftopDef.Style.GARDEN:
+			_draw_paris_bistro_garden(r, hw, hd, marker)
+		RooftopDef.Style.SKYLIGHT:
+			_draw_paris_atelier_skylight(r, hw, hd, marker)
+		RooftopDef.Style.TOWER:
+			_draw_paris_verdigris_cupola(r, hw, hd, marker)
+		_:
+			_draw_paris_zinc_base(r, Color("6b727f"), marker)
+			_draw_paris_iron_crest(hw, hd)
+			_draw_chimney_pot(Vector2(-hw + 0.36, -hd + 0.28), 0.52, 0.22)
+			_draw_chimney_pot(Vector2(-hw + 0.74, -hd + 0.26), 0.44, 0.20)
+
+
+func _draw_paris_zinc_base(r: Rect2, base: Color, marker: Vector2) -> void:
 	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), base)
 	var inset := r.grow(-0.22)
 	if inset.size.x > 0.0 and inset.size.y > 0.0:
 		_batch_colored_polygon(_clipped_cell(r, inset.position.x, inset.end.x, inset.position.y, inset.end.y),
 			base.lightened(0.13))
-	for col in ceili(r.size.x/0.45):
-		var x := r.position.x + float(col)*0.45
-		var x_end := minf(r.end.x, x+0.43)
-		if x_end-x < 0.03:
+	for col in ceili(r.size.x / 0.45):
+		var x := r.position.x + float(col) * 0.45
+		var x_end := minf(r.end.x, x + 0.43)
+		if x_end - x < 0.03:
 			continue
-		var value := base.lerp(base.lightened(0.23), float((col*11)%7)/8.0)
-		_batch_colored_polygon(_clipped_cell(r, x, x_end, r.position.y+0.025, r.end.y-0.055), value)
-		draw_line(_w(x, r.position.y+0.03), _w(x, r.end.y-0.07), _a(base.darkened(0.47), 0.63), 1.0, true)
-		draw_line(_w(x+0.023, r.position.y+0.03), _w(x+0.023, r.end.y-0.07),
+		var value := base.lerp(base.lightened(0.23), float((col * 11) % 7) / 8.0)
+		_batch_colored_polygon(_clipped_cell(r, x, x_end, r.position.y + 0.025, r.end.y - 0.055), value)
+		draw_line(_w(x, r.position.y + 0.03), _w(x, r.end.y - 0.07), _a(base.darkened(0.47), 0.63), 1.0, true)
+		draw_line(_w(x + 0.023, r.position.y + 0.03), _w(x + 0.023, r.end.y - 0.07),
 			_a(base.lightened(0.45), 0.52), 0.72, true)
-	var marker := geometry.landing_center - geometry.center
 	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.73), base.darkened(0.25), Pal.CREAM)
+
+
+func _draw_paris_iron_crest(hw: float, hd: float) -> void:
+	var iron := _a(Color("222733"), 0.85)
+	_line(_w(-hw + 0.14, -hd + 0.12, 0.24), _w(hw - 0.14, -hd + 0.12, 0.24), iron, 2.0)
+	var posts := maxi(4, int(round(def.width * 2.2)))
+	for i in posts + 1:
+		var u := lerpf(-hw + 0.16, hw - 0.16, float(i) / float(posts))
+		_line(_w(u, -hd + 0.12, 0.0), _w(u, -hd + 0.12, 0.26), iron, 1.5)
+		if i % 2 == 0:
+			draw_circle(_w(u, -hd + 0.12, 0.28), 2.2, _a(Pal.AMBER, 0.72))
+
+
+func _draw_paris_slate_mansard(r: Rect2, hw: float, hd: float, marker: Vector2) -> void:
+	var slate := Color("4c5568")
+	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), slate)
+	# Staggered Parisian slate shingle courses.
+	var row_h := 0.38
+	var rows := ceili(r.size.y / row_h)
+	for row in rows:
+		var v0 := r.position.y + float(row) * row_h
+		var v1 := minf(r.end.y, v0 + row_h - 0.02)
+		if v1 - v0 < 0.03:
+			continue
+		var shade := slate.lerp(Color("667085"), float((row * 5) % 4) * 0.14)
+		_batch_colored_polygon(_clipped_cell(r, r.position.x + 0.04, r.end.x - 0.04, v0, v1), shade)
+		_line(_w(r.position.x + 0.04, v1), _w(r.end.x - 0.04, v1), _a(Color("242936"), 0.55), 1.3)
+		var off := 0.26 if row % 2 == 1 else 0.0
+		var u := r.position.x + 0.45 + off
+		while u < r.end.x - 0.12:
+			_line(_w(u, v0 + 0.02), _w(u, v1 - 0.02), _a(Color("242936"), 0.36), 1.1)
+			u += 0.54
+	# Pale zinc ridge trim along far edges.
+	_poly([_w(-hw, -hd), _w(hw, -hd), _w(hw, -hd + 0.16), _w(-hw, -hd + 0.16)], _a(Color("9ea7b8"), 0.72))
+	_draw_inlay_square(marker, 0.50, 0.28, _a(Pal.CREAM, 0.75), Color("333a4a"), Pal.AMBER)
+	# Miniature zinc lucarne dormer hood on the far edge + rooftop antenna.
+	var du := 0.0
+	var dv := -hd + 0.24
+	_draw_box(du, dv, 0.34, 0.16, 0.36, 0.36, Color("858f9f"), Color("6c7587"), Color("4b5263"))
+	draw_circle(_w(du, dv + 0.16, 0.20), 6.0, _a(Pal.AMBER, 0.85))
+	_draw_roof_antenna(Vector2(-hw + 0.28, -hd + 0.20), 1.28)
+
+
+func _draw_paris_limestone_terrace(r: Rect2, hw: float, hd: float, marker: Vector2) -> void:
+	var stone := Color("938c84")
+	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), stone)
+	var slab := 0.64
+	var cols := ceili(r.size.x / slab)
+	var rows := ceili(r.size.y / slab)
+	for row in rows:
+		for col in cols:
+			var u0 := r.position.x + float(col) * slab
+			var v0 := r.position.y + float(row) * slab
+			var cell := _clipped_cell(r, u0, u0 + slab - 0.02, v0, v0 + slab - 0.02)
+			if cell.size() < 4:
+				continue
+			var tint := stone.lerp(Color("ada59b"), float((row * 3 + col * 7) % 5) * 0.12)
+			_batch_colored_polygon(cell, tint)
+			_line(cell[0], cell[1], _a(Pal.CREAM, 0.18), 1.1)
+	# Darker coping strips along far edges.
+	_poly([_w(-hw, -hd), _w(-hw, hd), _w(-hw + 0.26, hd), _w(-hw + 0.26, -hd)], _a(Color("5d616b"), 0.65))
+	_poly([_w(-hw, -hd), _w(hw, -hd), _w(hw, -hd + 0.26), _w(-hw, -hd + 0.26)], _a(Color("686c77"), 0.65))
+	_draw_inlay_square(marker, 0.52, 0.30, _a(Pal.CREAM, 0.85), Color("5b544d"), Pal.AMBER)
+	_draw_potted_plant(Vector2(-hw + 0.40, hd - 0.56), 0.32, 0.24)
+
+
+func _draw_paris_bistro_garden(r: Rect2, hw: float, hd: float, marker: Vector2) -> void:
+	var lr := def.landing_rect_local()
+	var tile := 0.56
+	var col_a := Color("9c948b")
+	var col_b := Color("69707d")
+	_batch_colored_polygon(_clipped_cell(r, r.position.x, r.end.x, r.position.y, r.end.y), col_b.darkened(0.18))
+	var cols := ceili(lr.size.x / tile)
+	var rows := ceili(lr.size.y / tile)
+	for row in rows:
+		for col in cols:
+			var u0 := lr.position.x + float(col) * tile
+			var v0 := lr.position.y + float(row) * tile
+			var cell := _clipped_cell(lr, u0, u0 + tile, v0, v0 + tile)
+			if cell.size() < 4:
+				continue
+			_batch_colored_polygon(cell, col_a if (row + col) % 2 == 0 else col_b)
+	_draw_inlay_square(marker, 0.50, 0.28, _a(Pal.CREAM, 0.88), Color("4f5866"), Pal.AMBER)
+	# Bistro string-light poles and wrought-iron parapet rail along far edge.
+	_draw_paris_iron_crest(hw, hd)
+	var pole_a := Vector2(-hw + 0.45, -hd + 0.36)
+	var pole_b := Vector2(hw - 0.36, -hd + 0.40)
+	_line(_w(pole_a.x, pole_a.y), _w(pole_a.x, pole_a.y, 1.12), _a(Pal.CHARCOAL, 0.9), 2.4)
+	_line(_w(pole_b.x, pole_b.y), _w(pole_b.x, pole_b.y, 1.12), _a(Pal.CHARCOAL, 0.9), 2.4)
+	_draw_potted_plant(Vector2(-hw + 0.42, -hd + 0.44), 0.30, 0.22)
+	_draw_potted_plant(Vector2(hw - 0.44, -hd + 0.42), 0.28, 0.20)
+
+
+func _draw_paris_atelier_skylight(r: Rect2, hw: float, hd: float, marker: Vector2) -> void:
+	_draw_paris_zinc_base(r, Color("636c7c"), marker)
+	# Glowing Montmartre artist studio glass skylight in the far reserved band.
+	var su0 := -hw + 0.36
+	var su1 := hw - 0.36
+	var sv0 := -hd + 0.14
+	var sv1 := -hd + 0.56
+	if su1 - su0 > 0.6:
+		_draw_box((su0 + su1) * 0.5, (sv0 + sv1) * 0.5, (su1 - su0) * 0.5, (sv1 - sv0) * 0.5, 0.26, 0.26, Color("3c4454"), Color("2e3542"), Color("222833"))
+		var glass := PackedVector2Array([_w(su0 + 0.08, sv0 + 0.06, 0.27), _w(su1 - 0.08, sv0 + 0.06, 0.27), _w(su1 - 0.08, sv1 - 0.06, 0.27), _w(su0 + 0.08, sv1 - 0.06, 0.27)])
+		_batch_colored_polygon(glass, _a(Pal.AMBER.lerp(Pal.CREAM, 0.25), 0.88))
+		var panes := maxi(3, int(round((su1 - su0) / 0.48)))
+		for i in range(1, panes):
+			var u := lerpf(su0 + 0.08, su1 - 0.08, float(i) / float(panes))
+			_line(_w(u, sv0 + 0.06, 0.27), _w(u, sv1 - 0.06, 0.27), _a(Color("28303e"), 0.85), 1.8)
+		_polyline([glass[0], glass[1], glass[2], glass[3]], _a(Pal.CREAM, 0.42), 1.4, true)
+
+
+func _draw_paris_verdigris_cupola(r: Rect2, hw: float, hd: float, marker: Vector2) -> void:
+	var copper := Color("567d76")
+	_draw_paris_zinc_base(r, copper, marker)
+	# Gilded cornice frame around the rotunda top.
+	var c := _top_corners()
+	_polyline([c["T"], c["R"], c["B"], c["L"]], _a(Pal.AMBER, 0.45), 2.2, true)
+	# Ornate mini cupola finial in the far corner.
+	var fx := -hw + 0.42
+	var fy := -hd + 0.36
+	_draw_box(fx, fy, 0.26, 0.26, 0.42, 0.42, copper.lightened(0.18), copper, copper.darkened(0.24))
+	var tip := _w(fx, fy, 1.05)
+	_line(_w(fx, fy, 0.42), tip, _a(Pal.AMBER, 0.9), 2.4)
+	draw_circle(tip, 3.8, Pal.AMBER)
+	draw_circle(_w(fx, fy, 0.56), 9.0, copper.lightened(0.14))
 
 
 func _draw_wall_fade(a: Vector2, b: Vector2, col: Color, haze: Color) -> void:

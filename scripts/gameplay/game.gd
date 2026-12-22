@@ -159,6 +159,8 @@ var _best_at_start: int = 0
 var _best_announced: bool = false
 var _teeter_ground: Vector2 = Vector2.ZERO
 var _teeter_out: Vector2 = Vector2.RIGHT
+## One paw-grab ledge save per run/level (0 in ranked replays).
+var ledge_saves_left: int = 1
 
 # Tutorial / hint state.
 var _tutorial: bool = false
@@ -278,6 +280,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
 		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
+	ledge_saves_left = 1 if ranked_ticket.is_empty() else 0
 	_tutorial = not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend"]
 	_first_run = _tutorial
 	_hint = ""
@@ -315,7 +318,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_set_cat_ground(current_ground, 0.0)
 	shadow.amount = 1.0
 	shadow.foot_scale = 1.0
-	_face_next_jump()
+	_face_next_jump(true)
 
 	_active = true
 	visible = true
@@ -714,6 +717,9 @@ func _on_pressed() -> void:
 			# end the landing pose still leads into the celebration.
 			if not _at_route_end():
 				_begin_charge()
+		State.TEETER:
+			if ledge_saves_left > 0:
+				_perform_ledge_save()
 
 
 ## Starts a charge from a fresh press. Callers guarantee the cat is on a roof,
@@ -729,6 +735,7 @@ func _begin_charge() -> void:
 	charge_timer.press()
 	_charge_ratio = 0.0
 	_full_announced = false
+	_face_next_jump()
 	cat.set_charge(0.0)
 	cat.set_state(Cat.State.CHARGING)
 	Audio.start_charge()
@@ -796,14 +803,19 @@ func _next_center_distance() -> float:
 	return current_ground.distance_to(next.landing_center)
 
 
-func _face_next_jump() -> void:
+func _face_next_jump(instant: bool = false) -> void:
 	var next := _next_roof()
 	if next == null:
 		return
 	var delta := next.landing_center - current_ground
-	var screen := Iso.project(delta, 0.0)
+	var dz := next.elevation - _current_elevation()
+	var screen := Iso.project(delta, dz)
 	if absf(screen.x) > 2.0:
-		cat.facing = 1.0 if screen.x > 0.0 else -1.0
+		var want := 1.0 if screen.x > 0.0 else -1.0
+		if instant:
+			cat.snap_facing(want)
+		else:
+			cat.facing = want
 
 
 func _launch_jump() -> void:
@@ -822,15 +834,18 @@ func _launch_jump() -> void:
 	# Face the direction of travel on screen.
 	var screen_dir := Iso.project(dir, 0.0)
 	if absf(screen_dir.x) > 2.0:
-		cat.facing = 1.0 if screen_dir.x > 0.0 else -1.0
+		cat.snap_facing(1.0 if screen_dir.x > 0.0 else -1.0)
 
 	_flight_from_elevation = _current_elevation()
 	_flight_to_elevation = next.elevation if next != null else _flight_from_elevation
+	var dz := _flight_to_elevation - _flight_from_elevation
 	_flight_from = from
 	_flight_dir = dir
 	_flight_dist = distance
-	_flight_apex = tuning.apex_for_distance(distance)
-	_flight_time = maxf(tuning.air_time_for_distance(distance), 0.12)
+	# Climbing onto a taller building boosts apex to clear the roof edge;
+	# dropping onto a lower building extends air time slightly for natural gravity.
+	_flight_apex = tuning.apex_for_distance(distance) + maxf(0.0, dz) * 0.36
+	_flight_time = maxf(tuning.air_time_for_distance(distance) + maxf(0.0, -dz) * 0.045, 0.12)
 	_flight_t = 0.0
 	_landing_ground = JumpCalculator.landing_point(from, dir, distance)
 
@@ -856,9 +871,12 @@ func _update_airborne(delta: float) -> void:
 	var z: float = arc["z"]
 	var surface := lerpf(_flight_from_elevation, _flight_to_elevation, k)
 	cat.position = Iso.project(ground, surface + z)
-	# Subtle tilt: nose up on the way up, nose down on the way down.
-	var slope := (0.5 - k) * 0.42
-	cat.rotation = slope * cat.facing * -1.0
+	# Trajectory-aligned pitch including real building elevation slope.
+	var dz_rate := (_flight_to_elevation - _flight_from_elevation) / maxf(_flight_time, 0.12)
+	var vz := JumpCalculator.vertical_speed(_flight_apex, _flight_time, k) + dz_rate
+	var vh := maxf(_flight_dist / _flight_time, 2.5)
+	var pitch := clampf(atan2(vz * 0.42, vh), -0.38, 0.38)
+	cat.rotation = -pitch * cat.facing
 	shadow.position = Iso.project(ground, surface)
 	shadow.amount = clampf(1.0 - z / (_flight_apex * 1.9), 0.22, 1.0)
 	shadow.foot_scale = clampf(1.0 - z * 0.16, 0.5, 1.0)
@@ -906,6 +924,8 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var next := _roof(index + 1)
 	if next != null:
 		next.set_jump_target(true)
+	_face_next_jump()
+	_update_passed_roof_depth()
 	ground = current_ground
 	state_time = 0.0
 	cat.position = Iso.project(ground, _current_elevation())
@@ -991,14 +1011,44 @@ func _land_teeter(result: LandingEvaluator.LandingResult) -> void:
 	Audio.play_sfx("teeter", 0.04, -2.0)
 	Audio.haptic("landing")
 	camera.bump(0.8)
-	fx.teeter(Iso.project(result.resolved_ground, _flight_to_elevation))
+	var rim_pos := Iso.project(result.resolved_ground, _flight_to_elevation)
+	fx.teeter(rim_pos)
 	_teeter_ground = result.resolved_ground
 	_teeter_out = result.radial_dir
+	if ledge_saves_left > 0:
+		_hint = "ledge.tap_prompt"
+		fx.popup(Loc.t("ledge.tap_prompt"), rim_pos + Vector2(0.0, -64.0), Pal.AMBER, 30)
 	_refresh_hints()
+
+
+func _perform_ledge_save() -> void:
+	var next := _next_roof()
+	if next == null:
+		return
+	ledge_saves_left = maxi(0, ledge_saves_left - 1)
+	fx.set_charge_ring(false)
+	cat.rotation = 0.0
+	var safe_rect := next.landing_rect.grow(-tuning.edge_safe)
+	if safe_rect.size.x <= 0.05 or safe_rect.size.y <= 0.05:
+		safe_rect = next.landing_rect
+	var pulled := _teeter_ground - _teeter_out * 0.44
+	pulled.x = clampf(pulled.x, safe_rect.position.x, safe_rect.end.x)
+	pulled.y = clampf(pulled.y, safe_rect.position.y, safe_rect.end.y)
+	var saved_result := LandingEvaluator.LandingResult.new()
+	saved_result.outcome = LandingEvaluator.Outcome.NORMAL
+	saved_result.resolved_ground = pulled
+	_hint = ""
+	_land_success(saved_result)
+	var feet := Iso.project(pulled, _current_elevation())
+	fx.dust(feet, 1.15)
+	fx.popup(Loc.t("ledge.saved"), feet + Vector2(0.0, -88.0), Pal.AMBER, 32)
+	camera.pulse(0.95)
+	Audio.haptic("perfect")
 
 
 func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
 	_pending_press = false
+	fx.set_charge_ring(false)
 	state = State.FALLING
 	state_time = 0.0
 	_fall_t = 0.0
@@ -1047,12 +1097,17 @@ func _process(delta: float) -> void:
 				else:
 					_enter_idle()
 		State.TEETER:
-			# Wobble on the rim, then slip off.
+			# Wobble on the rim, then slip off (unless the player taps to grab!).
 			var wob := sin(state_time * 19.0) * 0.085 * clampf(1.0 - state_time / 1.6, 0.2, 1.0)
 			cat.rotation = wob * cat.facing
-			cat.position = Iso.project(_teeter_ground, _flight_to_elevation)
+			var rim_pos := Iso.project(_teeter_ground, _flight_to_elevation)
+			cat.position = rim_pos
+			if ledge_saves_left > 0:
+				fx.set_charge_ring(true, rim_pos, 1.0 - clampf(state_time / TEETER_TIME, 0.0, 1.0))
 			if state_time >= TEETER_TIME:
+				fx.set_charge_ring(false)
 				cat.rotation = 0.0
+				_hint = ""
 				_start_fall(_teeter_ground, _teeter_out, _teeter_out)
 		State.FALLING:
 			_update_falling(delta)
@@ -1070,11 +1125,29 @@ func _update_charge(delta: float) -> void:
 	_hold = charge_timer.tick(delta)
 	_charge_ratio = tuning.charge_ratio(_hold)
 	cat.set_charge(_charge_ratio)
+	# Subtle elevation aim lean: look slightly up toward tall towers, down toward low roofs.
+	var next := _next_roof()
+	if next != null:
+		var dz := next.elevation - _current_elevation()
+		var aim_tilt := clampf(dz * 0.09, -0.11, 0.13) * _charge_ratio
+		cat.rotation = -aim_tilt * cat.facing
 	fx.set_charge_ring(true, Iso.project(current_ground, _current_elevation()), _charge_ratio)
 	Audio.update_charge(_charge_ratio)
 	if _charge_ratio >= 0.999 and not _full_announced:
 		_full_announced = true
 		Audio.haptic("charge_full")
+
+
+func _update_passed_roof_depth() -> void:
+	var cur_z := _current_elevation()
+	for r: Rooftop in rooftops:
+		if not is_instance_valid(r) or r.geometry == null:
+			continue
+		if r.geometry.step_index < index:
+			var tall_behind := r.geometry.elevation > cur_z + 0.35
+			r.modulate = Color(0.88, 0.88, 0.94, 0.86 if tall_behind else 0.95)
+		else:
+			r.modulate = Color.WHITE
 
 
 func _enter_idle() -> void:

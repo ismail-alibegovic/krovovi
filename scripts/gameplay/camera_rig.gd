@@ -9,9 +9,9 @@ extends RefCounted
 const SIDE_MARGIN := 40.0
 const MIN_ZOOM := 0.52
 const FIT_MARGIN := 28.0
-const MAX_ZOOM := 1.14
-const FOCUS_RATE := 3.6
-const ZOOM_RATE := 3.0
+const MAX_ZOOM := 0.88
+const FOCUS_RATE := 4.2
+const ZOOM_RATE := 3.4
 const ARC_HEADROOM := 96.0
 
 var view_size := Vector2(720.0, 1280.0)

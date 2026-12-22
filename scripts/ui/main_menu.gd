@@ -1,9 +1,9 @@
 class_name MainMenu
 extends Control
-## Title screen: the KROVOVI wordmark over the living dusk city, the black cat
-## resting on a terracotta rooftop, Endless and Journey, personal best, and
-## compact sound and language settings. Classic and Bonus live in the Journey
-## chapter screen.
+## Redesigned 2D title screen: compact top utility bar (city atmosphere, coin
+## wallet, quick audio/language controls), dramatic KROVOVI title crest,
+## unobstructed moonlight rooftop showcase with the resting cat, hero Play
+## actions (Endless & Journey), and a clean 4-tile bottom navigation dock.
 
 signal journey_pressed
 signal endless_pressed
@@ -14,34 +14,41 @@ signal daily_gift_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
+var _stage_aura: StageAura
 var _stage: Node2D
 var _roof: Rooftop
 var _cat: Cat
 
+var _city_pill: CityPill
 var _overline: Label
+var _wallet_chip: WalletChip
+var _music_btn: SoftButton
+var _sfx_btn: SoftButton
+var _lang_btn: SoftButton
+
 var _wordmark_font: Font
 var _wordmark: Label
+var _crest_divider: CrestDivider
 var _subtitle: Label
 var _best_chip: BestChip
+
+## Primary hero actions.
+var _endless_btn: SoftButton
 ## The Journey button (it took the Classic button's place).
 var _play_btn: SoftButton
-var _endless_btn: SoftButton
-## One quiet line under Journey: "Sarajevo · 4 / 15 stars".
+## One quiet line under Journey: "0 / 180 stars · 0 / 60 levels".
 var _journey_note: Label
+
+## Bottom 4-tile navigation dock.
+var _dock: NavDock
 var _collection_btn: SoftButton
 var _challenge_btn: SoftButton
 var _shop_btn: SoftButton
 var _gift_btn: SoftButton
+
 var safe_top := 52.0
 var safe_bottom := 36.0
-var _panel: MenuPanel
-var _settings: SettingsPanel
 var _t: float = 0.0
-
-const TOP_TITLE := 92.0
-const BOTTOM_MARGIN := 24.0
-const PANEL_SIZE := Vector2(372.0, 196.0)
-const JOURNEY_SIZE := Vector2(404.0, 72.0)
 
 
 func _ready() -> void:
@@ -51,12 +58,17 @@ func _ready() -> void:
 	_build_ui()
 	Loc.language_changed.connect(_on_language_changed)
 	Save.best_changed.connect(_on_best_changed)
+	Save.setting_changed.connect(_on_setting_changed)
 	resized.connect(_layout)
 	refresh()
 	_layout()
 
 
 func _build_stage() -> void:
+	_stage_aura = StageAura.new()
+	_stage_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_stage_aura)
+
 	_stage = Node2D.new()
 	_stage.name = "Stage"
 	add_child(_stage)
@@ -73,81 +85,111 @@ func _build_stage() -> void:
 	_stage.add_child(_cat)
 	_cat.position = Iso.project(geo.landing_center) + Vector2(2.0, -2.0)
 	# The resting cat looks out over the old town, toward the setting sun.
-	_cat.facing = 1.0
+	_cat.snap_facing(1.0)
 
 
 func _build_ui() -> void:
-	_overline = Typo.label("SARAJEVO · DUSK", Typo.with_spacing(Typo.ui_medium(), 5.0), 21, Pal.with_alpha(Pal.AMBER, 0.95), HORIZONTAL_ALIGNMENT_CENTER, false)
-	add_child(_overline)
+	# --- Top utility bar ---------------------------------------------------
+	_city_pill = CityPill.new()
+	_city_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_city_pill)
+	_overline = Typo.label("SARAJEVO · DUSK", Typo.with_spacing(Typo.ui_semibold(), 3.0), 17, Pal.with_alpha(Pal.AMBER, 0.96), HORIZONTAL_ALIGNMENT_CENTER, false)
+	_city_pill.add_child(_overline)
 
-	_wordmark_font = Typo.with_spacing(Typo.wordmark(), 4.0)
-	_wordmark = Typo.label("KROVOVI", _wordmark_font, 128, Pal.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	_wordmark.add_theme_color_override("font_shadow_color", Pal.with_alpha(Pal.DEEP_NAVY, 0.5))
-	_wordmark.add_theme_constant_override("shadow_offset_y", 6)
-	_wordmark.add_theme_constant_override("shadow_outline_size", 22)
+	_wallet_chip = WalletChip.new()
+	_wallet_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_wallet_chip)
+
+	_music_btn = SoftButton.new()
+	_music_btn.name = "MusicToggle"
+	_music_btn.kind = SoftButton.Kind.ICON
+	_music_btn.icon_name = "music"
+	_music_btn.custom_minimum_size = Vector2(52, 52)
+	_music_btn.pressed.connect(func() -> void: Save.set_value("music_on", not bool(Save.get_value("music_on"))))
+	add_child(_music_btn)
+
+	_sfx_btn = SoftButton.new()
+	_sfx_btn.name = "SfxToggle"
+	_sfx_btn.kind = SoftButton.Kind.ICON
+	_sfx_btn.icon_name = "sfx"
+	_sfx_btn.custom_minimum_size = Vector2(52, 52)
+	_sfx_btn.pressed.connect(func() -> void: Save.set_value("sfx_on", not bool(Save.get_value("sfx_on"))))
+	add_child(_sfx_btn)
+
+	_lang_btn = SoftButton.new()
+	_lang_btn.name = "LangToggle"
+	_lang_btn.kind = SoftButton.Kind.SECONDARY
+	_lang_btn.font_size = 19
+	_lang_btn.custom_minimum_size = Vector2(66, 48)
+	_lang_btn.pressed.connect(func() -> void: Loc.toggle_language())
+	add_child(_lang_btn)
+
+	# --- Title crest -------------------------------------------------------
+	_wordmark_font = Typo.with_spacing(Typo.wordmark(), 4.5)
+	_wordmark = Typo.label("KROVOVI", _wordmark_font, 126, Pal.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_wordmark.add_theme_color_override("font_shadow_color", Pal.with_alpha(Pal.DEEP_NAVY, 0.62))
+	_wordmark.add_theme_constant_override("shadow_offset_y", 7)
+	_wordmark.add_theme_constant_override("shadow_outline_size", 24)
 	add_child(_wordmark)
 
-	_subtitle = Typo.label("ROOFTOPS", Typo.with_spacing(Typo.ui_medium(), 11.0), 25, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
-	add_child(_subtitle)
+	_crest_divider = CrestDivider.new()
+	_crest_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_crest_divider)
 
-	_collection_btn = SoftButton.new()
-	_collection_btn.name = "Collection"
-	_collection_btn.custom_minimum_size = Vector2(210, 56)
-	_collection_btn.kind = SoftButton.Kind.SECONDARY
-	_collection_btn.font_size = 22
-	_collection_btn.pressed.connect(func(): collection_pressed.emit())
-	add_child(_collection_btn)
-	_challenge_btn = SoftButton.new()
-	_challenge_btn.name = "Challenges"
-	_challenge_btn.custom_minimum_size = Vector2(210, 56)
-	_challenge_btn.kind = SoftButton.Kind.SECONDARY
-	_challenge_btn.font_size = 22
-	_challenge_btn.pressed.connect(func(): challenges_pressed.emit())
-	add_child(_challenge_btn)
-	_shop_btn = SoftButton.new()
-	_shop_btn.name = "Shop"
-	_shop_btn.custom_minimum_size = Vector2(210, 52)
-	_shop_btn.kind = SoftButton.Kind.SECONDARY
-	_shop_btn.font_size = 21
-	_shop_btn.pressed.connect(func(): shop_pressed.emit())
-	add_child(_shop_btn)
-	_gift_btn = SoftButton.new()
-	_gift_btn.name = "DailyGift"
-	_gift_btn.custom_minimum_size = Vector2(210, 52)
-	_gift_btn.kind = SoftButton.Kind.SECONDARY
-	_gift_btn.font_size = 21
-	_gift_btn.pressed.connect(func(): daily_gift_pressed.emit())
-	add_child(_gift_btn)
+	_subtitle = Typo.label("ROOFTOPS", Typo.with_spacing(Typo.ui_medium(), 10.0), 22, Pal.with_alpha(Pal.CREAM, 0.90), HORIZONTAL_ALIGNMENT_CENTER, true)
+	add_child(_subtitle)
 
 	_best_chip = BestChip.new()
 	_best_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_best_chip)
 
+	# --- Hero Play actions -------------------------------------------------
 	_endless_btn = SoftButton.new()
 	_endless_btn.name = "Endless"
 	_endless_btn.kind = SoftButton.Kind.PRIMARY
-	_endless_btn.font_size = 30
+	_endless_btn.lead_icon = "play"
+	_endless_btn.font_size = 31
+	_endless_btn.corner_radius_override = 24
 	_endless_btn.sound = "ui_confirm"
 	_endless_btn.pressed.connect(func() -> void: endless_pressed.emit())
 	add_child(_endless_btn)
+
 	_play_btn = SoftButton.new()
 	_play_btn.name = "Journey"
 	_play_btn.kind = SoftButton.Kind.SECONDARY
-	_play_btn.font_size = 35
+	_play_btn.lead_icon = "compass"
+	_play_btn.font_size = 29
+	_play_btn.corner_radius_override = 24
 	_play_btn.sound = "ui_confirm"
-	_play_btn.custom_minimum_size = JOURNEY_SIZE
-	_play_btn.tooltip_text = Loc.t("a11y.journey")
 	_play_btn.pressed.connect(func() -> void: journey_pressed.emit())
 	add_child(_play_btn)
-	_journey_note = Typo.label("", Typo.ui_medium(), 19, Pal.with_alpha(Pal.CREAM, 0.79), HORIZONTAL_ALIGNMENT_CENTER, true)
+
+	_journey_note = Typo.label("", Typo.ui_medium(), 18, Pal.with_alpha(Pal.CREAM, 0.78), HORIZONTAL_ALIGNMENT_CENTER, true)
 	add_child(_journey_note)
 
-	_panel = MenuPanel.new()
-	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_panel)
-	_settings = SettingsPanel.new()
-	_settings.setup(["music_on", "sfx_on", "language"])
-	_panel.add_child(_settings)
+	# --- Bottom 4-tile navigation dock -------------------------------------
+	_dock = NavDock.new()
+	_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dock)
+
+	_collection_btn = _make_dock_tile("Collection", "bag", func(): collection_pressed.emit())
+	_challenge_btn = _make_dock_tile("Challenges", "trophy", func(): challenges_pressed.emit())
+	_shop_btn = _make_dock_tile("Shop", "shop", func(): shop_pressed.emit())
+	_gift_btn = _make_dock_tile("DailyGift", "gift", func(): daily_gift_pressed.emit())
+
+
+func _make_dock_tile(btn_name: String, icon: String, callback: Callable) -> SoftButton:
+	var b := SoftButton.new()
+	b.name = btn_name
+	b.kind = SoftButton.Kind.SECONDARY
+	b.tile_mode = true
+	b.lead_icon = icon
+	b.font_size = 18
+	b.corner_radius_override = 18
+	b.custom_minimum_size = Vector2(64, 64)
+	b.pressed.connect(callback)
+	_dock.add_child(b)
+	return b
 
 
 ## Drop keyboard focus before the menu is hidden so Space (the jump key) can
@@ -160,7 +202,18 @@ func release_menu_focus() -> void:
 
 func refresh() -> void:
 	_overline.text = Loc.t("collection.item." + Collection.selected("city")).to_upper() + " · " + Loc.t("collection.dusk")
-	_collection_btn.text = Loc.t("collection.menu", [Collection.balance()])
+	_wallet_chip.coins = Collection.balance()
+	_wallet_chip.queue_redraw()
+	var music_on := bool(Save.get_value("music_on"))
+	var sfx_on := bool(Save.get_value("sfx_on"))
+	_music_btn.icon_name = "music" if music_on else "music_off"
+	_music_btn.tooltip_text = Loc.t("a11y.music")
+	_sfx_btn.icon_name = "sfx" if sfx_on else "sfx_off"
+	_sfx_btn.tooltip_text = Loc.t("a11y.effects")
+	_lang_btn.text = Loc.t("lang." + Loc.language)
+	_lang_btn.tooltip_text = Loc.t("a11y.language")
+
+	_collection_btn.text = Loc.t("collection.heading")
 	_challenge_btn.text = Loc.t("challenge.menu")
 	_shop_btn.text = Loc.t("shop.menu")
 	_shop_btn.visible = Monetization.shop_enabled()
@@ -168,6 +221,8 @@ func refresh() -> void:
 	var can_claim := bool(gift_st.can_claim)
 	_gift_btn.text = Loc.t("daily_gift.menu_ready" if can_claim else "daily_gift.menu")
 	_gift_btn.kind = SoftButton.Kind.ON if can_claim else SoftButton.Kind.SECONDARY
+	_gift_btn.badge_dot = can_claim
+
 	_cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
 	_roof.def = CollectionCatalog.dress_roof(_roof.geometry.def, Collection.selected("city"))
 	_roof.queue_redraw()
@@ -193,13 +248,19 @@ func _on_best_changed(_best: int) -> void:
 	_best_chip.queue_redraw()
 
 
+func _on_setting_changed(_key: String, _value: Variant) -> void:
+	refresh()
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
-	# Gentle breathing of the wordmark shadow so the title feels alive.
 	if _wordmark != null:
 		_wordmark.modulate = Color(1, 1, 1, 0.96 + 0.04 * sin(_t * 1.1))
+	if _stage_aura != null:
+		_stage_aura.time = _t
+		_stage_aura.queue_redraw()
 
 
 func _layout() -> void:
@@ -208,64 +269,177 @@ func _layout() -> void:
 	if w < 10.0 or h < 10.0 or _wordmark == null:
 		return
 	var cx := w * 0.5
-	var top := maxf(TOP_TITLE, safe_top + 20.0)
-	_overline.position = Vector2(0, top)
-	_overline.size = Vector2(w, 28)
-	var wm_h := 148.0
-	# Fit the wordmark to the screen width (it stays on one line on every phone).
-	var max_wm_w := w - 44.0
-	var wm_size := 128
+	var pad := clampf(w * 0.045, 18.0, 32.0)
+	var top_bar_y := maxf(24.0, safe_top - 10.0)
+
+	# --- Top Utility Bar ---------------------------------------------------
+	var btn_sz := 48.0
+	var lang_w := 60.0
+	var right_x := w - pad
+	_lang_btn.size = Vector2(lang_w, btn_sz)
+	_lang_btn.position = Vector2(right_x - lang_w, top_bar_y)
+	right_x -= lang_w + 6.0
+	_sfx_btn.size = Vector2(btn_sz, btn_sz)
+	_sfx_btn.position = Vector2(right_x - btn_sz, top_bar_y)
+	right_x -= btn_sz + 4.0
+	_music_btn.size = Vector2(btn_sz, btn_sz)
+	_music_btn.position = Vector2(right_x - btn_sz, top_bar_y)
+	right_x -= btn_sz + 8.0
+
+	var wallet_w := 102.0
+	_wallet_chip.size = Vector2(wallet_w, 42.0)
+	_wallet_chip.position = Vector2(right_x - wallet_w, top_bar_y + 3.0)
+	var left_avail := maxf(130.0, _wallet_chip.position.x - pad - 10.0)
+	var city_w := minf(left_avail, 250.0)
+	_city_pill.size = Vector2(city_w, 40.0)
+	_city_pill.position = Vector2(pad, top_bar_y + 4.0)
+	_overline.position = Vector2(12.0, 0.0)
+	_overline.size = Vector2(city_w - 20.0, 40.0)
+	_overline.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	# --- Title Crest -------------------------------------------------------
+	var title_top := top_bar_y + 62.0
+	var max_wm_w := w - pad * 2.0
+	var wm_size := 126
 	var measured := _wordmark_font.get_string_size("KROVOVI", HORIZONTAL_ALIGNMENT_LEFT, -1, wm_size).x
 	if measured > max_wm_w:
 		wm_size = int(floor(float(wm_size) * max_wm_w / measured))
 	if _wordmark.get_theme_font_size("font_size") != wm_size:
 		_wordmark.add_theme_font_size_override("font_size", wm_size)
-	_wordmark.position = Vector2(0, top + 18.0)
+	var wm_h := float(wm_size) * 1.12
+	_wordmark.position = Vector2(0, title_top)
 	_wordmark.size = Vector2(w, wm_h)
-	_subtitle.position = Vector2(0, top + 172.0)
-	_subtitle.size = Vector2(w, 34)
-	var chip_size := Vector2(318, 50)
+
+	var sub_y := title_top + wm_h + 2.0
+	_subtitle.position = Vector2(0, sub_y)
+	_subtitle.size = Vector2(w, 30.0)
+	_crest_divider.position = Vector2(pad, sub_y)
+	_crest_divider.size = Vector2(w - pad * 2.0, 30.0)
+	_crest_divider.gap_half = maxf(88.0, _subtitle.get_minimum_size().x * 0.56)
+	_crest_divider.queue_redraw()
+
+	var chip_size := Vector2(minf(300.0, w - pad * 2.0), 44.0)
 	_best_chip.size = chip_size
-	_best_chip.position = Vector2(cx - chip_size.x * 0.5, top + 216.0)
-	var small_button_width := clampf((w - 54.0) * 0.5, 124.0, 210.0)
-	_collection_btn.custom_minimum_size.x = small_button_width
-	_challenge_btn.custom_minimum_size.x = small_button_width
-	_collection_btn.size = Vector2(small_button_width, 54)
-	_collection_btn.position = Vector2(cx - small_button_width - 5.0, top + 272.0)
-	_challenge_btn.size = Vector2(small_button_width, 54)
-	_challenge_btn.position = Vector2(cx + 5.0, top + 272.0)
-	_shop_btn.custom_minimum_size.x = small_button_width
-	_gift_btn.custom_minimum_size.x = small_button_width
-	_shop_btn.size = Vector2(small_button_width, 50)
-	_gift_btn.size = Vector2(small_button_width, 50)
+	_best_chip.position = Vector2(cx - chip_size.x * 0.5, sub_y + 38.0)
+
+	# --- Bottom Navigation Dock --------------------------------------------
+	var bottom_pad := maxf(20.0, safe_bottom - 8.0)
+	var dock_w := minf(w - pad * 2.0, 620.0)
+	var dock_h := 94.0
+	var dock_y := h - bottom_pad - dock_h
+	_dock.position = Vector2(cx - dock_w * 0.5, dock_y)
+	_dock.size = Vector2(dock_w, dock_h)
+
+	var tiles: Array[SoftButton] = [_collection_btn, _challenge_btn]
 	if _shop_btn.visible:
-		_shop_btn.position = Vector2(cx - small_button_width - 5.0, top + 330.0)
-		_gift_btn.position = Vector2(cx + 5.0, top + 330.0)
-	else:
-		_gift_btn.position = Vector2(cx - small_button_width * 0.5, top + 330.0)
+		tiles.append(_shop_btn)
+	tiles.append(_gift_btn)
+	var inner_pad := 8.0
+	var tile_gap := 6.0
+	var tile_w := (dock_w - inner_pad * 2.0 - tile_gap * float(tiles.size() - 1)) / float(tiles.size())
+	var tile_h := dock_h - inner_pad * 2.0
+	var tile_fs := 14 if tile_w < 120.0 else (16 if tile_w < 145.0 else 18)
+	for i in tiles.size():
+		var b := tiles[i]
+		b.font_size = tile_fs
+		b.custom_minimum_size = Vector2(tile_w, tile_h)
+		b.position = Vector2(inner_pad + float(i) * (tile_w + tile_gap), inner_pad)
+		b.size = Vector2(tile_w, tile_h)
 
-	# Bottom block: Play, then the settings panel.
-	var panel_pos := Vector2(cx - PANEL_SIZE.x * 0.5, h - maxf(BOTTOM_MARGIN, safe_bottom - 12.0) - PANEL_SIZE.y)
-	_panel.position = panel_pos
-	_panel.size = PANEL_SIZE
-	_settings.position = Vector2(18, 12)
-	_settings.size = PANEL_SIZE - Vector2(36, 24)
-	_journey_note.size = Vector2(w - 32.0, 30.0)
-	_journey_note.position = Vector2(16.0, panel_pos.y - 37.0)
-	_play_btn.size = JOURNEY_SIZE
-	_play_btn.position = Vector2(cx - JOURNEY_SIZE.x * 0.5, _journey_note.position.y - 80.0)
-	_endless_btn.size = Vector2(404, 76)
-	_endless_btn.position = Vector2(cx - 202.0, _play_btn.position.y - 88.0)
+	# --- Hero Play Actions (above the dock) --------------------------------
+	var hero_w := minf(w - pad * 2.0, 440.0)
+	_journey_note.size = Vector2(w - 32.0, 26.0)
+	_journey_note.position = Vector2(16.0, dock_y - 34.0)
 
-	# Keep the showcase roof clear of the compact route control.
-	var title_bottom := top + 382.0
-	var stage_y := (title_bottom + _endless_btn.position.y) * 0.5 + 24.0
+	_play_btn.size = Vector2(hero_w, 72.0)
+	_play_btn.position = Vector2(cx - hero_w * 0.5, _journey_note.position.y - 76.0)
+
+	_endless_btn.size = Vector2(hero_w, 78.0)
+	_endless_btn.position = Vector2(cx - hero_w * 0.5, _play_btn.position.y - 88.0)
+
+	# --- Center 2D Rooftop Hero Stage --------------------------------------
+	var stage_top := _best_chip.position.y + _best_chip.size.y + 8.0
+	var stage_bot := _endless_btn.position.y - 8.0
+	var stage_y := (stage_top + stage_bot) * 0.5 + 18.0
 	_stage.position = Vector2(cx, stage_y)
-	var s := clampf((w - 64.0) / 480.0, 0.78, 1.08)
+	var avail_stage_h := maxf(180.0, stage_bot - stage_top)
+	var s := clampf(minf((w - 56.0) / 440.0, avail_stage_h / 260.0), 0.78, 1.18)
 	_stage.scale = Vector2(s, s)
+	_stage_aura.position = Vector2.ZERO
+	_stage_aura.size = size
+	_stage_aura.center = Vector2(cx, stage_y - 26.0 * s)
+	_stage_aura.radius = 158.0 * s
 
 
 # ---------------------------------------------------------------------------
+class StageAura:
+	extends Control
+	var center := Vector2(360, 560)
+	var radius := 160.0
+	var time := 0.0
+
+	func _draw() -> void:
+		# Soft warm lantern-moon halo behind the resting cat & rooftop.
+		for i in 5:
+			var f := float(i + 1) / 5.0
+			var r := radius * (0.45 + f * 0.78)
+			var a := (1.0 - f) * 0.075
+			draw_circle(center, r, Pal.with_alpha(Pal.AMBER, a))
+		# Gentle floating dusk fireflies around the rooftop stage.
+		for k in 9:
+			var seed_a := float(k) * 1.37
+			var px := center.x + sin(time * (0.42 + float(k % 3) * 0.14) + seed_a) * radius * (0.55 + float(k % 4) * 0.16)
+			var py := center.y + cos(time * (0.35 + float(k % 2) * 0.16) + seed_a * 1.4) * radius * 0.55
+			var tw := 0.35 + 0.65 * (0.5 + 0.5 * sin(time * 2.2 + seed_a * 2.1))
+			draw_circle(Vector2(px, py), 5.0, Pal.with_alpha(Pal.AMBER, 0.14 * tw))
+			draw_circle(Vector2(px, py), 2.1, Pal.with_alpha(Pal.CREAM, 0.75 * tw))
+
+
+class CityPill:
+	extends Control
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		UiDraw.round_rect(self, r, int(size.y * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.72), Pal.with_alpha(Pal.AMBER, 0.32), 1)
+		# Warm lantern dot on the left.
+		draw_circle(Vector2(16.0, size.y * 0.5), 5.0, Pal.with_alpha(Pal.AMBER, 0.28))
+		draw_circle(Vector2(16.0, size.y * 0.5), 2.6, Pal.AMBER)
+
+
+class WalletChip:
+	extends Control
+	var coins: int = 0
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		UiDraw.round_rect(self, r, int(size.y * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.78), Pal.with_alpha(Pal.AMBER, 0.45), 1)
+		var cc := Vector2(20.0, size.y * 0.5)
+		draw_circle(cc, 9.5, Pal.AMBER)
+		draw_circle(cc, 6.2, Pal.mix(Pal.AMBER, Pal.CREAM, 0.38))
+		draw_circle(cc, 3.0, Pal.AMBER.darkened(0.18))
+		var f: Font = Typo.ui_semibold()
+		var txt := str(coins)
+		var base := Typo.baseline(f, 20, size.y)
+		draw_string(f, Vector2(36.0, base), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - 44.0, 20, Pal.CREAM)
+
+
+class CrestDivider:
+	extends Control
+	var gap_half := 92.0
+
+	func _draw() -> void:
+		var cy := size.y * 0.5
+		var cx := size.x * 0.5
+		var left_end := cx - gap_half
+		var right_start := cx + gap_half
+		if left_end > 24.0:
+			draw_line(Vector2(20.0, cy), Vector2(left_end, cy), Pal.with_alpha(Pal.AMBER, 0.45), 1.5, true)
+			UiDraw.diamond(self, Vector2(left_end + 6.0, cy), 4.0, Pal.with_alpha(Pal.AMBER, 0.85))
+		if right_start < size.x - 24.0:
+			draw_line(Vector2(right_start, cy), Vector2(size.x - 20.0, cy), Pal.with_alpha(Pal.AMBER, 0.45), 1.5, true)
+			UiDraw.diamond(self, Vector2(right_start - 6.0, cy), 4.0, Pal.with_alpha(Pal.AMBER, 0.85))
+
+
 class BestChip:
 	extends Control
 	var value: int = 0
@@ -274,26 +448,27 @@ class BestChip:
 	func _draw() -> void:
 		var h := size.y
 		var r := Rect2(Vector2.ZERO, size)
-		UiDraw.soft_shadow(self, r.grow(-4.0), int(h * 0.5), Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.35), 8.0, 2)
-		UiDraw.round_rect(self, r, int(h * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.66), Pal.with_alpha(Pal.AMBER, 0.34), 1)
+		UiDraw.soft_shadow(self, r.grow(-4.0), int(h * 0.5), Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.38), 8.0, 2)
+		UiDraw.round_rect(self, r, int(h * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.72), Pal.with_alpha(Pal.AMBER, 0.38), 1)
 		var f_cap: Font = Typo.with_spacing(Typo.ui_medium(), 2.0)
 		var f_num: Font = Typo.ui_semibold()
-		var cap_size := f_cap.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
+		var cap_size := f_cap.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
 		var num_text := str(value) if value > 0 else "—"
-		var num_size := f_num.get_string_size(num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
-		var total := 22.0 + 12.0 + cap_size.x + 14.0 + num_size.x
+		var num_size := f_num.get_string_size(num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25)
+		var total := 20.0 + 10.0 + cap_size.x + 12.0 + num_size.x
 		var x := (size.x - total) * 0.5
-		UiDraw.star(self, Vector2(x + 9.0, h * 0.5), 9.5, Pal.AMBER)
-		var base_cap := Typo.baseline(f_cap, 19, h) - 1.0
-		draw_string(f_cap, Vector2(x + 26.0, base_cap), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Pal.with_alpha(Pal.CREAM, 0.72))
-		var base_num := Typo.baseline(f_num, 28, h)
-		draw_string(f_num, Vector2(x + 26.0 + cap_size.x + 14.0, base_num), num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.AMBER if value > 0 else Pal.with_alpha(Pal.CREAM, 0.6))
+		UiDraw.star(self, Vector2(x + 8.0, h * 0.5), 8.5, Pal.AMBER)
+		var base_cap := Typo.baseline(f_cap, 17, h) - 1.0
+		draw_string(f_cap, Vector2(x + 24.0, base_cap), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Pal.with_alpha(Pal.CREAM, 0.74))
+		var base_num := Typo.baseline(f_num, 25, h)
+		draw_string(f_num, Vector2(x + 24.0 + cap_size.x + 12.0, base_num), num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Pal.AMBER if value > 0 else Pal.with_alpha(Pal.CREAM, 0.6))
 
 
-class MenuPanel:
+class NavDock:
 	extends Control
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		UiDraw.round_rect(self, r, 30, Pal.with_alpha(Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.3), 0.62), Pal.with_alpha(Pal.CREAM, 0.11), 1)
-		draw_line(Vector2(30, 2), Vector2(size.x - 30, 2), Pal.with_alpha(Pal.CREAM, 0.12), 1.5, true)
+		UiDraw.soft_shadow(self, r.grow(-4.0), 26, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.55), 14.0, 3)
+		UiDraw.round_rect(self, r, 26, Pal.with_alpha(Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.35), 0.76), Pal.with_alpha(Pal.CREAM, 0.16), 1)
+		draw_line(Vector2(28, 2), Vector2(size.x - 28, 2), Pal.with_alpha(Pal.AMBER, 0.24), 1.5, true)

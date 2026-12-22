@@ -589,5 +589,7 @@
 	"shop.sku.coins_medium.name": "Lantern of 550 Coins",
 	"shop.sku.coins_medium.desc": "550 coins (+22% extra) for your rooftop collection.",
 	"shop.sku.coins_large.name": "Treasury of 1,500 Coins",
-	"shop.sku.coins_large.desc": "1,500 coins (+50% extra) — unlock everything you desire."
+	"shop.sku.coins_large.desc": "1,500 coins (+50% extra) — unlock everything you desire.",
+	"ledge.tap_prompt": "TAP TO GRAB!",
+	"ledge.saved": "PAW SAVE!"
 }

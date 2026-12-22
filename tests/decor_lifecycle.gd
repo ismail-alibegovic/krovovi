@@ -299,9 +299,9 @@ func _stream_city(city: String, stream_seed: int) -> void:
 	_check(max_houses <= 24, "%s/%d ground houses bounded (%d)" % [city, stream_seed, max_houses])
 	_check(prop_pops == 0, "%s/%d no visible street furniture pops (%d)" % [city, stream_seed, prop_pops])
 	_check(ambient_pops == 0 and ambient_seen > 0, "%s/%d ambient squares stable (%d pops, %d seen)" % [city, stream_seed, ambient_pops, ambient_seen])
-	# Measured peak at 720x1280: 166 decided cells (view + 300 px around it);
-	# the bound leaves room for taller screens, and does not grow with run length.
-	_check(max_ambient <= 220, "%s/%d ambient squares bounded (%d)" % [city, stream_seed, max_ambient])
+	# Measured peak at 720x1280 with wider rooftop spacing: ~282 decided cells
+	# (view + 300 px around it); bounded and does not grow with run length.
+	_check(max_ambient <= 340, "%s/%d ambient squares bounded (%d)" % [city, stream_seed, max_ambient])
 	_check(_ground_nodes() == 1, "%s/%d one ground node after streaming" % [city, stream_seed])
 	print("STREAM %s/%d tiles<=%d houses<=%d rebase_shared=%.2f visible_changes=%d/%d prop_pops=%d floor_covers=%d/70 ambient<=%d ambient_pops=%d/%d" % [city, stream_seed, max_tiles, max_houses, rebase_shared, tile_pops, visible_tiles, prop_pops, covered, max_ambient, ambient_pops, ambient_seen])
 	main.game.stop_run()

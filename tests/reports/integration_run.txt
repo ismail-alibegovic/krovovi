@@ -9,7 +9,7 @@ PASS  sfx_toggle_on
 PASS  sfx_toggle_off
 PASS  play_button_starts_run
 PASS  tutorial_shown_first_run
-PASS  rapid_tap_launches_short_jump state=2 dist=1.10
+PASS  rapid_tap_launches_short_jump state=2 dist=1.17
 PASS  short_jump_ends_in_game_over
 PASS  short_message_matches_failed_jump
 PASS  zero_roofs_on_first_failure
