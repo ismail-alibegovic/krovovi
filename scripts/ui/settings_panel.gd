@@ -67,6 +67,8 @@ func _label_key(key: String) -> String:
 			return "pause.haptics"
 		"reduced_motion":
 			return "settings.reduced_motion"
+		"v2_charge_guide":
+			return "v2.settings.charge_guide"
 		"language":
 			return "menu.language"
 	return key
@@ -95,6 +97,8 @@ func refresh() -> void:
 					btn.tooltip_text = Loc.t("a11y.haptics")
 				"reduced_motion":
 					btn.tooltip_text = Loc.t("a11y.reduced_motion")
+				"v2_charge_guide":
+					btn.tooltip_text = Loc.t("v2.a11y.charge_guide")
 
 
 func _on_toggle(key: String) -> void:

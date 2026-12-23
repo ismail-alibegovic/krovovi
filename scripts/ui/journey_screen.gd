@@ -9,6 +9,7 @@ signal play_level(level_id: String)
 signal classic_pressed
 signal bonus_pressed
 signal journal_pressed
+signal v2_pressed
 
 const PAPER := Color("141e30")
 const SHEET := Color("1a263b")
@@ -20,6 +21,7 @@ var sheet_collapsed := false
 
 var _back_btn: SoftButton
 var _journal_btn: SoftButton
+var _v2_btn: SoftButton
 var _heading: Label
 var _subheading: Label
 var _total: Label
@@ -160,6 +162,9 @@ func _build() -> void:
 	classic_row.add_child(_classic_btn)
 	_bonus_btn = _row_button("BonusRoute", "bonus")
 	classic_row.add_child(_bonus_btn)
+	_v2_btn = _row_button("V2Chapter", "v2")
+	_v2_btn.kind = SoftButton.Kind.ON
+	classic_row.add_child(_v2_btn)
 
 	_bonus_note = Typo.label("", Typo.ui_regular(), 15, Pal.with_alpha(UiTokens.INK_MUTED, 0.90))
 	_sheet_details.add_child(_bonus_note)
@@ -382,6 +387,8 @@ func _handle(id: String) -> void:
 		"bonus":
 			if Save.bonus_unlocked():
 				bonus_pressed.emit()
+		"v2":
+			v2_pressed.emit()
 
 
 func refresh_texts() -> void:
@@ -473,4 +480,7 @@ func refresh_texts() -> void:
 	_bonus_btn.text = Loc.t("menu.bonus")
 	_bonus_btn.tooltip_text = Loc.t("menu.bonus" if bonus_open else "menu.bonus_requirement")
 	_bonus_note.text = Loc.t("menu.bonus_record", [Save.best_score("bonus")]) if bonus_open else Loc.t("menu.bonus_requirement")
+	if _v2_btn != null:
+		_v2_btn.text = Loc.t("v2.journey_btn")
+		_v2_btn.tooltip_text = Loc.t("v2.chapter.title")
 	_layout()

@@ -16,6 +16,7 @@ builds/*.tmp
 # Generated Xcode project is machine/signing specific; regenerate from the preset
 builds/ios/
 /builds/ios-derived/
+/builds/web-v2-preview/
 /tests/screenshots/tmp/
 
 # Machine-specific signing team and device UDIDs (see tools/local-signing.cfg.example)

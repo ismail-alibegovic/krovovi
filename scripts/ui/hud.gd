@@ -25,6 +25,7 @@ var _tutorial_label: Label
 var _hint_label: Label
 ## Journey level strip (name, rooftop pips, star goals); hidden elsewhere.
 var journey: JourneyHud
+var v2_bar: V2HudBar
 
 var _t: float = 0.0
 var _score_pop: float = 0.0
@@ -70,16 +71,21 @@ func _ready() -> void:
 	_pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
 	add_child(_pause_btn)
 	_tutorial_label = Typo.label("", Typo.heading_soft(), 46, Pal.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tutorial_label.add_theme_constant_override("shadow_outline_size", 12)
 	_tutorial_label.modulate.a = 0.0
 	add_child(_tutorial_label)
-	_hint_label = Typo.label("", Typo.ui_medium(), 24, Pal.with_alpha(Pal.CREAM, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_hint_label = Typo.label("", Typo.ui_medium(), 22, Pal.with_alpha(Pal.CREAM, 0.88), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.modulate.a = 0.0
 	add_child(_hint_label)
 	journey = JourneyHud.new()
 	journey.name = "JourneyHud"
 	add_child(journey)
 	journey.goal_reached.connect(func(_k: int) -> void: Audio.play_sfx("ui_confirm", 0.0, -5.0, 1.32))
+	v2_bar = V2HudBar.new()
+	v2_bar.name = "V2HudBar"
+	add_child(v2_bar)
 	Loc.language_changed.connect(_on_language_changed)
 	resized.connect(_layout)
 	refresh_texts()
@@ -128,10 +134,10 @@ func _layout() -> void:
 	_progress_label.size = Vector2(220, 32)
 	_rank_label.position = Vector2((w-260.0)*0.5,safe_top+35.0)
 	_rank_label.size = Vector2(260,26)
-	_tutorial_label.position = Vector2(0, h - safe_bottom - 176)
-	_tutorial_label.size = Vector2(w, 62)
-	_hint_label.position = Vector2(0, h - safe_bottom - 100)
-	_hint_label.size = Vector2(w, 36)
+	_tutorial_label.position = Vector2(28, h - safe_bottom - 176)
+	_tutorial_label.size = Vector2(w - 56, 76)
+	_hint_label.position = Vector2(24, h - safe_bottom - 110)
+	_hint_label.size = Vector2(w - 48, 52)
 	journey.position = Vector2((w - 380.0) * 0.5, safe_top - 4.0)
 	journey.size = Vector2(380.0, 100.0)
 
@@ -147,6 +153,8 @@ func reset() -> void:
 	_score_value.modulate = Color(1, 1, 1, 1)
 	_tutorial_on = false
 	_hint_text = ""
+	if v2_bar != null:
+		v2_bar.clear_v2()
 	queue_redraw()
 
 
@@ -160,7 +168,20 @@ func set_score(value: int, pop: bool = false) -> void:
 ## plain rooftop counter back).
 func set_journey(level: JourneyLevel) -> void:
 	journey.setup(level)
-	_progress_label.visible = level == null
+	_progress_label.visible = level == null and (v2_bar == null or not v2_bar.visible)
+
+
+func set_v2_state(snap: Dictionary) -> void:
+	if v2_bar == null:
+		return
+	var active := snap.get("level") != null
+	if active:
+		journey.setup(null)
+		v2_bar.update_state(snap, safe_top, safe_bottom)
+		_progress_label.visible = false
+	else:
+		v2_bar.clear_v2()
+		_progress_label.visible = not journey.visible
 
 
 func set_progress(jumps: int, total: int) -> void:
@@ -204,6 +225,7 @@ func set_tutorial(on: bool, text: String = "") -> void:
 	_tutorial_on = on
 	if text != "":
 		_tutorial_label.text = text
+		_tutorial_label.add_theme_font_size_override("font_size", 26 if text.length() > 22 else 46)
 
 
 func set_hint(text: String) -> void:

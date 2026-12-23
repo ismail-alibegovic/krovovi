@@ -12,6 +12,7 @@ signal challenges_pressed
 signal shop_pressed
 signal daily_gift_pressed
 signal settings_pressed
+signal v2_pressed
 
 const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
@@ -34,6 +35,7 @@ var _wordmark_font: Font
 var _wordmark: Label
 var _crest_divider: CrestDivider
 var _subtitle: Label
+var _v2_btn: SoftButton
 
 ## Primary Journey action (keeps _play_btn name & text contract).
 var _play_btn: SoftButton
@@ -168,6 +170,17 @@ func _build_ui() -> void:
 	_subtitle.z_index = 20
 	add_child(_subtitle)
 
+	_v2_btn = SoftButton.new()
+	_v2_btn.name = "Krovovi2Entry"
+	_v2_btn.kind = SoftButton.Kind.ON
+	_v2_btn.font_size = 16
+	_v2_btn.corner_radius_override = 18
+	_v2_btn.custom_minimum_size = Vector2(220, 38)
+	_v2_btn.sound = "ui_confirm"
+	_v2_btn.z_index = 20
+	_v2_btn.pressed.connect(func() -> void: v2_pressed.emit())
+	add_child(_v2_btn)
+
 	# --- Primary & secondary play actions ----------------------------------
 	_play_btn = SoftButton.new()
 	_play_btn.name = "Journey"
@@ -271,6 +284,10 @@ func refresh() -> void:
 		_roof_skirt.def = _roof.def
 		_roof_skirt.queue_redraw()
 	_subtitle.text = Loc.t("brand.subtitle")
+	if _v2_btn != null:
+		var v2 := Collection.v2()
+		_v2_btn.text = Loc.t("v2.menu.entry", [V2Book.total_stars(v2), V2Book.total_max_stars()])
+		_v2_btn.tooltip_text = Loc.t("v2.chapter.title")
 
 	_play_btn.text = Loc.t("menu.journey")
 	_play_btn.tooltip_text = Loc.t("a11y.journey")
@@ -415,6 +432,13 @@ func _layout() -> void:
 	_crest_divider.size = Vector2(w - (pad + 20.0) * 2.0, 26.0)
 	_crest_divider.gap_half = maxf(82.0, _subtitle.get_minimum_size().x * 0.58)
 	_crest_divider.queue_redraw()
+
+	if _v2_btn != null:
+		var v2_w := clampf(w - pad * 2.4, 240.0, 310.0)
+		var v2_h := 38.0
+		_v2_btn.custom_minimum_size = Vector2(v2_w, v2_h)
+		_v2_btn.size = Vector2(v2_w, v2_h)
+		_v2_btn.position = Vector2(cx - v2_w * 0.5, sub_y + 34.0)
 
 	# --- Bottom navigation dock --------------------------------------------
 	var bottom_pad := maxf(16.0, safe_bottom - 6.0)

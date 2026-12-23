@@ -37,6 +37,8 @@ var journey_screen: JourneyScreen
 var journey_result: JourneyResultScreen
 var journal_screen: JournalScreen
 var postcard_screen: PostcardScreen
+var v2_chapter_screen: V2ChapterScreen
+var v2_result_screen: V2ResultScreen
 var _next_ranked: Dictionary = {}
 var _share_result: Dictionary = {}
 var _friend_seed := -1
@@ -91,6 +93,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.visible = false
 	hud.pause_pressed.connect(_open_pause)
+	hud.v2_bar.branch_chosen.connect(func(use_alt: bool) -> void: game.set_v2_branch(use_alt))
 
 	menu = MENU_SCENE.instantiate() as MainMenu
 	menu.name = "MainMenu"
@@ -98,6 +101,7 @@ func _ready() -> void:
 	add_child(menu)
 	menu.journey_pressed.connect(_open_journey)
 	menu.endless_pressed.connect(_start_endless)
+	menu.v2_pressed.connect(_open_v2_chapter)
 	collection_screen = CollectionScreen.new()
 	collection_screen.name = "CollectionScreen"
 	collection_screen.z_index = PAGE_Z
@@ -137,6 +141,12 @@ func _ready() -> void:
 	journey_screen.play_level.connect(_start_journey)
 	journey_screen.classic_pressed.connect(_start_main)
 	journey_screen.bonus_pressed.connect(_start_bonus)
+	journey_screen.v2_pressed.connect(_open_v2_chapter)
+	v2_chapter_screen = V2ChapterScreen.new()
+	v2_chapter_screen.name = "V2ChapterScreen"
+	v2_chapter_screen.z_index = PAGE_Z + 1
+	add_child(v2_chapter_screen)
+	v2_chapter_screen.play_v2_level.connect(_start_v2)
 	journal_screen = JournalScreen.new()
 	journal_screen.name = "JournalScreen"
 	journal_screen.z_index = PAGE_Z + 1
@@ -178,6 +188,11 @@ func _ready() -> void:
 	journey_result.z_index = OVERLAY_Z
 	add_child(journey_result)
 	journey_result.action.connect(_on_journey_action)
+	v2_result_screen = V2ResultScreen.new()
+	v2_result_screen.name = "V2Result"
+	v2_result_screen.z_index = OVERLAY_Z
+	add_child(v2_result_screen)
+	v2_result_screen.action.connect(_on_v2_result_action)
 	ad_lab = MonetizationScreen.new()
 	ad_lab.name = "TestRewards"
 	ad_lab.z_index = OVERLAY_Z + 2
@@ -202,6 +217,7 @@ func _ready() -> void:
 	game.hints_changed.connect(_on_hints_changed)
 	game.run_ended.connect(_on_run_ended)
 	game.achievement_unlocked.connect(_on_achievement_unlocked)
+	game.v2_state_changed.connect(_on_v2_state_changed)
 	Monetization.rewarded.connect(_on_test_reward)
 
 	resized.connect(_layout)
@@ -241,7 +257,7 @@ func _layout() -> void:
 	hud.refresh_layout()
 	menu.safe_top = hud.safe_top
 	menu.safe_bottom = hud.safe_bottom
-	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, collection_screen, challenge_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, collection_screen, challenge_screen, v2_chapter_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
 		page.safe_top = hud.safe_top
 		page.safe_bottom = hud.safe_bottom
 		page._layout()
@@ -297,7 +313,7 @@ func _auto_pause() -> void:
 		return
 	if game == null or not game.is_running():
 		return
-	if pause_menu.is_open() or game_over.is_open() or completion.is_open() or journey_result.is_open():
+	if pause_menu.is_open() or game_over.is_open() or completion.is_open() or journey_result.is_open() or v2_result_screen.is_open():
 		return
 	_open_pause()
 
@@ -314,6 +330,20 @@ func _start_main() -> void:
 func _open_journey() -> void:
 	if not _busy:
 		journey_screen.show_screen()
+
+
+func _open_v2_chapter() -> void:
+	if not _busy:
+		v2_chapter_screen.show_chapter()
+
+
+func _start_v2(level_id: String, instant: bool = false) -> void:
+	var lv := V2Catalog.level(level_id)
+	if _busy or lv == null or not V2Book.is_unlocked(Collection.v2(), lv):
+		return
+	game.v2_level = lv
+	_route_id = "v2"
+	_start_run(instant)
 
 
 func _start_journey(level_id: String) -> void:
@@ -382,8 +412,10 @@ func _start_run(instant: bool = false) -> void:
 	game.visible = true
 	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
 	hud.set_journey(game.journey_level if game.route_id == "journey" else null)
-	if _route_id == "journey":
+	if _route_id in ["journey", "v2"]:
 		hud.set_best(game._best_at_start)
+	if _route_id == "v2":
+		hud.set_v2_state(game.v2_snapshot())
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
@@ -397,7 +429,7 @@ func _start_run(instant: bool = false) -> void:
 		_auto_pause()
 
 
-func _show_menu(open_journey: bool = false) -> void:
+func _show_menu(open_journey: bool = false, open_v2: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -417,7 +449,9 @@ func _show_menu(open_journey: bool = false) -> void:
 	menu.visible = true
 	_refresh_collection()
 	backdrop.set_pan(Vector2.ZERO)
-	if open_journey:
+	if open_v2:
+		v2_chapter_screen.show_chapter()
+	elif open_journey:
 		journey_screen.show_screen()
 	await _fade_to(0.0, 0.4)
 	_busy = false
@@ -429,6 +463,8 @@ func _close_journey_cards() -> void:
 	journey_screen.close_immediately()
 	journal_screen.close_immediately()
 	postcard_screen.close_immediately()
+	v2_result_screen.close_immediately()
+	v2_chapter_screen.close_immediately()
 
 
 func _sync_city_horizon() -> void:
@@ -527,14 +563,14 @@ func _on_pause_action(action_name: String) -> void:
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
-			_start_run()
+			_start_run(_route_id == "v2")
 		"menu":
 			if settings_screen != null:
 				settings_screen.close_immediately()
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
-			_show_menu(_route_id == "journey")
+			_show_menu(_route_id == "journey", _route_id == "v2")
 
 
 func _on_result_action(action_name: String) -> void:
@@ -748,9 +784,36 @@ func _on_hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text:
 	hud.set_hint(hint_text)
 
 
+func _on_v2_state_changed(snap: Dictionary) -> void:
+	if hud != null and _route_id == "v2":
+		hud.set_v2_state(snap)
+
+
+func _on_v2_result_action(action_name: String) -> void:
+	if _busy:
+		return
+	var resolved := v2_result_screen.resolved_primary_action() if action_name == "primary" else action_name
+	match resolved:
+		"next":
+			var next := V2Catalog.next_level(v2_result_screen.level_id)
+			if next != null:
+				_start_v2(next.id, false)
+		"replay":
+			# Instant, zero-friction free retry on KROVOVI 2.0 short handcrafted levels.
+			_start_run(true)
+		"chapter":
+			_show_menu(false, true)
+
+
 func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	hud.set_pause_enabled(false)
 	hud.set_hint("")
+	if _route_id == "v2":
+		if kind == "complete":
+			v2_result_screen.show_complete(summary)
+		else:
+			v2_result_screen.show_fall(summary)
+		return
 	var best := int(summary.get("best", Save.best_score(_route_id)))
 	var score := int(summary.get("score", 0))
 	var record := bool(summary.get("new_record", false))
@@ -788,7 +851,7 @@ func _process(_delta: float) -> void:
 	# An opaque full-screen page hides the menu and the sky completely; stop
 	# drawing them until it starts to close.
 	var covered := false
-	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen]:
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, v2_chapter_screen]:
 		if page != null and page.is_open() and page.appear() >= 0.999:
 			covered = true
 	if backdrop != null and backdrop.visible == covered:

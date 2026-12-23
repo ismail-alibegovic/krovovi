@@ -24,7 +24,7 @@ func _build_content() -> void:
 	add_spacer(6)
 	var box := add_inset(Color(0.05, 0.08, 0.14, 0.48))
 	_panel = SettingsPanel.new()
-	_panel.setup(["music_on", "sfx_on", "haptics_on", "reduced_motion", "language"])
+	_panel.setup(["music_on", "sfx_on", "haptics_on", "reduced_motion", "v2_charge_guide", "language"])
 	box.add_child(_panel)
 	add_spacer(10)
 	_close_btn = add_button("", SoftButton.Kind.SECONDARY, "close", 66.0, 25)
