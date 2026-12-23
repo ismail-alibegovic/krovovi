@@ -199,7 +199,7 @@ func _run() -> void:
 	drive(game,true)
 	drive(game,false)
 	check(not main.game_over._revive_btn.visible,"no Daily revive")
-	game.start_run("endless",77,-1,{"id":"qa","city":"sarajevo","seed":77,"target":0,"ruleset":1})
+	game.start_run("endless",77,-1,{"id":"qa","city":"sarajevo","seed":77,"target":0,"ruleset":RankedReplay.PROTOCOL})
 	game.set_process(false)
 	game._on_pressed()
 	game._rank_press=0

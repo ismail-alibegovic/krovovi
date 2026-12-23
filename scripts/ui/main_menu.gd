@@ -21,6 +21,10 @@ var _cat: Cat
 
 var _city_pill: CityPill
 var _overline: Label
+var _overline_font_full: Font
+var _overline_font_narrow: Font
+var _city_full_text: String = "SARAJEVO · DUSK"
+var _city_short_text: String = "SARAJEVO"
 var _wallet_chip: WalletChip
 var _music_btn: SoftButton
 var _sfx_btn: SoftButton
@@ -93,7 +97,10 @@ func _build_ui() -> void:
 	_city_pill = CityPill.new()
 	_city_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_city_pill)
-	_overline = Typo.label("SARAJEVO · DUSK", Typo.with_spacing(Typo.ui_semibold(), 3.0), 17, Pal.with_alpha(Pal.AMBER, 0.96), HORIZONTAL_ALIGNMENT_CENTER, false)
+	_overline_font_full = Typo.with_spacing(Typo.ui_semibold(), 3.0)
+	_overline_font_narrow = Typo.with_spacing(Typo.ui_semibold(), 0.6)
+	_overline = Typo.label("SARAJEVO · DUSK", _overline_font_full, 17, Pal.with_alpha(Pal.AMBER, 0.96), HORIZONTAL_ALIGNMENT_LEFT, false)
+	_overline.clip_text = true
 	_city_pill.add_child(_overline)
 
 	_wallet_chip = WalletChip.new()
@@ -201,7 +208,8 @@ func release_menu_focus() -> void:
 
 
 func refresh() -> void:
-	_overline.text = Loc.t("collection.item." + Collection.selected("city")).to_upper() + " · " + Loc.t("collection.dusk")
+	_city_short_text = Loc.t("collection.item." + Collection.selected("city")).to_upper()
+	_city_full_text = _city_short_text + " · " + Loc.t("collection.dusk")
 	_wallet_chip.coins = Collection.balance()
 	_wallet_chip.queue_redraw()
 	var music_on := bool(Save.get_value("music_on"))
@@ -273,29 +281,65 @@ func _layout() -> void:
 	var top_bar_y := maxf(24.0, safe_top - 10.0)
 
 	# --- Top Utility Bar ---------------------------------------------------
-	var btn_sz := 48.0
-	var lang_w := 60.0
+	# Narrow phones use slightly tighter controls and a shorter city pill so
+	# nothing collides; both variants keep a >= 42 px touch target.
+	var compact := w < 540.0
+	var btn_sz := 42.0 if compact else 50.0
+	var lang_w := 48.0 if compact else 62.0
+	var wallet_w := 84.0 if compact else 104.0
+	var wallet_h := 38.0 if compact else 42.0
 	var right_x := w - pad
+	_lang_btn.custom_minimum_size = Vector2(lang_w, btn_sz)
 	_lang_btn.size = Vector2(lang_w, btn_sz)
 	_lang_btn.position = Vector2(right_x - lang_w, top_bar_y)
-	right_x -= lang_w + 6.0
+	right_x -= lang_w + (4.0 if compact else 6.0)
+	_sfx_btn.custom_minimum_size = Vector2(btn_sz, btn_sz)
 	_sfx_btn.size = Vector2(btn_sz, btn_sz)
 	_sfx_btn.position = Vector2(right_x - btn_sz, top_bar_y)
-	right_x -= btn_sz + 4.0
+	right_x -= btn_sz + (3.0 if compact else 4.0)
+	_music_btn.custom_minimum_size = Vector2(btn_sz, btn_sz)
 	_music_btn.size = Vector2(btn_sz, btn_sz)
 	_music_btn.position = Vector2(right_x - btn_sz, top_bar_y)
-	right_x -= btn_sz + 8.0
+	right_x -= btn_sz + (5.0 if compact else 8.0)
 
-	var wallet_w := 102.0
-	_wallet_chip.size = Vector2(wallet_w, 42.0)
-	_wallet_chip.position = Vector2(right_x - wallet_w, top_bar_y + 3.0)
-	var left_avail := maxf(130.0, _wallet_chip.position.x - pad - 10.0)
-	var city_w := minf(left_avail, 250.0)
-	_city_pill.size = Vector2(city_w, 40.0)
-	_city_pill.position = Vector2(pad, top_bar_y + 4.0)
-	_overline.position = Vector2(12.0, 0.0)
-	_overline.size = Vector2(city_w - 20.0, 40.0)
-	_overline.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_wallet_chip.size = Vector2(wallet_w, wallet_h)
+	_wallet_chip.position = Vector2(right_x - wallet_w, top_bar_y + (btn_sz - wallet_h) * 0.5)
+	_wallet_chip.queue_redraw()
+
+	# Show "CITY · DUSK" when it fits, else just the city name, else hide the
+	# atmosphere pill entirely rather than letting it overlap the controls.
+	var city_avail := _wallet_chip.position.x - 8.0 - pad
+	var city_text := ""
+	var city_w := 0.0
+	var city_fs := 17
+	var city_font := _overline_font_full
+	var city_text_x := 28.0
+	var city_right_pad := 10.0
+	if not compact:
+		var full_w := _overline_font_full.get_string_size(_city_full_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		if city_text_x + full_w + city_right_pad <= city_avail:
+			city_text = _city_full_text
+			city_w = minf(260.0, city_text_x + full_w + city_right_pad)
+	if city_text == "":
+		city_fs = 12
+		city_font = _overline_font_narrow
+		city_text_x = 24.0
+		city_right_pad = 8.0
+		var short_w := _overline_font_narrow.get_string_size(_city_short_text, HORIZONTAL_ALIGNMENT_LEFT, -1, city_fs).x
+		if city_text_x + short_w + city_right_pad <= city_avail:
+			city_text = _city_short_text
+			city_w = city_text_x + short_w + city_right_pad
+	_city_pill.visible = city_text != ""
+	_overline.visible = city_text != ""
+	if city_text != "":
+		_city_pill.size = Vector2(city_w, 38.0)
+		_city_pill.position = Vector2(pad, top_bar_y + (btn_sz - _city_pill.size.y) * 0.5)
+		_overline.text = city_text
+		_overline.add_theme_font_override("font", city_font)
+		_overline.add_theme_font_size_override("font_size", city_fs)
+		_overline.position = Vector2(city_text_x, 0.0)
+		_overline.size = Vector2(maxf(0.0, city_w - city_text_x - 4.0), _city_pill.size.y)
+		_overline.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	# --- Title Crest -------------------------------------------------------
 	var title_top := top_bar_y + 62.0
@@ -352,10 +396,10 @@ func _layout() -> void:
 	_journey_note.position = Vector2(16.0, dock_y - 34.0)
 
 	_play_btn.size = Vector2(hero_w, 72.0)
-	_play_btn.position = Vector2(cx - hero_w * 0.5, _journey_note.position.y - 76.0)
+	_play_btn.position = Vector2(cx - hero_w * 0.5, _journey_note.position.y - 80.0)
 
 	_endless_btn.size = Vector2(hero_w, 78.0)
-	_endless_btn.position = Vector2(cx - hero_w * 0.5, _play_btn.position.y - 88.0)
+	_endless_btn.position = Vector2(cx - hero_w * 0.5, _play_btn.position.y - 90.0)
 
 	# --- Center 2D Rooftop Hero Stage --------------------------------------
 	var stage_top := _best_chip.position.y + _best_chip.size.y + 8.0
@@ -402,8 +446,9 @@ class CityPill:
 		var r := Rect2(Vector2.ZERO, size)
 		UiDraw.round_rect(self, r, int(size.y * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.72), Pal.with_alpha(Pal.AMBER, 0.32), 1)
 		# Warm lantern dot on the left.
-		draw_circle(Vector2(16.0, size.y * 0.5), 5.0, Pal.with_alpha(Pal.AMBER, 0.28))
-		draw_circle(Vector2(16.0, size.y * 0.5), 2.6, Pal.AMBER)
+		var dot_x := 16.0 if size.x >= 150.0 else 14.0
+		draw_circle(Vector2(dot_x, size.y * 0.5), 5.0, Pal.with_alpha(Pal.AMBER, 0.28))
+		draw_circle(Vector2(dot_x, size.y * 0.5), 2.6, Pal.AMBER)
 
 
 class WalletChip:
@@ -413,14 +458,19 @@ class WalletChip:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		UiDraw.round_rect(self, r, int(size.y * 0.5), Pal.with_alpha(Pal.MIDNIGHT, 0.78), Pal.with_alpha(Pal.AMBER, 0.45), 1)
-		var cc := Vector2(20.0, size.y * 0.5)
-		draw_circle(cc, 9.5, Pal.AMBER)
-		draw_circle(cc, 6.2, Pal.mix(Pal.AMBER, Pal.CREAM, 0.38))
-		draw_circle(cc, 3.0, Pal.AMBER.darkened(0.18))
+		var narrow := size.x < 94.0
+		var cc_x := 16.0 if narrow else 20.0
+		var cc := Vector2(cc_x, size.y * 0.5)
+		var cc_r := 8.2 if narrow else 9.5
+		draw_circle(cc, cc_r, Pal.AMBER)
+		draw_circle(cc, cc_r * 0.65, Pal.mix(Pal.AMBER, Pal.CREAM, 0.38))
+		draw_circle(cc, cc_r * 0.32, Pal.AMBER.darkened(0.18))
 		var f: Font = Typo.ui_semibold()
+		var fs := 17 if narrow else 20
+		var tx := 29.0 if narrow else 34.0
 		var txt := str(coins)
-		var base := Typo.baseline(f, 20, size.y)
-		draw_string(f, Vector2(36.0, base), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - 44.0, 20, Pal.CREAM)
+		var base := Typo.baseline(f, fs, size.y)
+		draw_string(f, Vector2(tx, base), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 6.0, fs, Pal.CREAM)
 
 
 class CrestDivider:

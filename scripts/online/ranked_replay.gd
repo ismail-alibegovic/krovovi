@@ -2,7 +2,7 @@ class_name RankedReplay
 extends RefCounted
 ## Shared Godot ranked protocol. A server ticket authenticates the course,
 ## not the human origin of the submitted inputs.
-const PROTOCOL := 1
+const PROTOCOL := 2
 const MAX_INPUTS := 512
 const LIMIT_MS := 25 * 60 * 1000
 const TUNING := preload("res://resources/tuning/jump_tuning.tres")

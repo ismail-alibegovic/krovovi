@@ -2,7 +2,7 @@ class_name EndlessCourse
 extends RefCounted
 ## Versioned local generator. Depends only on seed, step and previous geometry.
 ## Cache nothing: Game owns the bounded scene window.
-const RULESET := 1
+const RULESET := 2
 const MASK := 0x7fffffff
 const SAFETY := 0.22
 const POOL := [

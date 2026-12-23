@@ -101,6 +101,11 @@ MONETIZATION_OUT="$(run_headless --fixed-fps 60 res://tests/monetization_qa.tscn
 echo "$MONETIZATION_OUT" | grep -E "MONETIZATION_QA|SCRIPT ERROR|ERROR:"
 echo "$MONETIZATION_OUT" | grep -E -q "MONETIZATION_QA: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> Ledge-grab Paw Save (fixed 60 FPS)"
+LEDGE_OUT="$(run_headless --fixed-fps 60 res://tests/ledge_save_qa.tscn)" || STATUS=1
+echo "$LEDGE_OUT" | grep -E "LEDGE_SAVE_QA|SCRIPT ERROR|ERROR:"
+echo "$LEDGE_OUT" | grep -E -q "LEDGE_SAVE_QA: [0-9]+ checks, 0 failed" || STATUS=1
+
 for arg in "$@"; do
 	case "$arg" in
 		--shots)

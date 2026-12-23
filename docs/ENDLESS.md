@@ -1,6 +1,6 @@
 # M1 Endless playtest
 
-**Modes.** Endless picks a fresh local seed on retry. For QA, start the Game scene with `game.start_run("endless", 1729)` for the recorded test seed. Classic and its unlockable bonus keep separate local records; old save keys remain readable. The end-of-run payload carries seed and ruleset version 1. No ads, marketplaces, logins, telemetry or backends are wired.
+**Modes.** Endless picks a fresh local seed on retry. For QA, start the Game scene with `game.start_run("endless", 1729)` for the recorded test seed. Classic and its unlockable bonus keep separate local records; old save keys remain readable. The end-of-run payload carries seed and ruleset version 2 (bumped in v1.2.1 when charge tuning and course generation changed, so ruleset 1 replays are rejected). No ads, marketplaces, logins, telemetry or backends are wired.
 
 **Fair routes.** Deterministic generator reuses the original roof types. The candidate search bounds both the closest and farthest possible departure points over the prior landing surface. Each accepted target has room for the original perfect radius and an extra reach margin at both charge limits. Dimensions, gaps and elevations vary with a capped 34-roof progression. One of two forward ground axes is chosen; the previous roof's footprint never overlaps the target's footprint. This applies to the existing kinematic hold/release model, not simulation of collisions with decorative meshes.
 

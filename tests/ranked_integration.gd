@@ -33,7 +33,7 @@ func _run() -> void:
 	var actual: Array[Dictionary] = []
 	game.run_ended.connect(func(_kind, summary): actual.append(summary))
 	for case in [[9,96],[417,160],[815731,512]]:
-		var ticket := {"id":"offline_qa","seed":case[0],"target":case[1],"ruleset":1,"mode":"daily","city":"sarajevo","board_period":ChallengeRules.day(int(Time.get_unix_time_from_system()))}
+		var ticket := {"id":"offline_qa","seed":case[0],"target":case[1],"ruleset":RankedReplay.PROTOCOL,"mode":"daily","city":"sarajevo","board_period":ChallengeRules.day(int(Time.get_unix_time_from_system()))}
 		game.start_run("daily",-1,-1,ticket)
 		game.set_process(false)
 		for step in int(case[1]):

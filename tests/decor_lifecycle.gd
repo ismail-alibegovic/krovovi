@@ -145,7 +145,7 @@ func _run() -> void:
 
 	# Ranked: the ticket city drives all three layers together.
 	for city in ["sarajevo", "paris"]:
-		main._next_ranked = {"id": "decor_qa", "seed": 777, "target": 0, "ruleset": 1, "mode": "endless", "city": city, "board_period": 1}
+		main._next_ranked = {"id": "decor_qa", "seed": 777, "target": 0, "ruleset": RankedReplay.PROTOCOL, "mode": "endless", "city": city, "board_period": 1}
 		main._route_id = "endless"
 		await main._start_run(true)
 		_check(not main.game.ranked_ticket.is_empty(), "ranked ticket active")
