@@ -594,27 +594,29 @@ func _draw_layer(layer: Layer, index: int, w: float, h: float, horizon: float) -
 	var dx := -_pan.x * w * span * 0.55
 	var dy := -_pan.y * h * 0.03 * float(index + 1)
 	var base_y := horizon + layer.base_dy * h + dy
+	var fill_bot := h + 24.0
 	for b in layer.buildings:
 		var x0 := b.x * w + dx
 		var bw := b.w * w
 		var bh := b.h * h
 		var top := base_y - bh
+		var ext_bh := maxf(bh, fill_bot - top)
 		# Skip fully off-screen buildings.
 		if x0 + bw < -30.0 or x0 > w + 30.0:
 			continue
 		match b.kind:
 			0:
-				_draw_block(layer, x0, top, bw, bh, base_y, 0.0)
+				_draw_block(layer, x0, top, bw, bh, ext_bh, 0.0)
 			1:
-				_draw_house(layer, x0, top, bw, bh, base_y, index)
+				_draw_house(layer, x0, top, bw, bh, ext_bh, index)
 			2:
-				_draw_mosque(layer, x0, top, bw, bh, base_y, index)
+				_draw_mosque(layer, x0, top, bw, bh, base_y, fill_bot, index)
 			3:
-				_draw_spire(layer, x0, top, bw, bh, base_y, index)
+				_draw_spire(layer, x0, top, bw, bh, base_y, fill_bot, index)
 			4:
-				_draw_clock_tower(layer, x0, top, bw, bh, base_y, index)
+				_draw_clock_tower(layer, x0, top, bw, bh, base_y, fill_bot, index)
 			5:
-				_draw_block(layer, x0, top, bw, bh, base_y, 0.7)
+				_draw_block(layer, x0, top, bw, bh, ext_bh, 0.7)
 				# Rooftop antenna and stepped crown.
 				var ax := x0 + bw * 0.5
 				draw_rect(Rect2(x0 + bw * 0.18, top - bh * 0.08, bw * 0.64, bh * 0.09), layer.col_dark)
@@ -624,12 +626,12 @@ func _draw_layer(layer: Layer, index: int, w: float, h: float, horizon: float) -
 		_draw_windows(layer, b, x0, top, bw, bh)
 
 
-func _draw_block(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, lip: float) -> void:
-	# Body, with a slightly lighter sun-facing left face and darker right face.
-	draw_rect(Rect2(x0, top, bw, bh + 1.0), layer.col)
+func _draw_block(layer: Layer, x0: float, top: float, bw: float, bh: float, ext_bh: float, lip: float) -> void:
+	# Body extends down into the twilight street depth with no abrupt cutoff.
+	draw_rect(Rect2(x0, top, bw, ext_bh + 1.0), layer.col)
 	if bw > 20.0:
-		draw_rect(Rect2(x0 + bw * 0.72, top, bw * 0.28, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.55))
-		draw_rect(Rect2(x0, top, bw * 0.16, bh + 1.0), Pal.with_alpha(layer.col_hi, 0.35))
+		draw_rect(Rect2(x0 + bw * 0.72, top, bw * 0.28, ext_bh + 1.0), Pal.with_alpha(layer.col_dark, 0.55))
+		draw_rect(Rect2(x0, top, bw * 0.16, ext_bh + 1.0), Pal.with_alpha(layer.col_hi, 0.35))
 	# Roof lip.
 	var lip_h := maxf(2.5, bh * 0.035 + lip * 4.0)
 	draw_rect(Rect2(x0 - bw * 0.03, top - lip_h, bw * 1.06, lip_h), layer.col_hi if layer.win_alpha > 0.5 else layer.col)
@@ -639,12 +641,12 @@ func _draw_block(layer: Layer, x0: float, top: float, bw: float, bh: float, base
 		draw_rect(Rect2(x0 + bw * 0.22, top - lip_h - bh * 0.11, bw * 0.16, bh * 0.11), layer.col_dark)
 
 
-func _draw_house(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
+func _draw_house(layer: Layer, x0: float, top: float, bw: float, bh: float, ext_bh: float, index: int) -> void:
 	var roof_h := bh * 0.38
 	var eave_y := top
-	# Walls.
-	draw_rect(Rect2(x0, eave_y, bw, bh + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.72, eave_y, bw * 0.28, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.5))
+	# Walls extending cleanly to the bottom of the scene.
+	draw_rect(Rect2(x0, eave_y, bw, ext_bh + 1.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.72, eave_y, bw * 0.28, ext_bh + 1.0), Pal.with_alpha(layer.col_dark, 0.5))
 	# Chimney behind the ridge.
 	var chx := x0 + bw * (0.28 if index % 2 == 0 else 0.62)
 	draw_rect(Rect2(chx, eave_y - roof_h * 0.92, bw * 0.06, roof_h * 0.72), layer.col_dark)
@@ -667,17 +669,18 @@ func _draw_house(layer: Layer, x0: float, top: float, bw: float, bh: float, base
 		Pal.with_alpha(layer.col_hi, 0.55 if layer.win_alpha > 0.6 else 0.3), 1.6, true)
 
 
-func _draw_mosque(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
+func _draw_mosque(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, fill_bot: float, index: int) -> void:
 	var minaret_w := bw * 0.145
 	var body_w := bw - minaret_w * 1.1
 	var dome_r := body_w * 0.34
 	var body_top := base_y - bh
+	var body_ext := maxf(bh, fill_bot - body_top)
 	# Prayer hall body.
-	draw_rect(Rect2(x0, base_y - bh, body_w, bh + 1.0), layer.col)
-	draw_rect(Rect2(x0 + body_w * 0.74, base_y - bh, body_w * 0.26, bh + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
+	draw_rect(Rect2(x0, body_top, body_w, body_ext + 1.0), layer.col)
+	draw_rect(Rect2(x0 + body_w * 0.74, body_top, body_w * 0.26, body_ext + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
 	# Drum and dome.
 	var cx := x0 + body_w * 0.5
-	var drum_h := base_y * 0.0 + bh * 0.08
+	var drum_h := bh * 0.08
 	draw_rect(Rect2(cx - dome_r * 0.94, body_top - drum_h, dome_r * 1.88, drum_h + 1.0), layer.col)
 	var dome_col := Pal.mix(layer.col, layer.col_hi, 0.55)
 	var pts := PackedVector2Array()
@@ -701,8 +704,9 @@ func _draw_mosque(layer: Layer, x0: float, top: float, bw: float, bh: float, bas
 	var mx := x0 + body_w + minaret_w * 0.35
 	var m_top := base_y - bh * 1.62
 	var cap_h := bh * 0.3
-	draw_rect(Rect2(mx, m_top, minaret_w, base_y - m_top + 1.0), Pal.mix(layer.col, layer.col_hi, 0.22))
-	draw_rect(Rect2(mx + minaret_w * 0.66, m_top, minaret_w * 0.34, base_y - m_top + 1.0), Pal.with_alpha(layer.col_dark, 0.4))
+	var m_ext := maxf(base_y - m_top, fill_bot - m_top)
+	draw_rect(Rect2(mx, m_top, minaret_w, m_ext + 1.0), Pal.mix(layer.col, layer.col_hi, 0.22))
+	draw_rect(Rect2(mx + minaret_w * 0.66, m_top, minaret_w * 0.34, m_ext + 1.0), Pal.with_alpha(layer.col_dark, 0.4))
 	# Balcony ring.
 	var bal_y := m_top + (base_y - m_top) * 0.24
 	draw_rect(Rect2(mx - minaret_w * 0.28, bal_y, minaret_w * 1.56, minaret_w * 0.26), Pal.mix(layer.col, layer.col_hi, 0.45))
@@ -717,13 +721,14 @@ func _draw_mosque(layer: Layer, x0: float, top: float, bw: float, bh: float, bas
 	var _unused := index
 
 
-func _draw_spire(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
+func _draw_spire(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, fill_bot: float, index: int) -> void:
 	var spire_h := bh * 0.78
 	var tower_h := bh - spire_h * 0.62
 	var tower_top := base_y - tower_h
+	var tower_ext := maxf(tower_h, fill_bot - tower_top)
 	# Tower shaft.
-	draw_rect(Rect2(x0, tower_top, bw, tower_h + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.68, tower_top, bw * 0.32, tower_h + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
+	draw_rect(Rect2(x0, tower_top, bw, tower_ext + 1.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.68, tower_top, bw * 0.32, tower_ext + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
 	# Belfry openings.
 	if layer.win_alpha > 0.4:
 		var ow := bw * 0.2
@@ -747,11 +752,12 @@ func _draw_spire(layer: Layer, x0: float, top: float, bw: float, bh: float, base
 	var _unused := index
 
 
-func _draw_clock_tower(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, index: int) -> void:
+func _draw_clock_tower(layer: Layer, x0: float, top: float, bw: float, bh: float, base_y: float, fill_bot: float, index: int) -> void:
 	var cap_h := bh * 0.24
 	var shaft_top := base_y - bh + cap_h
-	draw_rect(Rect2(x0, shaft_top, bw, base_y - shaft_top + 1.0), layer.col)
-	draw_rect(Rect2(x0 + bw * 0.68, shaft_top, bw * 0.32, base_y - shaft_top + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
+	var shaft_ext := maxf(base_y - shaft_top, fill_bot - shaft_top)
+	draw_rect(Rect2(x0, shaft_top, bw, shaft_ext + 1.0), layer.col)
+	draw_rect(Rect2(x0 + bw * 0.68, shaft_top, bw * 0.32, shaft_ext + 1.0), Pal.with_alpha(layer.col_dark, 0.45))
 	# Pyramidal roof with a tiny dome cap.
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(x0 - bw * 0.12, shaft_top + 1.0), Vector2(x0 + bw * 1.12, shaft_top + 1.0),
@@ -796,18 +802,17 @@ func _draw_windows(layer: Layer, b: Building, x0: float, top: float, bw: float, 
 
 
 func _draw_low_haze(w: float, h: float, horizon: float) -> void:
-	# Warm haze hugging the base of the skyline, then deep navy toward the
-	# bottom edge so UI and rooftops always sit on a calm background.
-	var top := horizon + h * 0.215
-	var warm := Pal.mix(Pal.DUSK_ROSE, Pal.MIDNIGHT, 0.55)
-	var deep := Pal.mix(Pal.DEEP_NAVY, Pal.MIDNIGHT, 0.15)
+	# Soft warm dusk mist near the horizon base, then gradual twilight vignette
+	# toward the bottom so silhouettes & warm windows stay subtly visible behind UI.
+	var top := horizon + h * 0.14
+	var warm := Pal.mix(Pal.DUSK_ROSE, Pal.MIDNIGHT, 0.58)
+	var deep := UiTokens.BG_MIDNIGHT
 	draw_polygon(
 		PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([Pal.with_alpha(warm, 0.0), Pal.with_alpha(warm, 0.0), Pal.with_alpha(deep, 0.96), Pal.with_alpha(deep, 0.96)]))
-	# Soft fade into the calm bottom band (no hard edge).
-	var fade_top := h * 0.70
+		PackedColorArray([Pal.with_alpha(warm, 0.0), Pal.with_alpha(warm, 0.0), Pal.with_alpha(deep, 0.84), Pal.with_alpha(deep, 0.84)]))
+	var fade_top := h * 0.68
 	var c0 := Pal.with_alpha(deep, 0.0)
-	var c1 := Pal.with_alpha(deep, 0.97)
+	var c1 := Pal.with_alpha(deep, 0.82)
 	draw_polygon(
-		PackedVector2Array([Vector2(0, fade_top), Vector2(w, fade_top), Vector2(w, h * 0.93), Vector2(w, h), Vector2(0, h), Vector2(0, h * 0.93)]),
+		PackedVector2Array([Vector2(0, fade_top), Vector2(w, fade_top), Vector2(w, h * 0.94), Vector2(w, h), Vector2(0, h), Vector2(0, h * 0.94)]),
 		PackedColorArray([c0, c0, c1, c1, c1, c1]))

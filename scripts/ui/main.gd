@@ -118,7 +118,7 @@ func _ready() -> void:
 	daily_reward_screen.double_requested.connect(_on_daily_double)
 	challenge_screen = ChallengeScreen.new()
 	challenge_screen.name = "ChallengesScreen"
-	challenge_screen.z_index = OVERLAY_Z
+	challenge_screen.z_index = PAGE_Z
 	add_child(challenge_screen)
 	menu.challenges_pressed.connect(challenge_screen.show_panel)
 	online_screen = OnlineScreen.new()
@@ -241,7 +241,7 @@ func _layout() -> void:
 	hud.refresh_layout()
 	menu.safe_top = hud.safe_top
 	menu.safe_bottom = hud.safe_bottom
-	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, collection_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, collection_screen, challenge_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
 		page.safe_top = hud.safe_top
 		page.safe_bottom = hud.safe_bottom
 		page._layout()

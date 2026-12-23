@@ -1,17 +1,18 @@
 class_name JourneyMap
 extends Control
-## Illustrated travel atlas of one city chapter (Sarajevo, Istanbul, or Paris).
-## Each city has its own atmospheric palette, topography, waterway, bridges,
-## landmarks, and district architecture, with a winding inked route, distinct
-## level medallions, measured clamped titles, and the player's equipped cat.
+## Illustrated nocturnal travel atlas for Sarajevo, Istanbul, and Paris.
+## Features layered twilight topography, organic hillside terraces, glowing
+## waterways & stone bridges, curated non-repeating architectural landmarks with
+## warm lantern pools, a luminous golden rooftop trail, sculpted level medallions,
+## and the player's equipped cat perched beside the active stop.
 
 signal level_selected(number: int)
 
 const SPACING := 162.0
-const TOP_PAD := 210.0
+const TOP_PAD := 220.0
 const BOTTOM_PAD := 156.0
-const NODE_R := 35.0
-const MILESTONE_R := 43.0
+const NODE_R := 36.0
+const MILESTONE_R := 44.0
 const HIT_SLOP := 24.0
 const SWING := 0.21
 
@@ -166,15 +167,10 @@ func node_at(pos: Vector2) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Drawing — Distinct Illustrated Travel Atlas
+# Drawing — Atmospheric Illustrated Twilight Atlas
 # ---------------------------------------------------------------------------
 func _theme() -> Dictionary:
 	return UiTokens.city_theme(city)
-
-
-func _ink(alpha: float) -> Color:
-	var th := _theme()
-	return Pal.with_alpha(th.ink, alpha)
 
 
 func _draw() -> void:
@@ -187,7 +183,7 @@ func _draw() -> void:
 	_draw_city_waterway(th)
 	for i in nodes.size():
 		_draw_city_scenery(i, th)
-	_draw_compass(Vector2(66.0, size.y - 82.0), th)
+	_draw_compass(Vector2(68.0, size.y - 84.0), th)
 	_draw_route(reveal, th)
 	for i in nodes.size():
 		var show := clampf((reveal * float(nodes.size() + 1) - float(i)) * 1.6, 0.0, 1.0)
@@ -196,94 +192,132 @@ func _draw() -> void:
 
 
 func _draw_atlas_canvas(th: Dictionary) -> void:
-	# Smooth vertical paper-atlas gradient tailored to each city.
+	var w := size.x
+	var h := size.y
+	# Multi-band atmospheric twilight scroll gradient (rich depth, zero graph-paper clutter).
+	var mid_col: Color = Pal.mix(th.paper_top, th.paper_bot, 0.48)
 	draw_polygon(
-		PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y)]),
-		PackedColorArray([th.paper_top, th.paper_top, th.paper_bot, th.paper_bot]))
-	# Subtle cartographic graticule & warm twilight glow near the crest.
-	var grid_col := Pal.with_alpha(th.ink, 0.055)
-	var step := 96.0
-	var x := fposmod(size.x * 0.5, step)
-	while x < size.x:
-		draw_line(Vector2(x, 0), Vector2(x, size.y), grid_col, 1.0)
-		x += step
-	var y := 48.0
-	while y < size.y:
-		draw_line(Vector2(0, y), Vector2(size.x, y), grid_col, 1.0)
-		y += step
-	# Soft twilight celestial glow behind the top skyline.
-	var sun_c := Vector2(size.x * (0.72 if city == "sarajevo" else (0.28 if city == "istanbul" else 0.62)), 118.0)
-	UiTokens.draw_radial_fan(self, sun_c, size.x * 0.44, Pal.with_alpha(th.accent, 0.16), Pal.with_alpha(th.accent, 0.0), 1e9, 32)
+		PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.45), Vector2(0, h * 0.45)]),
+		PackedColorArray([th.paper_top, th.paper_top, mid_col, mid_col]))
+	draw_polygon(
+		PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
+		PackedColorArray([mid_col, mid_col, th.paper_bot, th.paper_bot]))
+
+	# Soft warm dusk celestial wash at the summit and gentle glowing valley haze bands.
+	var sun_c := Vector2(w * (0.72 if city == "sarajevo" else (0.28 if city == "istanbul" else 0.66)), 112.0)
+	UiTokens.draw_radial_fan(self, sun_c, w * 0.58, Pal.with_alpha(th.accent, 0.22), Pal.with_alpha(th.accent, 0.0), 1e9, 36)
+	UiTokens.draw_radial_fan(self, sun_c, 34.0, Pal.with_alpha(UiTokens.INK_IVORY, 0.65), Pal.with_alpha(th.accent, 0.0), 1e9, 28)
+
+	# Delicate twinkling night stars along the atlas canvas.
+	var reduced := UiTokens.reduced_motion()
+	var star_count := maxi(32, int(h / 72.0))
+	for k in star_count:
+		var sx := fposmod(float(k * 137 + 29), 199.0) / 199.0 * w
+		var sy := fposmod(float(k * 89 + 41), 197.0) / 197.0 * h
+		var tw := 0.65 if reduced else (0.35 + 0.65 * (0.5 + 0.5 * sin(_t * 1.4 + float(k) * 1.7)))
+		var sr := 1.2 if k % 5 != 0 else 2.0
+		draw_circle(Vector2(sx, sy), sr, Pal.with_alpha(UiTokens.INK_IVORY, 0.34 * tw))
+
+	# Organic sculpted valley/hillside contour terraces running down both flanks of the atlas.
+	for band in nodes.size():
+		if band % 2 != 0:
+			continue
+		var c := node_position(band)
+		var on_left := (band / 2) % 2 == 0
+		var ox := -24.0 if on_left else w + 24.0
+		var rx := w * (0.34 + float(band % 3) * 0.06)
+		var ry := 92.0 + float((band * 17) % 38)
+		var pts := PackedVector2Array()
+		for k in 25:
+			var a := TAU * float(k) / 24.0
+			pts.append(Vector2(ox + cos(a) * rx, c.y + sin(a) * ry))
+		draw_colored_polygon(pts, Pal.with_alpha(th.land, 0.32))
+		draw_polyline(pts, Pal.with_alpha(th.ink, 0.10), 1.2, true)
+		# Inner elevated contour ring for genuine cartographic depth.
+		var inner := PackedVector2Array()
+		for k in 25:
+			var a := TAU * float(k) / 24.0
+			inner.append(Vector2(ox + cos(a) * rx * 0.66, c.y + sin(a) * ry * 0.64))
+		draw_colored_polygon(inner, Pal.with_alpha(th.hill, 0.22))
+		draw_polyline(inner, Pal.with_alpha(th.accent, 0.07), 1.0, true)
+
+	# Subtle warm lantern pools glowing behind unlocked districts.
+	for i in range(0, nodes.size(), 3):
+		if bool(nodes[i].get("unlocked", false)):
+			var p := node_position(i)
+			UiTokens.draw_radial_fan(self, p, 145.0, Pal.with_alpha(th.accent, 0.08), Pal.with_alpha(th.accent, 0.0), 1e9, 24)
+
+	# Soft edge vignette framing the scrolling map cleanly.
+	var edge_w := minf(48.0, w * 0.08)
+	var vig := Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.42)
+	var clr := Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(edge_w, 0), Vector2(edge_w, h), Vector2(0, h)]), PackedColorArray([vig, clr, clr, vig]))
+	draw_polygon(PackedVector2Array([Vector2(w - edge_w, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - edge_w, h)]), PackedColorArray([clr, vig, vig, clr]))
 
 
 func _draw_city_topography(th: Dictionary) -> void:
-	var top := node_position(nodes.size() - 1).y - SPACING * 0.35
+	var top := node_position(nodes.size() - 1).y - SPACING * 0.34
 	match city:
 		"sarajevo":
-			# Layered Bosnian valley hills & Trebevic pine ridge.
+			# Layered Bosnian valley hills & Trebevic pine ridge at the summit.
 			for layer in 3:
 				var pts := PackedVector2Array()
-				var base := top - 16.0 - float(layer) * 32.0
+				var base := top - 12.0 - float(layer) * 34.0
 				for k in 37:
 					var t := float(k) / 36.0
 					var px := t * size.x
-					var py := base - (sin(t * 4.8 + float(layer) * 1.5) * 0.5 + sin(t * 2.3 + float(layer) * 0.9) * 0.5 + 1.0) * (26.0 + float(layer) * 11.0)
+					var py := base - (sin(t * 4.8 + float(layer) * 1.5) * 0.5 + sin(t * 2.3 + float(layer) * 0.9) * 0.5 + 1.0) * (28.0 + float(layer) * 12.0)
 					pts.append(Vector2(px, py))
 				var poly := pts.duplicate()
-				poly.append(Vector2(size.x, top + 80.0))
-				poly.append(Vector2(0, top + 80.0))
+				poly.append(Vector2(size.x, top + 84.0))
+				poly.append(Vector2(0, top + 84.0))
 				var fill: Color = th.hill_far if layer == 2 else th.hill
-				draw_colored_polygon(poly, Pal.with_alpha(fill, 0.38 - float(layer) * 0.06))
-				draw_polyline(pts, Pal.with_alpha(th.ink, 0.22 - float(layer) * 0.04), 1.6, true)
-			# Trebevic ridge mast + hillside contour rings down the valley.
-			var m := Vector2(size.x * 0.22, top - 122.0)
-			draw_line(m, m + Vector2(0, -24), Pal.with_alpha(th.accent, 0.45), 2.0, true)
-			draw_circle(m + Vector2(0, -25), 2.4, Pal.with_alpha(th.accent, 0.72))
+				draw_colored_polygon(poly, Pal.with_alpha(fill, 0.48 - float(layer) * 0.08))
+				draw_polyline(pts, Pal.with_alpha(th.accent if layer == 0 else th.ink, 0.24 - float(layer) * 0.05), 1.6, true)
+			# Pine trees along Trebevic ridge + iconic tower beacon.
+			for p_i in 9:
+				var tx := size.x * (0.08 + float(p_i) * 0.105)
+				var ty := top - 44.0 - sin(float(p_i) * 1.3) * 16.0
+				_glyph_pine(Vector2(tx, ty), 0.72 + float(p_i % 3) * 0.14, Pal.with_alpha(Pal.SAGE, 0.42))
+			var m := Vector2(size.x * 0.22, top - 120.0)
+			draw_line(m, m + Vector2(0, -28), Pal.with_alpha(th.accent, 0.55), 2.2, true)
+			draw_circle(m + Vector2(0, -29), 3.0, th.accent)
 		"istanbul":
-			# Soft Anatolian & European hills with twin dome skyline crest.
 			for layer in 2:
 				var pts := PackedVector2Array()
-				var base := top - 14.0 - float(layer) * 30.0
+				var base := top - 12.0 - float(layer) * 30.0
 				for k in 33:
 					var t := float(k) / 32.0
 					var px := t * size.x
-					var py := base - (sin(t * 3.8 + float(layer) * 2.1) * 0.45 + 0.65) * (22.0 + float(layer) * 10.0)
+					var py := base - (sin(t * 3.8 + float(layer) * 2.1) * 0.45 + 0.65) * (24.0 + float(layer) * 10.0)
 					pts.append(Vector2(px, py))
 				var poly := pts.duplicate()
 				poly.append(Vector2(size.x, top + 72.0))
 				poly.append(Vector2(0, top + 72.0))
-				draw_colored_polygon(poly, Pal.with_alpha(th.hill if layer == 0 else th.hill_far, 0.44))
-				draw_polyline(pts, Pal.with_alpha(th.water_edge, 0.24), 1.5, true)
-			# Grand skyline crest: domes & slender minarets.
-			var cx := size.x * 0.56
-			_glyph_istanbul_mosque(Vector2(cx, top - 14.0), 1.25, Pal.with_alpha(th.hill_far.lightened(0.14), 0.78), th.accent)
+				draw_colored_polygon(poly, Pal.with_alpha(th.hill if layer == 0 else th.hill_far, 0.50))
+				draw_polyline(pts, Pal.with_alpha(th.water_edge, 0.26), 1.5, true)
+			_glyph_istanbul_mosque(Vector2(size.x * 0.56, top - 14.0), 1.32, th)
 		"paris":
-			# Montmartre hill + delicate rose/lavender horizon clouds + Eiffel crest.
 			var pts := PackedVector2Array()
 			for k in 33:
 				var t := float(k) / 32.0
 				var px := t * size.x
-				var hill := exp(-pow((t - 0.26) / 0.22, 2.0)) * 52.0 + sin(t * 3.1) * 10.0
+				var hill := exp(-pow((t - 0.26) / 0.22, 2.0)) * 54.0 + sin(t * 3.1) * 10.0
 				pts.append(Vector2(px, top - 12.0 - hill))
 			var poly := pts.duplicate()
 			poly.append(Vector2(size.x, top + 76.0))
 			poly.append(Vector2(0, top + 76.0))
-			draw_colored_polygon(poly, Pal.with_alpha(th.hill, 0.46))
-			draw_polyline(pts, Pal.with_alpha(th.get("rose", th.accent), 0.30), 1.6, true)
-			_glyph_sacre_coeur(Vector2(size.x * 0.26, top - 62.0), 0.95, Pal.with_alpha(UiTokens.INK_IVORY, 0.28))
-			_glyph_eiffel(Vector2(size.x * 0.74, top - 12.0), 1.12, Pal.with_alpha(th.ink, 0.45), th.accent)
-	# Subtle organic topographic contour arcs scattered along the atlas.
-	for band in range(2, nodes.size(), 4):
-		var c := node_position(band)
-		var lx := size.x * (0.20 if band % 8 == 2 else 0.78)
-		var rx := size.x * 0.13
-		var ry := 26.0
-		var epts := PackedVector2Array()
-		for k in 25:
-			var a := TAU * float(k) / 24.0
-			epts.append(Vector2(lx + cos(a) * rx, c.y + sin(a) * ry))
-		draw_colored_polygon(epts, Pal.with_alpha(th.land, 0.28))
-		draw_polyline(epts, Pal.with_alpha(th.ink, 0.08), 1.0, true)
+			draw_colored_polygon(poly, Pal.with_alpha(th.hill, 0.52))
+			draw_polyline(pts, Pal.with_alpha(th.get("rose", th.accent), 0.34), 1.6, true)
+			_glyph_sacre_coeur(Vector2(size.x * 0.26, top - 64.0), 1.0, th)
+			_glyph_eiffel(Vector2(size.x * 0.74, top - 12.0), 1.18, th)
+	# Smoothly dissolve the base of the summit hills into the atlas canvas (no hard edge).
+	var blend_top := top + 10.0
+	var blend_bot := top + 92.0
+	var canvas_col: Color = th.paper_top.lerp(th.paper_bot, clampf(blend_bot / maxf(size.y, 1.0), 0.0, 0.5))
+	draw_polygon(
+		PackedVector2Array([Vector2(0, blend_top), Vector2(size.x, blend_top), Vector2(size.x, blend_bot), Vector2(0, blend_bot)]),
+		PackedColorArray([Pal.with_alpha(canvas_col, 0.0), Pal.with_alpha(canvas_col, 0.0), canvas_col, canvas_col]))
 
 
 func _draw_city_waterway(th: Dictionary) -> void:
@@ -291,51 +325,71 @@ func _draw_city_waterway(th: Dictionary) -> void:
 		return
 	match city:
 		"sarajevo":
-			# Miljacka crossing cleanly between stops 1-2 and again gently near stops 14-16.
-			_draw_river_band((node_position(0).y + node_position(1).y) * 0.5 + 4.0, 26.0, 9.0, 0.4, th, true)
+			_draw_river_band((node_position(0).y + node_position(1).y) * 0.5 + 4.0, 28.0, 14.0, 0.4, th, true)
 			if nodes.size() >= 16:
-				_draw_river_band((node_position(14).y + node_position(15).y) * 0.5, 22.0, 8.0, 2.2, th, true)
+				_draw_river_band((node_position(14).y + node_position(15).y) * 0.5, 25.0, 13.0, 2.2, th, true)
 		"istanbul":
-			# Broad Bosphorus strait sweeping across two scenic stretches with gulls & ferry wakes.
-			_draw_river_band((node_position(3).y + node_position(4).y) * 0.5, 44.0, 14.0, 1.1, th, false)
+			_draw_river_band((node_position(3).y + node_position(4).y) * 0.5, 48.0, 18.0, 1.1, th, false)
 			if nodes.size() >= 13:
-				_draw_river_band((node_position(11).y + node_position(12).y) * 0.5, 48.0, 16.0, 2.8, th, false)
+				_draw_river_band((node_position(11).y + node_position(12).y) * 0.5, 52.0, 20.0, 2.8, th, false)
 		"paris":
-			# Graceful Seine bend with Parisian stone bridges.
-			_draw_river_band((node_position(2).y + node_position(3).y) * 0.5, 34.0, 13.0, 0.9, th, true)
+			_draw_river_band((node_position(2).y + node_position(3).y) * 0.5, 36.0, 16.0, 0.9, th, true)
 			if nodes.size() >= 14:
-				_draw_river_band((node_position(12).y + node_position(13).y) * 0.5, 32.0, 11.0, 3.1, th, true)
+				_draw_river_band((node_position(12).y + node_position(13).y) * 0.5, 34.0, 14.0, 3.1, th, true)
 
 
 func _draw_river_band(y_mid: float, half_w: float, amp: float, phase: float, th: Dictionary, with_bridge: bool) -> void:
 	var top := PackedVector2Array()
 	var bottom := PackedVector2Array()
+	var inner_top := PackedVector2Array()
+	var inner_bot := PackedVector2Array()
 	for k in 41:
 		var t := float(k) / 40.0
 		var x := t * size.x
-		var wave := sin(t * 5.6 + phase) * amp
+		var wave := sin(t * 5.2 + phase) * amp + cos(t * 2.4 + phase) * (amp * 0.35)
 		top.append(Vector2(x, y_mid - half_w + wave))
-		bottom.append(Vector2(x, y_mid + half_w + wave * 0.85))
+		bottom.append(Vector2(x, y_mid + half_w + wave * 0.90))
+		inner_top.append(Vector2(x, y_mid - half_w * 0.55 + wave))
+		inner_bot.append(Vector2(x, y_mid + half_w * 0.55 + wave * 0.90))
+
+	# Stone quay embankments flanking the water
 	var poly := top.duplicate()
 	for k in range(bottom.size() - 1, -1, -1):
 		poly.append(bottom[k])
-	draw_colored_polygon(poly, Pal.with_alpha(th.water, 0.78))
-	draw_polyline(top, Pal.with_alpha(th.water_edge, 0.34), 1.6, true)
-	draw_polyline(bottom, Pal.with_alpha(th.water_edge, 0.24), 1.4, true)
-	# Gentle water shimmer & reflections.
-	var drift := 0.0 if UiTokens.reduced_motion() else _t * 8.0
-	for k in 10:
-		var rx := fposmod(float(k) * 89.0 + drift, size.x)
-		var ry := y_mid + sin(rx / size.x * 5.6 + phase) * amp + float((k % 3) - 1) * (half_w * 0.42)
+	draw_colored_polygon(poly, Pal.with_alpha(th.water, 0.88))
+
+	# Deeper central current channel
+	var inner_poly := inner_top.duplicate()
+	for k in range(inner_bot.size() - 1, -1, -1):
+		inner_poly.append(inner_bot[k])
+	draw_colored_polygon(inner_poly, Pal.with_alpha(th.water.darkened(0.28), 0.72))
+
+	# Crisp embankment rims
+	draw_polyline(top, Pal.with_alpha(th.water_edge, 0.45), 2.2, true)
+	draw_polyline(bottom, Pal.with_alpha(th.water_edge, 0.32), 2.0, true)
+
+	# Drifting amber & moonlight ripples on water
+	var drift := 0.0 if UiTokens.reduced_motion() else _t * 9.0
+	for k in 14:
+		var rx := fposmod(float(k) * 68.0 + drift, size.x)
+		var rt := rx / maxf(size.x, 1.0)
+		var wave := sin(rt * 5.2 + phase) * amp + cos(rt * 2.4 + phase) * (amp * 0.35)
+		var ry := y_mid + wave + float((k % 3) - 1) * (half_w * 0.44)
 		var rcol: Color = th.accent if k % 3 == 0 else UiTokens.INK_IVORY
-		draw_line(Vector2(rx, ry), Vector2(rx + 16.0, ry), Pal.with_alpha(rcol, 0.20), 1.5, true)
+		var rlen := 12.0 + float(k % 3) * 7.0
+		draw_line(Vector2(rx, ry), Vector2(rx + rlen, ry), Pal.with_alpha(rcol, 0.28 if k % 3 == 0 else 0.16), 1.6, true)
+
 	if city == "istanbul":
-		# Tiny Bosphorus ferry & gull silhouette.
-		var fx := fposmod(size.x * 0.25 + drift * 0.7, size.x * 0.85) + size.x * 0.06
-		var fy := y_mid + sin(fx / size.x * 5.6 + phase) * amp
-		draw_colored_polygon(PackedVector2Array([Vector2(fx - 12, fy), Vector2(fx + 14, fy), Vector2(fx + 9, fy + 5), Vector2(fx - 9, fy + 5)]), Pal.with_alpha(UiTokens.INK_IVORY, 0.55))
-		draw_rect(Rect2(fx - 5, fy - 5, 10, 5), Pal.with_alpha(th.accent, 0.65))
-		draw_line(Vector2(fx - 26, fy + 2), Vector2(fx - 13, fy + 2), Pal.with_alpha(UiTokens.INK_IVORY, 0.24), 1.2, true)
+		# Iconic Bosphorus ferry with glowing cabin windows & silvery wake
+		var fx := fposmod(size.x * 0.22 + drift * 0.85, size.x * 0.84) + size.x * 0.08
+		var ft := fx / maxf(size.x, 1.0)
+		var fy := y_mid + sin(ft * 5.2 + phase) * amp + cos(ft * 2.4 + phase) * (amp * 0.35)
+		draw_line(Vector2(fx - 36, fy + 2), Vector2(fx - 14, fy + 2), Pal.with_alpha(UiTokens.INK_IVORY, 0.30), 1.6, true)
+		draw_line(Vector2(fx - 28, fy + 5), Vector2(fx - 13, fy + 4), Pal.with_alpha(UiTokens.INK_IVORY, 0.16), 1.2, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(fx - 14, fy), Vector2(fx + 16, fy), Vector2(fx + 11, fy + 6), Vector2(fx - 11, fy + 6)]), Pal.with_alpha(UiTokens.INK_IVORY, 0.78))
+		draw_rect(Rect2(fx - 7, fy - 6, 15, 6), Pal.with_alpha(th.accent, 0.82))
+		draw_rect(Rect2(fx - 1, fy - 10, 4, 4), Pal.with_alpha(th.roof, 0.85))
+
 	if with_bridge:
 		var bx := size.x * 0.5
 		var best := INF
@@ -343,46 +397,57 @@ func _draw_river_band(y_mid: float, half_w: float, amp: float, phase: float, th:
 			if absf(p.y - y_mid) < best:
 				best = absf(p.y - y_mid)
 				bx = p.x
-		var bridge := Vector2(bx, y_mid + sin(bx / size.x * 5.6 + phase) * amp)
-		var stone := Pal.mix(Pal.STONE, th.land, 0.45)
-		draw_rect(Rect2(bridge.x - 40.0, bridge.y - half_w * 0.75, 80.0, 9.0), Pal.with_alpha(stone, 0.85))
-		draw_arc(bridge + Vector2(-14, 4), 14.0, PI, TAU, 16, Pal.with_alpha(stone, 0.72), 3.0, true)
-		draw_arc(bridge + Vector2(14, 4), 14.0, PI, TAU, 16, Pal.with_alpha(stone, 0.72), 3.0, true)
-		draw_circle(bridge + Vector2(-34, -half_w * 0.75 - 3), 2.5, Pal.with_alpha(th.accent, 0.85))
-		draw_circle(bridge + Vector2(34, -half_w * 0.75 - 3), 2.5, Pal.with_alpha(th.accent, 0.85))
+		var bt := bx / maxf(size.x, 1.0)
+		var bridge := Vector2(bx, y_mid + sin(bt * 5.2 + phase) * amp + cos(bt * 2.4 + phase) * (amp * 0.35))
+		var stone := Pal.mix(Pal.STONE, th.land, 0.36)
+		var stone_dark := stone.darkened(0.32)
+		# Multi-arch stone bridge deck & parapet
+		draw_rect(Rect2(bridge.x - 46.0, bridge.y - half_w * 0.82, 92.0, 12.0), stone)
+		draw_line(Vector2(bridge.x - 46.0, bridge.y - half_w * 0.82), Vector2(bridge.x + 46.0, bridge.y - half_w * 0.82), Pal.with_alpha(UiTokens.INK_IVORY, 0.35), 1.4, true)
+		for ax in [-22.0, 0.0, 22.0]:
+			draw_arc(bridge + Vector2(ax, 4.0), 11.0, PI, TAU, 16, stone_dark, 3.2, true)
+		# Warm bridge lamps with soft amber halos
+		for lx in [-38.0, 38.0]:
+			var lp := bridge + Vector2(lx, -half_w * 0.82 - 4.0)
+			UiTokens.draw_radial_fan(self, lp, 18.0, Pal.with_alpha(th.accent, 0.34), Pal.with_alpha(th.accent, 0.0), 1e9, 16)
+			draw_circle(lp, 2.8, th.accent)
 
 
 func _draw_city_scenery(i: int, th: Dictionary) -> void:
 	var c := node_position(i)
 	var side := -1.0 if c.x > size.x * 0.5 else 1.0
-	var at := Vector2(clampf(size.x * 0.5 + side * size.x * 0.29, 76.0, size.x - 76.0), c.y + 8.0)
-	var landmark := int(nodes[i].get("landmark", 0))
-	var col := Pal.with_alpha(th.ink, 0.42)
+	var at := Vector2(clampf(size.x * 0.5 + side * size.x * 0.30, 82.0, size.x - 82.0), c.y + 10.0)
 	match city:
 		"sarajevo":
-			if landmark == JourneyAtmosphere.Landmark.SEBILJ or i == 4:
-				_glyph_sebilj(at + Vector2(0, 26), 1.05, col, th.accent)
-			elif landmark == JourneyAtmosphere.Landmark.MINARETS or i % 6 == 3:
-				_glyph_minaret(at + Vector2(-28, 28), 0.92, col)
-				_glyph_dome(at + Vector2(6, 28), 0.92, col)
+			# Curated non-repeating landmarks along Sarajevo's 20 rooftops!
+			if i == 4:
+				_glyph_sebilj(at + Vector2(0, 24), 1.15, th)
+			elif i == 8 or i == 17:
+				_glyph_sarajevo_mosque(at + Vector2(0, 26), 1.0, th)
+			elif i == 13:
+				_glyph_clock_tower(at + Vector2(0, 26), 1.02, th)
+			elif i == 19:
+				_glyph_sebilj(at + Vector2(0, 24), 1.0, th)
+			elif i % 3 == 1:
+				_glyph_bosnian_terrace(at, i, th)
 			else:
 				_glyph_bosnian_cluster(at, i, th)
 		"istanbul":
 			if i == 1 or i == 11 or i == 16:
-				_glyph_galata_tower(at + Vector2(0, 30), 1.0, col, th.accent)
-			elif i % 5 == 2 or i == 19:
-				_glyph_istanbul_mosque(at + Vector2(0, 28), 0.75, col, th.accent)
+				_glyph_galata_tower(at + Vector2(0, 28), 1.06, th)
+			elif i == 4 or i == 14 or i == 19:
+				_glyph_istanbul_mosque(at + Vector2(0, 26), 0.82, th)
 			else:
 				_glyph_istanbul_cluster(at, i, th)
 				if i % 3 == 0:
-					_glyph_gull(at + Vector2(-side * 24.0, -34.0), Pal.with_alpha(UiTokens.INK_IVORY, 0.48))
+					_glyph_gull(at + Vector2(-side * 24.0, -34.0), Pal.with_alpha(UiTokens.INK_IVORY, 0.55))
 		"paris":
 			if i == 4 or i == 18 or i == 19:
-				_glyph_eiffel(at + Vector2(0, 32), 0.85, col, th.accent)
-			elif i == 2 or i == 6 or i == 12:
-				_glyph_sacre_coeur(at + Vector2(0, 26), 0.85, Pal.with_alpha(UiTokens.INK_IVORY, 0.34))
+				_glyph_eiffel(at + Vector2(0, 30), 0.92, th)
+			elif i == 2 or i == 12:
+				_glyph_sacre_coeur(at + Vector2(0, 26), 0.88, th)
 			elif i == 8 or i == 16:
-				_glyph_notre_dame(at + Vector2(0, 26), 0.85, col, th.accent)
+				_glyph_notre_dame(at + Vector2(0, 26), 0.90, th)
 			else:
 				_glyph_paris_cluster(at, i, th)
 
@@ -391,22 +456,34 @@ func _draw_route(reveal: float, th: Dictionary) -> void:
 	var total := _curve_len[_curve_len.size() - 1]
 	var traveled := _traveled * reveal
 	var last_node_len := _length_at_point(nodes.size())
-	# Soft road shadow/underlay along full route for atlas coherence.
+
+	# Untraveled stepping-stone starlight trail
 	var d := 0.0
 	while d < total:
 		var p := _point_at(d)
 		var fade := 1.0 if d <= last_node_len else clampf(1.0 - (d - last_node_len) / (total - last_node_len + 0.01), 0.0, 1.0)
 		if d > traveled:
-			draw_circle(p, 2.6, Pal.with_alpha(th.ink, 0.36 * fade))
-		d += 15.0
-	# Traveled road: luminous warm gold inked trail with soft glow.
-	d = 0.0
-	while d < traveled:
-		var a := _point_at(d)
-		var b := _point_at(minf(d + 16.0, traveled))
-		draw_line(a, b, Pal.with_alpha(th.accent, 0.20), 10.0, true)
-		draw_line(a, b, Pal.with_alpha(th.accent, 0.90), 4.4, true)
-		d += 25.0
+			draw_circle(p, 5.2, Pal.with_alpha(th.ink, 0.10 * fade))
+			draw_circle(p, 2.4, Pal.with_alpha(th.ink, 0.42 * fade))
+		d += 16.0
+
+	# Traveled golden rooftop road: continuous luminous under-glow + crisp stitched gold ribbon
+	if traveled > 2.0:
+		var glow_pts := PackedVector2Array()
+		var gd := 0.0
+		while gd <= traveled:
+			glow_pts.append(_point_at(gd))
+			gd += 10.0
+		glow_pts.append(_point_at(traveled))
+		if glow_pts.size() >= 2:
+			draw_polyline(glow_pts, Pal.with_alpha(th.accent, 0.16), 14.0, true)
+			draw_polyline(glow_pts, Pal.with_alpha(th.accent, 0.34), 6.5, true)
+		d = 0.0
+		while d < traveled:
+			var a := _point_at(d)
+			var b := _point_at(minf(d + 14.0, traveled))
+			draw_line(a, b, Pal.with_alpha(th.accent.lerp(UiTokens.INK_IVORY, 0.25), 0.94), 3.6, true)
+			d += 22.0
 
 
 func _point_at(dist: float) -> Vector2:
@@ -437,12 +514,15 @@ func _draw_node(i: int, show: float, th: Dictionary) -> void:
 	var a := show
 	var reduced := UiTokens.reduced_motion()
 
-	# Current stop breathing aura.
+	# Radiant lantern aura behind active or mastered nodes
 	if current:
 		var pulse := 0.5 if reduced else (0.5 + 0.5 * sin(_t * 2.4))
-		draw_circle(c, r + 20.0 + 5.0 * pulse, Pal.with_alpha(th.accent, 0.11 * a))
-		draw_arc(c, r + 10.0 + 3.5 * pulse, 0.0, TAU, 48, Pal.with_alpha(th.accent, (0.38 + 0.32 * pulse) * a), 2.4, true)
-	# Selected ring (distinct crisp ivory outline).
+		UiTokens.draw_radial_fan(self, c, r + 36.0 + 6.0 * pulse, Pal.with_alpha(th.accent, 0.28 * a), Pal.with_alpha(th.accent, 0.0), 1e9, 28)
+		draw_arc(c, r + 11.0 + 3.5 * pulse, 0.0, TAU, 48, Pal.with_alpha(th.accent, (0.48 + 0.32 * pulse) * a), 2.4, true)
+	elif mastered:
+		UiTokens.draw_radial_fan(self, c, r + 22.0, Pal.with_alpha(th.accent, 0.16 * a), Pal.with_alpha(th.accent, 0.0), 1e9, 24)
+
+	# Selected crisp ivory outline ring
 	if number == selected:
 		draw_arc(c, r + 7.5, 0.0, TAU, 48, Pal.with_alpha(UiTokens.INK_IVORY, 0.96 * a), 2.8, true)
 
@@ -463,19 +543,22 @@ func _draw_node(i: int, show: float, th: Dictionary) -> void:
 		ink = UiTokens.BG_MIDNIGHT
 	else:
 		fill = UiTokens.STATE_LOCKED_BG
-		rim = Pal.with_alpha(th.ink, 0.38)
+		rim = Pal.with_alpha(th.ink, 0.40)
 		ink = UiTokens.STATE_LOCKED_INK
 
-	# Soft drop shadow under medallion.
-	draw_circle(c + Vector2(0, 4.5), r, Pal.with_alpha(UiTokens.SURFACE_DEEP, (0.52 if unlocked else 0.32) * a))
+	# Soft elevated drop shadow under medallion
+	draw_circle(c + Vector2(0, 5.5), r, Pal.with_alpha(UiTokens.SURFACE_DEEP, (0.60 if unlocked else 0.36) * a))
 
 	if milestone:
 		_draw_stamp(c, r, Pal.with_alpha(fill, a), Pal.with_alpha(rim, a), unlocked, th)
 	else:
 		draw_circle(c, r, Pal.with_alpha(fill, a))
-		draw_arc(c, r - 1.5, 0.0, TAU, 48, Pal.with_alpha(rim, a), 3.0 if mastered or unlocked else 1.8, true)
+		# Subtle upper crescent highlight on unlocked medallions
+		if unlocked:
+			draw_arc(c, r - 4.0, -PI * 0.85, -PI * 0.15, 24, Pal.with_alpha(Color.WHITE, 0.35 * a), 2.0, true)
+		draw_arc(c, r - 1.5, 0.0, TAU, 48, Pal.with_alpha(rim, a), 3.2 if mastered or unlocked else 1.8, true)
 		if mastered:
-			draw_arc(c, r - 6.0, 0.0, TAU, 40, Pal.with_alpha(th.accent, 0.55 * a), 1.2, true)
+			draw_arc(c, r - 6.5, 0.0, TAU, 40, Pal.with_alpha(th.accent, 0.58 * a), 1.3, true)
 
 	if unlocked:
 		if milestone:
@@ -490,44 +573,52 @@ func _draw_node(i: int, show: float, th: Dictionary) -> void:
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(font, Vector2(c.x - tw * 0.5, c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Pal.with_alpha(ink, a))
 	else:
-		_draw_lock(c, r * 0.38, Pal.with_alpha(ink, a))
+		_draw_lock(c, r * 0.36, Pal.with_alpha(ink, a))
 
-	# Measured clamped title pill below medallion (never runs offscreen!).
+	# Frosted title pill below medallion (measured and clamped inside viewport)
 	var name_y := c.y + r + 26.0
 	var title := str(n.get("title", ""))
 	var tfont := Typo.ui_semibold()
-	var tfs := 19
+	var tfs := 18
 	var max_label_w := minf(240.0, size.x - 40.0)
-	var measured_w := minf(max_label_w, tfont.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 24.0)
+	var measured_w := minf(max_label_w, tfont.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 26.0)
 	var lx := clampf(c.x - measured_w * 0.5, 16.0, size.x - measured_w - 16.0)
 	var pill := Rect2(lx, name_y - 20.0, measured_w, 28.0)
-	UiDraw.round_rect(self, pill, 14, Pal.with_alpha(th.paper_bot, (0.82 if unlocked else 0.62) * a), Pal.with_alpha(th.accent if number == selected else th.ink, (0.45 if number == selected else 0.14) * a), 1)
+	UiDraw.round_rect(self, pill, 14, Pal.with_alpha(th.paper_bot, (0.86 if unlocked else 0.68) * a), Pal.with_alpha(th.accent if number == selected else th.ink, (0.58 if number == selected else 0.16) * a), 1)
 	var tcol := UiTokens.INK_IVORY if unlocked else Pal.with_alpha(UiTokens.INK_MUTED, 0.85)
 	draw_string(tfont, Vector2(pill.position.x + 8.0, pill.position.y + Typo.baseline(tfont, tfs, pill.size.y)), title, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 16.0, tfs, Pal.with_alpha(tcol, a))
 
-	# Star row tucked cleanly below title pill.
+	# Star row tucked cleanly below title pill
 	if cleared:
 		for k in 3:
-			var sp := Vector2(c.x + (float(k) - 1.0) * 23.0, pill.end.y + 13.0)
+			var sp := Vector2(c.x + (float(k) - 1.0) * 23.0, pill.end.y + 14.0)
 			if k < stars:
+				draw_circle(sp, 11.0, Pal.with_alpha(th.accent, 0.16 * a))
 				UiDraw.star(self, sp, 9.5, Pal.with_alpha(th.accent, a))
 			else:
-				_star_outline(sp, 9.0, Pal.with_alpha(UiTokens.INK_IVORY, 0.36 * a))
+				_star_outline(sp, 8.8, Pal.with_alpha(UiTokens.INK_IVORY, 0.34 * a))
 
-	# Equipped cat standing beside the current stop with a clean grounded shadow.
+	# Equipped cat standing on a cozy twilight ledge beside the current stop
 	if current and cat_texture != null:
 		var th_px := 86.0
 		var tw2 := th_px * float(cat_texture.get_width()) / float(cat_texture.get_height())
 		var side := -1.0 if c.x > size.x * 0.5 else 1.0
-		var foot := c + Vector2(side * (r + 18.0 + tw2 * 0.36), r * 0.52)
+		var foot := c + Vector2(side * (r + 22.0 + tw2 * 0.34), r * 0.54)
 		var bob := 0.0 if reduced else sin(_t * 1.8) * 1.4
+		# Warm halo + tiny rooftop ledge under the cat
+		UiTokens.draw_radial_fan(self, foot + Vector2(0, -34.0), 54.0, Pal.with_alpha(th.accent, 0.20 * a), Pal.with_alpha(th.accent, 0.0), 1e9, 20)
+		var ledge := PackedVector2Array([
+			foot + Vector2(-tw2 * 0.42, -2.0), foot + Vector2(tw2 * 0.42, -2.0),
+			foot + Vector2(tw2 * 0.36, 7.0), foot + Vector2(-tw2 * 0.36, 7.0),
+		])
+		draw_colored_polygon(ledge, Pal.with_alpha(th.roof, 0.78 * a))
+		draw_line(ledge[0], ledge[1], Pal.with_alpha(UiTokens.INK_IVORY, 0.30 * a), 1.4, true)
 		draw_set_transform(foot + Vector2(0, bob), 0.0, Vector2(-side, 1.0))
-		# Soft contact ellipse strictly beneath paws.
 		var sh_pts := PackedVector2Array()
 		for k in 20:
 			var ang := TAU * float(k) / 20.0
-			sh_pts.append(Vector2(cos(ang) * tw2 * 0.30, -3.0 + sin(ang) * 7.5))
-		draw_colored_polygon(sh_pts, Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.42 * a))
+			sh_pts.append(Vector2(cos(ang) * tw2 * 0.30, -3.0 + sin(ang) * 6.5))
+		draw_colored_polygon(sh_pts, Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.48 * a))
 		draw_texture_rect(cat_texture, Rect2(-tw2 * 0.5, -th_px, tw2, th_px), false, Color(1, 1, 1, a))
 		draw_set_transform(Vector2.ZERO)
 
@@ -542,7 +633,7 @@ func _star_outline(c: Vector2, r: float, col: Color) -> void:
 
 func _draw_stamp(c: Vector2, r: float, fill: Color, rim: Color, unlocked: bool, th: Dictionary) -> void:
 	var half := r * 0.90
-	draw_set_transform(c, -0.06, Vector2.ONE)
+	draw_set_transform(c, -0.05, Vector2.ONE)
 	var rect := Rect2(-half, -half, half * 2.0, half * 2.0)
 	draw_rect(rect, fill)
 	draw_rect(rect.grow(-5.5), rim, false, 2.0)
@@ -552,7 +643,7 @@ func _draw_stamp(c: Vector2, r: float, fill: Color, rim: Color, unlocked: bool, 
 		for p: Vector2 in [Vector2(-half + half * 2.0 * t, -half), Vector2(-half + half * 2.0 * t, half), Vector2(-half, -half + half * 2.0 * t), Vector2(half, -half + half * 2.0 * t)]:
 			draw_circle(p, 3.0, th.paper_bot)
 	if unlocked:
-		draw_rect(rect.grow(-5.5), Pal.with_alpha(th.roof, 0.12))
+		draw_rect(rect.grow(-5.5), Pal.with_alpha(th.roof, 0.14))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -564,14 +655,11 @@ func _draw_envelope(c: Vector2, w: float, col: Color, th: Dictionary) -> void:
 
 
 func _draw_lantern(c: Vector2, s: float, col: Color, th: Dictionary) -> void:
-	# Hang ring & cap
 	draw_arc(c + Vector2(0, -s * 0.85), s * 0.22, 0.0, TAU, 14, col, 2.0, true)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.52, -s * 0.45), c + Vector2(s * 0.52, -s * 0.45), c + Vector2(0, -s * 0.72)]), col)
-	# Warm glowing glass body
 	var body := Rect2(c.x - s * 0.46, c.y - s * 0.45, s * 0.92, s * 0.95)
-	UiDraw.round_rect(self, body, 5, Pal.with_alpha(th.accent, 0.75 * col.a), col, 2)
-	draw_circle(c + Vector2(0, s * 0.02), s * 0.22, Pal.with_alpha(UiTokens.INK_IVORY, 0.92 * col.a))
-	# Base pedestal
+	UiDraw.round_rect(self, body, 5, Pal.with_alpha(th.accent, 0.82 * col.a), col, 2)
+	draw_circle(c + Vector2(0, s * 0.02), s * 0.22, Pal.with_alpha(UiTokens.INK_IVORY, 0.94 * col.a))
 	draw_line(c + Vector2(-s * 0.56, s * 0.52), c + Vector2(s * 0.56, s * 0.52), col, 2.4, true)
 
 
@@ -582,88 +670,199 @@ func _draw_lock(c: Vector2, s: float, col: Color) -> void:
 
 
 # ---------------------------------------------------------------------------
-# City-specific architectural glyphs
+# Curated Atmospheric City Neighborhood Vignettes & Landmarks
 # ---------------------------------------------------------------------------
+func _draw_vignette_base(at: Vector2, rx: float, th: Dictionary) -> void:
+	var pts := PackedVector2Array()
+	for k in 22:
+		var a := TAU * float(k) / 22.0
+		pts.append(at + Vector2(cos(a) * rx, 8.0 + sin(a) * 14.0))
+	draw_colored_polygon(pts, Pal.with_alpha(th.paper_bot, 0.52))
+	UiTokens.draw_radial_fan(self, at + Vector2(0, -6.0), rx * 1.15, Pal.with_alpha(th.accent, 0.12), Pal.with_alpha(th.accent, 0.0), 1e9, 20)
+
+
+func _glyph_pine(p: Vector2, s: float, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 0) * s, p + Vector2(8, 0) * s, p + Vector2(0, -28) * s]), col)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-6, -12) * s, p + Vector2(6, -12) * s, p + Vector2(0, -34) * s]), col.lightened(0.08))
+
+
 func _glyph_bosnian_cluster(at: Vector2, seed_i: int, th: Dictionary) -> void:
+	_draw_vignette_base(at, 66.0, th)
 	for k in 3:
-		var off := Vector2(float(k - 1) * 34.0, float(((seed_i + k) * 5) % 14) - 4.0)
+		var off := Vector2(float(k - 1) * 34.0, float(((seed_i + k) * 5) % 12) - 4.0)
 		var p := at + off
-		var w := 24.0 + float((seed_i + k) % 2) * 8.0
-		var h := 18.0 + float((seed_i * 3 + k) % 3) * 4.0
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(Pal.mix(Pal.STONE, th.land, 0.48), 0.66))
-		# Hipped Bosnian terracotta roof with overhanging eaves.
+		var w := 28.0 + float((seed_i + k) % 2) * 8.0
+		var h := 22.0 + float((seed_i * 3 + k) % 3) * 5.0
+		var wall := Pal.mix(Pal.STONE, th.land, 0.38)
+		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(wall, 0.80))
+		draw_rect(Rect2(p.x + w * 0.14, p.y - h, w * 0.36, h), Pal.with_alpha(wall.darkened(0.32), 0.72))
+		# Hipped Bosnian terracotta roof with overhanging eaves + chimney
+		draw_rect(Rect2(p.x + w * 0.18, p.y - h - 18.0, 4.0, 10.0), Pal.with_alpha(th.roof_dark, 0.85))
 		draw_colored_polygon(PackedVector2Array([
 			p + Vector2(-w * 0.64, -h + 1), p + Vector2(w * 0.64, -h + 1),
-			p + Vector2(w * 0.32, -h - 13.0), p + Vector2(-w * 0.32, -h - 13.0)]),
-			Pal.with_alpha(th.roof if k % 2 == 0 else th.roof_dark, 0.72))
-		draw_rect(Rect2(p.x - 3.0, p.y - h * 0.58, 5.5, 6.0), Pal.with_alpha(th.accent, 0.62))
-	# Cypress / Bosnian pine beside the mahala houses.
-	var tp := at + Vector2(46.0 if seed_i % 2 == 0 else -46.0, 6.0)
-	draw_colored_polygon(PackedVector2Array([tp + Vector2(-8, 0), tp + Vector2(8, 0), tp + Vector2(0, -28)]), Pal.with_alpha(Pal.SAGE, 0.52))
+			p + Vector2(w * 0.30, -h - 14.0), p + Vector2(-w * 0.30, -h - 14.0)]),
+			Pal.with_alpha(th.roof if k % 2 == 0 else th.roof_dark, 0.88))
+		draw_line(p + Vector2(-w * 0.64, -h + 1), p + Vector2(w * 0.64, -h + 1), Pal.with_alpha(UiTokens.INK_IVORY, 0.22), 1.2, true)
+		# Warm lit windows
+		for wx in [-6.0, 2.5]:
+			draw_rect(Rect2(p.x + wx, p.y - h * 0.64, 5.0, 6.5), Pal.with_alpha(th.accent, 0.80))
+	var tp := at + Vector2(52.0 if seed_i % 2 == 0 else -52.0, 6.0)
+	_glyph_pine(tp, 1.0, Pal.with_alpha(Pal.SAGE, 0.64))
+
+
+func _glyph_bosnian_terrace(at: Vector2, seed_i: int, th: Dictionary) -> void:
+	_draw_vignette_base(at, 62.0, th)
+	# Hillside mahala townhouse with timber doksat bay + glowing porch lantern
+	var w := 48.0
+	var h := 32.0
+	var wall := Pal.mix(Pal.STONE, th.land, 0.34)
+	draw_rect(Rect2(at.x - w * 0.5, at.y - h, w, h), Pal.with_alpha(wall, 0.82))
+	# Projecting upper timber bay
+	draw_rect(Rect2(at.x - w * 0.56, at.y - h, w * 1.12, h * 0.52), Pal.with_alpha(Color("6d4f3d"), 0.88))
+	draw_colored_polygon(PackedVector2Array([
+		at + Vector2(-w * 0.68, -h + 1), at + Vector2(w * 0.68, -h + 1),
+		at + Vector2(w * 0.34, -h - 16.0), at + Vector2(-w * 0.34, -h - 16.0)]),
+		Pal.with_alpha(th.roof, 0.90))
+	for wx in [-16.0, -3.0, 10.0]:
+		draw_rect(Rect2(at.x + wx, at.y - h + 4.0, 6.0, 8.0), Pal.with_alpha(th.accent, 0.84))
+	_glyph_pine(at + Vector2(-42.0 if seed_i % 2 == 0 else 42.0, 6.0), 1.12, Pal.with_alpha(Pal.SAGE, 0.66))
+
+
+func _glyph_sarajevo_mosque(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(-6.0, -10.0), 58.0 * s, th)
+	var body_c := Pal.mix(Pal.STONE, th.land, 0.42)
+	var dome_c := Pal.mix(th.ink, th.land, 0.35)
+	# Minaret with glowing balcony
+	var mp := p + Vector2(-32.0 * s, 0.0)
+	draw_rect(Rect2(mp.x - 3.2 * s, mp.y - 68.0 * s, 6.4 * s, 68.0 * s), body_c)
+	draw_rect(Rect2(mp.x - 6.5 * s, mp.y - 50.0 * s, 13.0 * s, 4.0 * s), body_c.lightened(0.14))
+	draw_colored_polygon(PackedVector2Array([mp + Vector2(-3.8, -68) * s, mp + Vector2(3.8, -68) * s, mp + Vector2(0, -86) * s]), dome_c)
+	draw_circle(mp + Vector2(0, -48.0) * s, 2.5 * s, th.accent)
+	# Prayer hall + shaded lead dome + crescent finial
+	draw_rect(Rect2(p.x - 20.0 * s, p.y - 20.0 * s, 48.0 * s, 20.0 * s), body_c)
+	var dome := PackedVector2Array()
+	for k in 15:
+		var ang := PI + PI * float(k) / 14.0
+		dome.append(p + Vector2(4.0 + cos(ang) * 20.0, -20.0 + sin(ang) * 18.0) * s)
+	draw_colored_polygon(dome, dome_c)
+	draw_line(p + Vector2(4.0, -38.0) * s, p + Vector2(4.0, -47.0) * s, th.accent, 1.8, true)
+	for wx in [-10.0, 2.0, 14.0]:
+		draw_rect(Rect2(p.x + wx * s, p.y - 13.0 * s, 5.0 * s, 8.0 * s), Pal.with_alpha(th.accent, 0.78))
+
+
+func _glyph_clock_tower(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -8.0), 42.0 * s, th)
+	var stone := Pal.mix(Pal.STONE, th.land, 0.36)
+	draw_rect(Rect2(p.x - 13.0 * s, p.y - 64.0 * s, 26.0 * s, 64.0 * s), stone)
+	draw_rect(Rect2(p.x + 3.0 * s, p.y - 64.0 * s, 10.0 * s, 64.0 * s), stone.darkened(0.28))
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-15, -64) * s, p + Vector2(15, -64) * s, p + Vector2(0, -82) * s]), th.roof)
+	# Glowing clock face
+	var cc := p + Vector2(0, -48.0 * s)
+	UiTokens.draw_radial_fan(self, cc, 16.0 * s, Pal.with_alpha(th.accent, 0.34), Pal.with_alpha(th.accent, 0.0), 1e9, 16)
+	draw_circle(cc, 7.5 * s, th.accent)
+	draw_line(cc, cc + Vector2(0, -4.5 * s), UiTokens.BG_MIDNIGHT, 1.6, true)
+	draw_line(cc, cc + Vector2(3.5 * s, 0), UiTokens.BG_MIDNIGHT, 1.6, true)
+
+
+func _glyph_sebilj(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -8.0), 46.0 * s, th)
+	var wood := Color("7d5943")
+	var dome_c := Pal.mix(th.ink, Color("48636d"), 0.52)
+	draw_rect(Rect2(p.x - 17.0 * s, p.y - 26.0 * s, 34.0 * s, 26.0 * s), wood)
+	# Projecting Ottoman eave
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-26, -26) * s, p + Vector2(26, -26) * s, p + Vector2(20, -32) * s, p + Vector2(-20, -32) * s]), th.roof)
+	var dome := PackedVector2Array()
+	for k in 15:
+		var ang := PI + PI * float(k) / 14.0
+		dome.append(p + Vector2(cos(ang) * 18.0, -32.0 + sin(ang) * 16.0) * s)
+	draw_colored_polygon(dome, dome_c)
+	draw_line(p + Vector2(0, -48) * s, p + Vector2(0, -57) * s, th.accent, 2.0, true)
+	draw_circle(p + Vector2(0, -57) * s, 2.2 * s, th.accent)
+	for k: float in [-9.0, 0.0, 9.0]:
+		draw_rect(Rect2(p.x + (k - 2.6) * s, p.y - 21.0 * s, 5.2 * s, 13.0 * s), Pal.with_alpha(th.accent, 0.85))
 
 
 func _glyph_istanbul_cluster(at: Vector2, seed_i: int, th: Dictionary) -> void:
+	_draw_vignette_base(at, 62.0, th)
 	for k in 3:
 		var off := Vector2(float(k - 1) * 32.0, float(((seed_i + k) * 7) % 12) - 4.0)
 		var p := at + off
-		var w := 24.0
-		var h := 20.0 + float((seed_i + k) % 3) * 5.0
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(Pal.mix(UiTokens.INK_IVORY, th.land, 0.55), 0.56))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-w * 0.58, -h), p + Vector2(w * 0.58, -h), p + Vector2(0, -h - 11.0)]), Pal.with_alpha(th.roof, 0.70))
-		draw_rect(Rect2(p.x - 6, p.y - h + 6, 4.5, 6.5), Pal.with_alpha(th.accent, 0.62))
-		draw_rect(Rect2(p.x + 2, p.y - h + 6, 4.5, 6.5), Pal.with_alpha(th.accent, 0.45))
+		var w := 26.0
+		var h := 22.0 + float((seed_i + k) % 3) * 5.0
+		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(Pal.mix(UiTokens.INK_IVORY, th.land, 0.45), 0.78))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-w * 0.58, -h), p + Vector2(w * 0.58, -h), p + Vector2(0, -h - 11.0)]), Pal.with_alpha(th.roof, 0.88))
+		draw_rect(Rect2(p.x - 6, p.y - h + 6, 4.5, 6.5), Pal.with_alpha(th.accent, 0.82))
+		draw_rect(Rect2(p.x + 2, p.y - h + 6, 4.5, 6.5), Pal.with_alpha(th.accent, 0.55))
 
 
 func _glyph_paris_cluster(at: Vector2, seed_i: int, th: Dictionary) -> void:
+	_draw_vignette_base(at, 58.0, th)
 	for k in 2:
-		var off := Vector2(float(k) * 36.0 - 18.0, float(((seed_i + k) * 5) % 10) - 4.0)
+		var off := Vector2(float(k) * 38.0 - 19.0, float(((seed_i + k) * 5) % 10) - 4.0)
 		var p := at + off
-		var w := 30.0
-		var h := 24.0 + float((seed_i + k) % 2) * 6.0
-		# Cream limestone Haussmann facade + sloped zinc mansard roof + chimney pots.
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(Pal.mix(Pal.STONE, th.land, 0.42), 0.62))
+		var w := 32.0
+		var h := 26.0 + float((seed_i + k) % 2) * 6.0
+		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), Pal.with_alpha(Pal.mix(Pal.STONE, th.land, 0.34), 0.82))
 		draw_colored_polygon(PackedVector2Array([
 			p + Vector2(-w * 0.54, -h), p + Vector2(w * 0.54, -h),
 			p + Vector2(w * 0.36, -h - 12.0), p + Vector2(-w * 0.36, -h - 12.0)]),
-			Pal.with_alpha(th.roof, 0.78))
-		# Chimney pots.
-		draw_rect(Rect2(p.x - 8, p.y - h - 18, 4, 6), Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.65))
-		draw_rect(Rect2(p.x + 4, p.y - h - 17, 4, 5), Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.65))
+			Pal.with_alpha(th.roof, 0.90))
+		draw_rect(Rect2(p.x - 8, p.y - h - 18, 4, 6), Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.78))
+		draw_rect(Rect2(p.x + 4, p.y - h - 17, 4, 5), Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.78))
 		for wx in [-8.0, 2.0]:
-			draw_rect(Rect2(p.x + wx, p.y - h + 6, 5.0, 8.0), Pal.with_alpha(th.accent, 0.58))
+			draw_rect(Rect2(p.x + wx, p.y - h + 6, 5.5, 8.5), Pal.with_alpha(th.accent, 0.78))
 
 
-func _glyph_galata_tower(p: Vector2, s: float, col: Color, accent: Color) -> void:
-	draw_rect(Rect2(p.x - 11.0 * s, p.y - 60.0 * s, 22.0 * s, 60.0 * s), col)
-	draw_rect(Rect2(p.x - 14.0 * s, p.y - 64.0 * s, 28.0 * s, 5.0 * s), Pal.with_alpha(accent, 0.55))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -64) * s, p + Vector2(13, -64) * s, p + Vector2(0, -94) * s]), Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.62))
-	draw_line(p + Vector2(0, -94) * s, p + Vector2(0, -104) * s, col, 2.0, true)
-	for wy in [-48.0, -32.0, -16.0]:
-		draw_circle(p + Vector2(0, wy) * s, 2.4 * s, Pal.with_alpha(accent, 0.75))
+func _glyph_galata_tower(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -10.0), 42.0 * s, th)
+	var col := Pal.mix(Pal.STONE, th.land, 0.38)
+	draw_rect(Rect2(p.x - 12.0 * s, p.y - 62.0 * s, 24.0 * s, 62.0 * s), col)
+	draw_rect(Rect2(p.x + 2.0 * s, p.y - 62.0 * s, 10.0 * s, 62.0 * s), col.darkened(0.28))
+	draw_rect(Rect2(p.x - 15.0 * s, p.y - 66.0 * s, 30.0 * s, 5.0 * s), Pal.with_alpha(th.accent, 0.78))
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-14, -66) * s, p + Vector2(14, -66) * s, p + Vector2(0, -96) * s]), th.roof)
+	draw_line(p + Vector2(0, -96) * s, p + Vector2(0, -106) * s, th.accent, 2.0, true)
+	for wy in [-50.0, -34.0, -18.0]:
+		draw_circle(p + Vector2(0, wy) * s, 2.6 * s, th.accent)
 
 
-func _glyph_istanbul_mosque(p: Vector2, s: float, col: Color, accent: Color) -> void:
+func _glyph_istanbul_mosque(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -8.0), 66.0 * s, th)
+	var col := Pal.mix(th.ink, th.hill_far, 0.45)
 	for mx in [-46.0, 46.0]:
-		_glyph_minaret(p + Vector2(mx, 0) * s, s * 0.92, col)
-	_glyph_dome(p + Vector2(-22, 0) * s, s * 0.68, col)
-	_glyph_dome(p + Vector2(22, 0) * s, s * 0.68, col)
-	_glyph_dome(p, s * 1.05, col)
+		var mp := p + Vector2(mx, 0) * s
+		draw_rect(Rect2(mp.x - 2.6 * s, mp.y - 62.0 * s, 5.2 * s, 62.0 * s), col)
+		draw_colored_polygon(PackedVector2Array([mp + Vector2(-3.2, -62) * s, mp + Vector2(3.2, -62) * s, mp + Vector2(0, -78) * s]), col)
+	for d in [[-22.0, 0.68], [22.0, 0.68], [0.0, 1.05]]:
+		var dp := p + Vector2(d[0], 0.0) * s
+		var ds := float(d[1]) * s
+		draw_rect(Rect2(dp.x - 22.0 * ds, dp.y - 16.0 * ds, 44.0 * ds, 16.0 * ds), col)
+		var dome := PackedVector2Array()
+		for k in 13:
+			var ang := PI + PI * float(k) / 12.0
+			dome.append(dp + Vector2(cos(ang) * 18.0, -16.0 + sin(ang) * 16.0) * ds)
+		draw_colored_polygon(dome, col.lightened(0.10))
 	for k in range(-2, 3):
-		draw_circle(p + Vector2(float(k) * 10.0, -10.0) * s, 2.0 * s, Pal.with_alpha(accent, 0.65))
+		draw_circle(p + Vector2(float(k) * 10.0, -10.0) * s, 2.2 * s, th.accent)
 
 
-func _glyph_eiffel(p: Vector2, s: float, col: Color, accent: Color) -> void:
+func _glyph_eiffel(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -8.0), 46.0 * s, th)
+	var col := Pal.mix(th.ink, th.land, 0.28)
 	var pts := PackedVector2Array([
 		p + Vector2(-26, 0) * s, p + Vector2(-14, -22) * s, p + Vector2(-7, -56) * s, p + Vector2(-2, -96) * s,
 		p + Vector2(2, -96) * s, p + Vector2(7, -56) * s, p + Vector2(14, -22) * s, p + Vector2(26, 0) * s,
 		p + Vector2(12, 0) * s, p + Vector2(7, -14) * s, p + Vector2(-7, -14) * s, p + Vector2(-12, 0) * s])
 	draw_colored_polygon(pts, col)
 	for deck in [[-24.0, 16.0], [-48.0, 10.0]]:
-		draw_line(p + Vector2(-deck[1], deck[0]) * s, p + Vector2(deck[1], deck[0]) * s, Pal.with_alpha(accent, 0.55), 2.0, true)
-	draw_circle(p + Vector2(0, -98) * s, 2.8 * s, Pal.with_alpha(accent, 0.85))
+		draw_line(p + Vector2(-deck[1], deck[0]) * s, p + Vector2(deck[1], deck[0]) * s, Pal.with_alpha(th.accent, 0.78), 2.2, true)
+	var tip := p + Vector2(0, -98) * s
+	UiTokens.draw_radial_fan(self, tip, 18.0 * s, Pal.with_alpha(th.accent, 0.42), Pal.with_alpha(th.accent, 0.0), 1e9, 16)
+	draw_circle(tip, 3.0 * s, th.accent)
 
 
-func _glyph_sacre_coeur(p: Vector2, s: float, col: Color) -> void:
+func _glyph_sacre_coeur(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -6.0), 44.0 * s, th)
+	var col := Pal.with_alpha(UiTokens.INK_IVORY, 0.44)
 	draw_rect(Rect2(p.x - 28 * s, p.y - 18 * s, 56 * s, 18 * s), col)
 	for d in [[-16.0, 10.0], [16.0, 10.0], [0.0, 16.0]]:
 		var c := p + Vector2(d[0], -18.0) * s
@@ -671,49 +870,26 @@ func _glyph_sacre_coeur(p: Vector2, s: float, col: Color) -> void:
 		draw_line(c + Vector2(0, -d[1] * s), c + Vector2(0, -(d[1] + 7.0) * s), col, 1.8, true)
 
 
-func _glyph_notre_dame(p: Vector2, s: float, col: Color, accent: Color) -> void:
+func _glyph_notre_dame(p: Vector2, s: float, th: Dictionary) -> void:
+	_draw_vignette_base(p + Vector2(0, -8.0), 44.0 * s, th)
+	var col := Pal.mix(Pal.STONE, th.land, 0.42)
 	draw_rect(Rect2(p.x - 24 * s, p.y - 46 * s, 16 * s, 46 * s), col)
 	draw_rect(Rect2(p.x + 8 * s, p.y - 46 * s, 16 * s, 46 * s), col)
-	draw_rect(Rect2(p.x - 8 * s, p.y - 32 * s, 16 * s, 32 * s), col)
-	draw_circle(p + Vector2(0, -20) * s, 5.5 * s, Pal.with_alpha(accent, 0.62))
+	draw_rect(Rect2(p.x - 8 * s, p.y - 32 * s, 16 * s, 32 * s), col.darkened(0.12))
+	var rose := p + Vector2(0, -20) * s
+	UiTokens.draw_radial_fan(self, rose, 14.0 * s, Pal.with_alpha(th.accent, 0.36), Pal.with_alpha(th.accent, 0.0), 1e9, 16)
+	draw_circle(rose, 5.5 * s, th.accent)
 
 
 func _glyph_gull(p: Vector2, col: Color) -> void:
-	draw_polyline(PackedVector2Array([p + Vector2(-10, -2), p + Vector2(-4, -6), p, p + Vector2(4, -6), p + Vector2(10, -2)]), col, 1.6, true)
-
-
-func _glyph_minaret(p: Vector2, s: float, col: Color) -> void:
-	draw_rect(Rect2(p.x - 2.8 * s, p.y - 66.0 * s, 5.6 * s, 66.0 * s), col)
-	draw_rect(Rect2(p.x - 5.8 * s, p.y - 50.0 * s, 11.6 * s, 3.8 * s), col)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-3.2, -66) * s, p + Vector2(3.2, -66) * s, p + Vector2(0, -82) * s]), col)
-
-
-func _glyph_dome(p: Vector2, s: float, col: Color) -> void:
-	draw_rect(Rect2(p.x - 24.0 * s, p.y - 16.0 * s, 48.0 * s, 16.0 * s), col)
-	var dome := PackedVector2Array()
-	for k in 13:
-		var ang := PI + PI * float(k) / 12.0
-		dome.append(p + Vector2(cos(ang) * 18.0, -16.0 + sin(ang) * 16.0) * s)
-	draw_colored_polygon(dome, col)
-
-
-func _glyph_sebilj(p: Vector2, s: float, col: Color, accent: Color) -> void:
-	draw_rect(Rect2(p.x - 16.0 * s, p.y - 24.0 * s, 32.0 * s, 24.0 * s), col)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-24, -24) * s, p + Vector2(24, -24) * s, p + Vector2(18, -29) * s, p + Vector2(-18, -29) * s]), col)
-	var dome := PackedVector2Array()
-	for k in 13:
-		var ang := PI + PI * float(k) / 12.0
-		dome.append(p + Vector2(cos(ang) * 18.0, -29.0 + sin(ang) * 15.0) * s)
-	draw_colored_polygon(dome, col)
-	draw_line(p + Vector2(0, -44) * s, p + Vector2(0, -53) * s, col, 2.0, true)
-	for k: float in [-8.0, 0.0, 8.0]:
-		draw_rect(Rect2(p.x + (k - 2.5) * s, p.y - 20.0 * s, 5.0 * s, 12.0 * s), Pal.with_alpha(accent, 0.58))
+	draw_polyline(PackedVector2Array([p + Vector2(-10, -2), p + Vector2(-4, -6), p, p + Vector2(4, -6), p + Vector2(10, -2)]), col, 1.8, true)
 
 
 func _draw_compass(c: Vector2, th: Dictionary) -> void:
-	var col := Pal.with_alpha(th.ink, 0.36)
-	draw_arc(c, 24.0, 0.0, TAU, 36, col, 1.4, true)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -31), c + Vector2(5.5, 0), c + Vector2(0, 7), c + Vector2(-5.5, 0)]), Pal.with_alpha(th.accent, 0.65))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, 31), c + Vector2(5, 0), c + Vector2(-5, 0)]), col)
+	var col := Pal.with_alpha(th.ink, 0.42)
+	draw_circle(c, 26.0, Pal.with_alpha(th.paper_bot, 0.55))
+	draw_arc(c, 24.0, 0.0, TAU, 36, col, 1.5, true)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -30), c + Vector2(5.5, 0), c + Vector2(0, 7), c + Vector2(-5.5, 0)]), Pal.with_alpha(th.accent, 0.80))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, 30), c + Vector2(5, 0), c + Vector2(-5, 0)]), col)
 	var f := Typo.ui_semibold()
-	draw_string(f, c + Vector2(-4.5, -36), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Pal.with_alpha(th.accent, 0.72))
+	draw_string(f, c + Vector2(-4.5, -34), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Pal.with_alpha(th.accent, 0.85))

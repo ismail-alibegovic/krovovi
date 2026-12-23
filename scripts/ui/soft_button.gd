@@ -49,7 +49,7 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	if custom_minimum_size == Vector2.ZERO:
-		custom_minimum_size = Vector2(280, 84)
+		custom_minimum_size = Vector2(56, 56) if kind == Kind.ICON else Vector2(280, 84)
 	button_down.connect(_on_down)
 	button_up.connect(_on_up)
 	mouse_entered.connect(_on_enter)

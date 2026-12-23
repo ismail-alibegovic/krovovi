@@ -17,9 +17,12 @@ const ROOF_DEF_PATH := "res://resources/rooftops/terracotta_wide.tres"
 
 var _stage_aura: StageAura
 var _stage: Node2D
+var _neighbors: MenuNeighborRoofs
 var _roof: Rooftop
+var _roof_skirt: MenuTowerSkirt
 var _cat_shadow: CatShadow
 var _cat: Cat
+var _bottom_scrim: BottomScrim
 var _pet_timer: float = 0.0
 var _pet_sparkles: Array[Dictionary] = []
 
@@ -75,39 +78,67 @@ func _build_stage() -> void:
 	_stage = Node2D.new()
 	_stage.name = "Stage"
 	add_child(_stage)
+
+	_neighbors = MenuNeighborRoofs.new()
+	_neighbors.name = "NeighborRoofs"
+	_neighbors.z_index = -5
+	_stage.add_child(_neighbors)
+
 	var def: RooftopDef = load(ROOF_DEF_PATH)
 	var geo := RooftopGeometry.new(def, Vector2.ZERO, 0)
 	_roof = Rooftop.new()
 	_roof.name = "MenuRoof"
+	_roof.z_index = 1
 	_stage.add_child(_roof)
 	_roof.setup(geo)
+	_roof.set_jump_target(false)
+	_roof.set_grounded(-2.5)
+
+	# Seamless architectural lower stories extending the hero building cleanly
+	# down into the twilight street mist (eliminates floating-box / floating-door feel).
+	_roof_skirt = MenuTowerSkirt.new()
+	_roof_skirt.name = "TowerSkirt"
+	_roof_skirt.z_index = 2
+	_roof_skirt.geo = geo
+	_stage.add_child(_roof_skirt)
 
 	_cat_shadow = CatShadow.new()
 	_cat_shadow.name = "MenuCatShadow"
 	_stage.add_child(_cat_shadow)
-	_cat_shadow.z_index = 15
+	_cat_shadow.z_index = 3
 	_cat_shadow.facing = 1.0
 	_cat_shadow.amount = 0.85
 
 	_cat = Cat.new()
 	_cat.name = "RestingCat"
-	_cat.z_index = 20
+	_cat.z_index = 4
 	_cat.set_state(Cat.State.IDLE)
 	_stage.add_child(_cat)
-	var cat_pos := Iso.project(geo.landing_center) + Vector2(2.0, -2.0)
+	# Shift right by +9.5 so the midpoint of all four paws (and contact shadow)
+	# sits dead-center inside the rooftop landing inlay.
+	var cat_pos := Iso.project(geo.landing_center) + Vector2(9.5, 1.5)
 	_cat.position = cat_pos
 	_cat_shadow.position = cat_pos
 	_cat.snap_facing(1.0)
+
+	# Soft atmospheric twilight scrim behind the bottom play buttons & dock
+	# so controls stay ultra-crisp over the grounded architectural scene.
+	_bottom_scrim = BottomScrim.new()
+	_bottom_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_scrim.z_index = 10
+	add_child(_bottom_scrim)
 
 
 func _build_ui() -> void:
 	# --- Minimal top utility bar -------------------------------------------
 	_city_badge = CityBadge.new()
 	_city_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_city_badge.z_index = 20
 	add_child(_city_badge)
 
 	_wallet_chip = WalletChip.new()
 	_wallet_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wallet_chip.z_index = 20
 	add_child(_wallet_chip)
 
 	_settings_btn = SoftButton.new()
@@ -115,6 +146,7 @@ func _build_ui() -> void:
 	_settings_btn.kind = SoftButton.Kind.ICON
 	_settings_btn.icon_name = "settings"
 	_settings_btn.custom_minimum_size = Vector2(54, 54)
+	_settings_btn.z_index = 20
 	_settings_btn.pressed.connect(func() -> void: settings_pressed.emit())
 	add_child(_settings_btn)
 
@@ -124,13 +156,16 @@ func _build_ui() -> void:
 	_wordmark.add_theme_color_override("font_shadow_color", Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.58))
 	_wordmark.add_theme_constant_override("shadow_offset_y", 5)
 	_wordmark.add_theme_constant_override("shadow_outline_size", 18)
+	_wordmark.z_index = 20
 	add_child(_wordmark)
 
 	_crest_divider = CrestDivider.new()
 	_crest_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crest_divider.z_index = 20
 	add_child(_crest_divider)
 
 	_subtitle = Typo.label("ROOFTOPS", Typo.with_spacing(Typo.ui_medium(), 9.0), 19, Pal.with_alpha(UiTokens.INK_IVORY, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_subtitle.z_index = 20
 	add_child(_subtitle)
 
 	# --- Primary & secondary play actions ----------------------------------
@@ -142,10 +177,12 @@ func _build_ui() -> void:
 	_play_btn.font_size = 30
 	_play_btn.corner_radius_override = 24
 	_play_btn.sound = "ui_confirm"
+	_play_btn.z_index = 20
 	_play_btn.pressed.connect(func() -> void: journey_pressed.emit())
 	add_child(_play_btn)
 
 	_journey_note = Typo.label("", Typo.ui_medium(), 17, Pal.with_alpha(UiTokens.INK_IVORY, 0.78), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_journey_note.z_index = 20
 	add_child(_journey_note)
 
 	_endless_btn = SoftButton.new()
@@ -156,15 +193,18 @@ func _build_ui() -> void:
 	_endless_btn.font_size = 26
 	_endless_btn.corner_radius_override = 22
 	_endless_btn.sound = "ui_confirm"
+	_endless_btn.z_index = 20
 	_endless_btn.pressed.connect(func() -> void: endless_pressed.emit())
 	add_child(_endless_btn)
 
 	_endless_best_note = Typo.label("", Typo.ui_medium(), 16, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_endless_best_note.z_index = 20
 	add_child(_endless_best_note)
 
 	# --- Bottom secondary navigation dock ----------------------------------
 	_dock = NavDock.new()
 	_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock.z_index = 20
 	add_child(_dock)
 
 	_collection_btn = _make_dock_tile("Collection", "bag", func(): collection_pressed.emit())
@@ -223,6 +263,13 @@ func refresh() -> void:
 	_cat.set_costume(Collection.selected("cat"), Collection.selected("scarf"))
 	_roof.def = CollectionCatalog.dress_roof(_roof.geometry.def, city_id)
 	_roof.queue_redraw()
+	if _neighbors != null:
+		_neighbors.city_id = city_id
+		_neighbors.queue_redraw()
+	if _roof_skirt != null:
+		_roof_skirt.city_id = city_id
+		_roof_skirt.def = _roof.def
+		_roof_skirt.queue_redraw()
 	_subtitle.text = Loc.t("brand.subtitle")
 
 	_play_btn.text = Loc.t("menu.journey")
@@ -421,21 +468,199 @@ func _layout() -> void:
 	_play_btn.position = Vector2(cx - hero_w * 0.5, cursor_y)
 
 	# --- Center living rooftop hero stage ----------------------------------
-	var stage_top := sub_y + 34.0
-	var stage_bot := _play_btn.position.y - 12.0
-	var stage_y := lerpf(stage_top, stage_bot, 0.56)
+	var stage_top := sub_y + 28.0
+	var stage_bot := _play_btn.position.y - 14.0
+	var stage_y := lerpf(stage_top, stage_bot, 0.54)
 	_stage.position = Vector2(cx, stage_y)
-	var avail_stage_h := maxf(160.0, stage_bot - stage_top)
-	var s := clampf(minf((w - 64.0) / 420.0, avail_stage_h / 250.0), 0.72, 1.18)
+	var avail_stage_h := maxf(170.0, stage_bot - stage_top)
+	var s := clampf(minf((w - 52.0) / 390.0, avail_stage_h / 230.0), 0.78, 1.24)
 	_stage.scale = Vector2(s, s)
+	if _roof_skirt != null:
+		_roof_skirt.drop_px = maxf(480.0, (h - stage_y + 80.0) / maxf(s, 0.5))
+		_roof_skirt.queue_redraw()
+	if _neighbors != null:
+		_neighbors.drop_px = maxf(480.0, (h - stage_y + 80.0) / maxf(s, 0.5))
+		_neighbors.queue_redraw()
 	_stage_aura.position = Vector2.ZERO
 	_stage_aura.size = size
-	_stage_aura.center = Vector2(cx, stage_y - 24.0 * s)
-	_stage_aura.radius = 160.0 * s
+	_stage_aura.center = Vector2(cx, stage_y - 26.0 * s)
+	_stage_aura.radius = 175.0 * s
 	_stage_aura.queue_redraw()
+	if _bottom_scrim != null:
+		var scrim_top := maxf(stage_y + 42.0 * s, _play_btn.position.y - 96.0)
+		_bottom_scrim.position = Vector2(0.0, scrim_top)
+		_bottom_scrim.size = Vector2(w, maxf(120.0, h - scrim_top))
+		_bottom_scrim.queue_redraw()
 
 
 # ---------------------------------------------------------------------------
+class MenuNeighborRoofs:
+	extends Node2D
+	var city_id := "sarajevo"
+	var drop_px := 620.0
+
+	func _draw() -> void:
+		var th := UiTokens.city_theme(city_id)
+		var wall_l: Color = Pal.mix(th.land, UiTokens.BG_MIDNIGHT, 0.42)
+		var wall_r: Color = wall_l.darkened(0.24)
+		var roof_c: Color = Pal.mix(th.roof, UiTokens.BG_MIDNIGHT, 0.46)
+		var win_c: Color = Pal.with_alpha(th.accent, 0.34)
+		# Left & right lower twilight neighboring rooftops grounding the hero building.
+		_draw_neighbor(Vector2(-248.0, 96.0), 175.0, 108.0, roof_c, wall_l, wall_r, win_c, true)
+		_draw_neighbor(Vector2(252.0, 108.0), 175.0, 104.0, roof_c.darkened(0.08), wall_l.darkened(0.06), wall_r.darkened(0.06), win_c, false)
+
+	func _draw_neighbor(origin: Vector2, half_w: float, half_h: float, roof_col: Color, south_col: Color, east_col: Color, win_col: Color, left_side: bool) -> void:
+		var T := origin + Vector2(0.0, -half_h * 0.5)
+		var R := origin + Vector2(half_w, 0.0)
+		var B := origin + Vector2(0.0, half_h * 0.5)
+		var L := origin + Vector2(-half_w, 0.0)
+		var deep := UiTokens.BG_MIDNIGHT
+		# South & east walls extending smoothly down into the twilight floor.
+		draw_polygon(
+			PackedVector2Array([L, B, B + Vector2(0, drop_px), L + Vector2(0, drop_px)]),
+			PackedColorArray([south_col, south_col, deep, deep]))
+		draw_polygon(
+			PackedVector2Array([B, R, R + Vector2(0, drop_px), B + Vector2(0, drop_px)]),
+			PackedColorArray([east_col, east_col, deep, deep]))
+		# Roof plane + subtle cornice rim.
+		draw_colored_polygon(PackedVector2Array([T, R, B, L]), roof_col)
+		draw_polyline(PackedVector2Array([L, T, R]), Pal.with_alpha(UiTokens.INK_IVORY, 0.14), 1.4, true)
+		# Subtle warm dusk apartment windows along the visible upper stories.
+		for row in 3:
+			var wy := 28.0 + float(row) * 44.0
+			var fade := clampf(1.0 - float(row) * 0.28, 0.25, 1.0)
+			for col_i in 3:
+				var s := 0.22 + float(col_i) * 0.27
+				if (row + col_i + (1 if left_side else 0)) % 2 == 0:
+					continue
+				var base := L.lerp(B, s) if left_side else B.lerp(R, s)
+				var wp := base + Vector2(0, wy)
+				var d := (B - L).normalized() if left_side else (R - B).normalized()
+				var q := PackedVector2Array([
+					wp - d * 7.0, wp + d * 7.0,
+					wp + d * 7.0 + Vector2(0, 17.0), wp - d * 7.0 + Vector2(0, 17.0),
+				])
+				draw_colored_polygon(q, Pal.with_alpha(win_col, win_col.a * fade))
+
+
+class MenuTowerSkirt:
+	extends Node2D
+	var geo: RooftopGeometry
+	var def: RooftopDef
+	var city_id := "sarajevo"
+	var drop_px := 620.0
+
+	func _draw() -> void:
+		if geo == null or def == null:
+			return
+		var hw := def.width * 0.5
+		var hd := def.depth * 0.5
+		var L := Iso.project(Vector2(-hw, hd))
+		var B := Iso.project(Vector2(hw, hd))
+		var R := Iso.project(Vector2(hw, -hd))
+		# Begin cleanly right below the upper-floor balcony/window cornice.
+		var seam_k := 0.45 if city_id in ["paris", "istanbul"] else 0.56
+		var start_y := def.facade_depth * seam_k * Iso.Z_SCALE
+		var L0 := L + Vector2(0, start_y)
+		var B0 := B + Vector2(0, start_y)
+		var R0 := R + Vector2(0, start_y)
+
+		var south_top: Color
+		var east_top: Color
+		if city_id == "paris":
+			south_top = Color("b69c81")
+			east_top = Color("8c7762")
+		elif city_id == "istanbul":
+			south_top = Color("50606a")
+			east_top = Color("3c4952")
+		else:
+			south_top = Pal.mix(def.wall_color, Pal.CREAM, 0.04)
+			east_top = Pal.mix(def.wall_color, Pal.CHARCOAL, 0.30)
+		var south_mid := Pal.mix(south_top, UiTokens.BG_MIDNIGHT, 0.52)
+		var east_mid := Pal.mix(east_top, UiTokens.BG_MIDNIGHT, 0.56)
+		var deep := UiTokens.BG_MIDNIGHT
+		var mid_y := minf(190.0, drop_px * 0.40)
+
+		# Upper continuation band (crisp architectural masonry transitioning smoothly).
+		draw_polygon(
+			PackedVector2Array([L0, B0, B0 + Vector2(0, mid_y), L0 + Vector2(0, mid_y)]),
+			PackedColorArray([south_top, south_top, south_mid, south_mid]))
+		draw_polygon(
+			PackedVector2Array([B0, R0, R0 + Vector2(0, mid_y), B0 + Vector2(0, mid_y)]),
+			PackedColorArray([east_top, east_top, east_mid, east_mid]))
+		# Lower continuation extending cleanly past the bottom of the screen.
+		draw_polygon(
+			PackedVector2Array([L0 + Vector2(0, mid_y), B0 + Vector2(0, mid_y), B0 + Vector2(0, drop_px), L0 + Vector2(0, drop_px)]),
+			PackedColorArray([south_mid, south_mid, deep, deep]))
+		draw_polygon(
+			PackedVector2Array([B0 + Vector2(0, mid_y), R0 + Vector2(0, mid_y), R0 + Vector2(0, drop_px), B0 + Vector2(0, drop_px)]),
+			PackedColorArray([east_mid, east_mid, deep, deep]))
+
+		# Subtle stone cornice band & corner edge joining upper facade to lower stories.
+		var cornice_hi := Pal.with_alpha(UiTokens.INK_IVORY, 0.16)
+		var cornice_sh := Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.42)
+		draw_line(L0, B0, cornice_hi, 2.2, true)
+		draw_line(B0, R0, Pal.with_alpha(UiTokens.INK_IVORY, 0.10), 2.0, true)
+		draw_line(L0 + Vector2(0, 3.0), B0 + Vector2(0, 3.0), cornice_sh, 2.4, true)
+		draw_line(B0 + Vector2(0, 3.0), R0 + Vector2(0, 3.0), cornice_sh, 2.4, true)
+		draw_line(B0, B0 + Vector2(0, minf(260.0, drop_px)), Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.35), 1.6, true)
+
+		# Warm lower-story apartment windows fading gently into twilight mist.
+		var th := UiTokens.city_theme(city_id)
+		for row in 3:
+			var wy := 24.0 + float(row) * 52.0
+			var fade := clampf(0.85 - float(row) * 0.28, 0.16, 0.85)
+			# South wall (3 bays)
+			for i in 3:
+				var s := 0.20 + float(i) * 0.30
+				var lit := (row + i) % 2 == 0
+				_draw_iso_window(L0.lerp(B0, s) + Vector2(0, wy), (B0 - L0).normalized(), lit, th.accent, fade)
+			# East wall (2 bays)
+			for i in 2:
+				var s := 0.28 + float(i) * 0.44
+				var lit := (row + i) % 2 == 1
+				_draw_iso_window(B0.lerp(R0, s) + Vector2(0, wy), (R0 - B0).normalized(), lit, th.accent, fade * 0.85)
+
+	func _draw_iso_window(center: Vector2, dir: Vector2, lit: bool, accent: Color, fade: float) -> void:
+		var hw := 9.0
+		var h := 22.0
+		var frame := PackedVector2Array([
+			center - dir * (hw + 2.0) + Vector2(0, -2.0),
+			center + dir * (hw + 2.0) + Vector2(0, -2.0),
+			center + dir * (hw + 2.0) + Vector2(0, h + 2.0),
+			center - dir * (hw + 2.0) + Vector2(0, h + 2.0),
+		])
+		draw_colored_polygon(frame, Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.48 * fade))
+		var glass := PackedVector2Array([
+			center - dir * hw,
+			center + dir * hw,
+			center + dir * hw + Vector2(0, h),
+			center - dir * hw + Vector2(0, h),
+		])
+		var gcol := Pal.with_alpha(accent.lerp(UiTokens.INK_IVORY, 0.18), 0.52 * fade) if lit else Pal.with_alpha(UiTokens.SURFACE_TWILIGHT, 0.55 * fade)
+		draw_colored_polygon(glass, gcol)
+		if lit:
+			# Subtle sill highlight.
+			draw_line(center - dir * (hw + 1.5) + Vector2(0, h + 2.5), center + dir * (hw + 1.5) + Vector2(0, h + 2.5), Pal.with_alpha(accent, 0.28 * fade), 1.6, true)
+
+
+class BottomScrim:
+	extends Control
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 2.0 or h < 2.0:
+			return
+		var deep := UiTokens.BG_MIDNIGHT
+		draw_polygon(
+			PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.55), Vector2(0, h * 0.55)]),
+			PackedColorArray([Pal.with_alpha(deep, 0.0), Pal.with_alpha(deep, 0.0), Pal.with_alpha(deep, 0.72), Pal.with_alpha(deep, 0.72)]))
+		draw_polygon(
+			PackedVector2Array([Vector2(0, h * 0.55), Vector2(w, h * 0.55), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([Pal.with_alpha(deep, 0.72), Pal.with_alpha(deep, 0.72), Pal.with_alpha(deep, 0.90), Pal.with_alpha(deep, 0.90)]))
+
+
 class StageAura:
 	extends Control
 	var center := Vector2(360, 560)
@@ -445,7 +670,7 @@ class StageAura:
 
 	func _draw() -> void:
 		# Smooth warm twilight lantern glow using radial triangle fan (zero banding).
-		UiTokens.draw_radial_fan(self, center, radius * 1.35, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.14), Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.0), 1e9, 40)
+		UiTokens.draw_radial_fan(self, center, radius * 1.45, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.16), Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.0), 1e9, 40)
 		if reduced:
 			return
 		# Subtle dusk fireflies drifting around the rooftop.
@@ -517,5 +742,5 @@ class NavDock:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		UiDraw.soft_shadow(self, r.grow(-4.0), 24, Color(UiTokens.SURFACE_DEEP.r, UiTokens.SURFACE_DEEP.g, UiTokens.SURFACE_DEEP.b, 0.58), 14.0, 3)
-		UiDraw.round_rect(self, r, 24, Pal.with_alpha(UiTokens.BG_MIDNIGHT.lerp(UiTokens.SURFACE_TWILIGHT, 0.45), 0.86), UiTokens.BORDER_SUBTLE, 1)
+		UiDraw.round_rect(self, r, 24, Pal.with_alpha(UiTokens.BG_MIDNIGHT.lerp(UiTokens.SURFACE_TWILIGHT, 0.45), 0.88), UiTokens.BORDER_SUBTLE, 1)
 		draw_line(Vector2(28, 1.5), Vector2(size.x - 28, 1.5), Pal.with_alpha(UiTokens.INK_IVORY, 0.16), 1.2, true)

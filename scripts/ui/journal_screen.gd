@@ -12,6 +12,7 @@ const DESK := Color("10172b")
 
 var city := "sarajevo"
 var _back_btn: SoftButton
+var _bar_title: Label
 var _scroll: ScrollContainer
 var _page: Control
 var _title: Label
@@ -69,11 +70,14 @@ func _build() -> void:
 	_ahead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_page.add_child(_ahead)
 	_back_btn = SoftButton.new()
-	_back_btn.name = "Close"
+	_back_btn.name = "Back"
 	_back_btn.kind = SoftButton.Kind.ICON
-	_back_btn.icon_name = "close"
+	_back_btn.icon_name = "back"
+	_back_btn.custom_minimum_size = Vector2(58, 58)
 	_back_btn.pressed.connect(close)
 	add_child(_back_btn)
+	_bar_title = Typo.label("", Typo.with_spacing(Typo.ui_semibold(), 2.4), 16, Pal.with_alpha(UiTokens.INK_IVORY, 0.86), HORIZONTAL_ALIGNMENT_LEFT)
+	add_child(_bar_title)
 
 
 func show_journal(city_id: String = "sarajevo") -> void:
@@ -93,12 +97,16 @@ func _layout() -> void:
 	if _scroll == null or size.x < 10.0:
 		return
 	var w := size.x
-	var top := safe_top + 4.0
-	_back_btn.position = Vector2(w - 92.0, top - 8.0)
-	_back_btn.size = Vector2(68, 68)
+	var top := maxf(20.0, safe_top - 6.0)
 	var book_w := minf(w - 36.0, 680.0)
-	_scroll.position = Vector2((w - book_w) * 0.5, top + 64.0)
-	_scroll.size = Vector2(book_w, size.y - top - 64.0 - maxf(safe_bottom, 16.0))
+	var book_left := (w - book_w) * 0.5
+	_back_btn.custom_minimum_size = Vector2(58, 58)
+	_back_btn.size = Vector2(58, 58)
+	_back_btn.position = Vector2(book_left, top)
+	_bar_title.position = Vector2(book_left + 72.0, top + 18.0)
+	_bar_title.size = Vector2(maxf(120.0, book_w - 80.0), 24.0)
+	_scroll.position = Vector2(book_left, top + 68.0)
+	_scroll.size = Vector2(book_w, size.y - top - 68.0 - maxf(safe_bottom, 16.0))
 	_layout_page(book_w)
 
 
@@ -193,7 +201,9 @@ func refresh_texts() -> void:
 	_open_btn.visible = owned
 	_ahead.text = Loc.t("journey.city_soon_note")
 	_ahead.visible = ch != null and ch.level_count() < JourneyChapter.SLOTS
-	_back_btn.tooltip_text = Loc.t("journal.close")
+	_back_btn.tooltip_text = Loc.t("journey.back")
+	if _bar_title != null:
+		_bar_title.text = "%s · %s" % [Loc.t("journal.title").to_upper(), (Loc.t(ch.title_key) if ch != null else city.capitalize()).to_upper()]
 	_layout()
 
 

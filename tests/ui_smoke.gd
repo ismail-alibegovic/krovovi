@@ -58,6 +58,8 @@ func run() -> void:
 	main.journey_screen.journal_pressed.emit()
 	_check(main.journal_screen.is_open() and main.journal_screen.city == "sarajevo" and main.journal_screen._art.sealed and not main.journal_screen._open_btn.visible, "Journal shows a sealed postcard")
 	_check(main.journal_screen._sealed_note.text == Loc.t("journal.sealed", ["A Letter from Sarajevo"]) and not main.journal_screen._ahead.visible, "Journal points at the chapter finale and hides the coming-soon note")
+	var j_back := main.journal_screen._back_btn
+	_check(j_back.visible and j_back.position.x >= 0.0 and j_back.position.x + j_back.size.x <= main.size.x and j_back.size.x <= 80.0, "Journal back button stays visible and inside viewport bounds")
 	main.journal_screen.close_immediately()
 	main.journey_screen.close_immediately()
 	_check(not main.sarajevo_horizon.visible, "Sarajevo horizon stays hidden in the menu")

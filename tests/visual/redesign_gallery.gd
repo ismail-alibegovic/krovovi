@@ -68,6 +68,21 @@ func _run() -> void:
 	await _settle(18)
 	_main.menu.refresh()
 	await _shot("01_home")
+	var paris_state := Collection.ledger.state.duplicate(true)
+	if not paris_state.owned.city.has("paris"):
+		paris_state.owned.city.append("paris")
+	if not paris_state.owned.cat.has("tabby"):
+		paris_state.owned.cat.append("tabby")
+	paris_state.selected.city = "paris"
+	paris_state.selected.cat = "tabby"
+	Collection.ledger.commit(paris_state)
+	_main._refresh_collection()
+	await _shot("01b_home_paris")
+	var reset_state := Collection.ledger.state.duplicate(true)
+	reset_state.selected.city = "sarajevo"
+	reset_state.selected.cat = "black"
+	Collection.ledger.commit(reset_state)
+	_main._refresh_collection()
 
 	_main.menu.settings_pressed.emit()
 	await _shot("02_settings")
@@ -86,13 +101,25 @@ func _run() -> void:
 	await _shot("05_collection_cities")
 	_main.collection_screen._select_group("cat")
 	await _settle(8)
-	_main.collection_screen._select_item("calico")
-	await _shot("06_collection_cats_calico")
+	_main.collection_screen._select_item("tabby")
+	await _shot("06_collection_cats_tabby")
 	_main.collection_screen._select_group("scarf")
 	await _shot("07_collection_scarves")
 	_main.collection_screen._select_group("trail")
+	await _settle(12)
 	await _shot("08_collection_trails")
 	_main.collection_screen.close_immediately()
+
+	_main.menu.challenges_pressed.emit()
+	await _settle(12)
+	await _shot("08b_challenges")
+	_main.challenge_screen._set_tab("stats")
+	await _settle(8)
+	await _shot("08c_statistics")
+	_main.challenge_screen._set_tab("achievements")
+	await _settle(8)
+	await _shot("08d_milestones")
+	_main.challenge_screen.close_immediately()
 
 	_main._open_journey()
 	await _settle(18)
