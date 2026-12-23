@@ -123,5 +123,11 @@ PASS  test_commerce.gd :: test_daily_rewards_seven_day_ladder_and_double
 PASS  test_commerce.gd :: test_grand_tour_pass_unlocks_journey_chapters_and_trails_purchase
 PASS  test_commerce.gd :: test_journey_and_classic_completions_award_real_coins
 PASS  test_commerce.gd :: test_starter_pack_and_refund_tombstone_persistence
+PASS  test_krovovi_v2.gd :: test_all_five_sarajevo_v2_levels_validate_against_live_tuning
+PASS  test_krovovi_v2.gd :: test_level_4_and_5_branch_geometry_is_orthogonal_and_convergent
+PASS  test_krovovi_v2.gd :: test_roof_flow_transitions_and_resets
+PASS  test_krovovi_v2.gd :: test_v2_book_isolation_and_keepsake_idempotency
+PASS  test_krovovi_v2.gd :: test_v2_localization_en_bs_parity
+PASS  test_krovovi_v2.gd :: test_v2_objectives_evaluate_all_seven_kinds
 
-125 tests, 125 passed, 0 failed, 50775 assertions, 769 ms
+131 tests, 131 passed, 0 failed, 51511 assertions, 4402 ms

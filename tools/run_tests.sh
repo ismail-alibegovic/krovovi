@@ -106,6 +106,11 @@ LEDGE_OUT="$(run_headless --fixed-fps 60 res://tests/ledge_save_qa.tscn)" || STA
 echo "$LEDGE_OUT" | grep -E "LEDGE_SAVE_QA|SCRIPT ERROR|ERROR:"
 echo "$LEDGE_OUT" | grep -E -q "LEDGE_SAVE_QA: [0-9]+ checks, 0 failed" || STATUS=1
 
+echo "==> KROVOVI 2.0 Sarajevo chapter integration (fixed 60 FPS)"
+V2_OUT="$(run_headless --fixed-fps 60 res://tests/v2_integration.tscn)" || STATUS=1
+echo "$V2_OUT" | grep -E "V2_INTEGRATION|SCRIPT ERROR|ERROR:"
+echo "$V2_OUT" | grep -E -q "V2_INTEGRATION: [0-9]+ checks, 0 failed" || STATUS=1
+
 for arg in "$@"; do
 	case "$arg" in
 		--shots)
