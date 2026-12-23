@@ -10,8 +10,19 @@ const UI_REGULAR_PATH := "res://assets/fonts/Poppins-Regular.ttf"
 const UI_MEDIUM_PATH := "res://assets/fonts/Poppins-Medium.ttf"
 const UI_SEMIBOLD_PATH := "res://assets/fonts/Poppins-SemiBold.ttf"
 const HAND_PATH := "res://assets/fonts/Caveat-Variable.ttf"
+## Subset of Noto Sans Symbols 2 (SIL OFL) covering ★ ☆ ✦ ✓ etc. The Latin UI
+## fonts do not carry these glyphs; native platforms fall back to system fonts
+## but the Web export has no system font access, so labels would show tofu.
+const SYMBOLS_PATH := "res://assets/fonts/KrovoviSymbols.ttf"
 
 static var _cache: Dictionary = {}
+
+
+static func _fallbacks() -> Array[Font]:
+	if not _cache.has("_fallbacks"):
+		var arr: Array[Font] = [load(SYMBOLS_PATH)]
+		_cache["_fallbacks"] = arr
+	return _cache["_fallbacks"]
 
 
 static func _tag(tag_name: String) -> int:
@@ -37,6 +48,7 @@ static func display(wght: float = 700.0, opsz: float = 120.0, soft: float = 25.0
 	axes[_tag("SOFT")] = soft
 	axes[_tag("WONK")] = wonk
 	fv.variation_opentype = axes
+	fv.fallbacks = _fallbacks()
 	_cache[key] = fv
 	return fv
 
@@ -60,25 +72,32 @@ static func hand(wght: float = 500.0) -> FontVariation:
 		var fv := FontVariation.new()
 		fv.base_font = load(HAND_PATH)
 		fv.variation_opentype = {_tag("wght"): wght}
+		fv.fallbacks = _fallbacks()
 		_cache[key] = fv
 	return _cache[key]
 
 
 static func ui_regular() -> Font:
 	if not _cache.has("ui_regular"):
-		_cache["ui_regular"] = load(UI_REGULAR_PATH)
+		var f: FontFile = load(UI_REGULAR_PATH)
+		f.fallbacks = _fallbacks()
+		_cache["ui_regular"] = f
 	return _cache["ui_regular"]
 
 
 static func ui_medium() -> Font:
 	if not _cache.has("ui_medium"):
-		_cache["ui_medium"] = load(UI_MEDIUM_PATH)
+		var f: FontFile = load(UI_MEDIUM_PATH)
+		f.fallbacks = _fallbacks()
+		_cache["ui_medium"] = f
 	return _cache["ui_medium"]
 
 
 static func ui_semibold() -> Font:
 	if not _cache.has("ui_semibold"):
-		_cache["ui_semibold"] = load(UI_SEMIBOLD_PATH)
+		var f: FontFile = load(UI_SEMIBOLD_PATH)
+		f.fallbacks = _fallbacks()
+		_cache["ui_semibold"] = f
 	return _cache["ui_semibold"]
 
 
@@ -89,6 +108,7 @@ static func with_spacing(base: Font, glyphs: float, wght: float = 0.0) -> FontVa
 	fv.spacing_glyph = int(round(glyphs))
 	if wght > 0.0:
 		fv.variation_opentype = {_tag("wght"): wght}
+	fv.fallbacks = _fallbacks()
 	return fv
 
 
