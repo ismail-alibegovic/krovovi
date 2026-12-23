@@ -1,0 +1,19 @@
+<style>
+body { background: radial-gradient(ellipse at 50% 38%, #504254, #17243a 48%, #0d1422); }
+#canvas { margin: auto; box-shadow: 0 0 65px #06091488; touch-action: none; }
+</style>
+<script>
+function fitRooftops() {
+  const c = document.getElementById('canvas');
+  if (!c) return;
+  const h = window.innerHeight;
+  const w = Math.min(window.innerWidth, Math.round(h * 0.616));
+  const ratio = Math.min(window.devicePixelRatio || 1, 720 / w);
+  c.width = Math.round(w * ratio);
+  c.height = Math.round(h * ratio);
+  c.style.width = w + 'px';
+  c.style.height = h + 'px';
+}
+window.addEventListener('DOMContentLoaded', fitRooftops);
+window.addEventListener('resize', fitRooftops);
+</script>
