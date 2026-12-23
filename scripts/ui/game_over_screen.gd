@@ -25,9 +25,11 @@ var _share_btn: SoftButton
 var _double_btn: SoftButton
 var _lab_btn: SoftButton
 var _revive_btn: SoftButton
+var _variant_btn: SoftButton
 var _ad_status: Label
 var _assisted := false
 var _double_amount := 0
+var _escape_route := ""
 ## Label of the "back" button; Journey runs return to the level list.
 var menu_label_key := "gameover.menu"
 
@@ -77,6 +79,8 @@ func _build_content() -> void:
 	add_spacer(6)
 	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 82.0, 29, "ui_confirm")
 	_again_btn.lead_icon = "refresh"
+	_variant_btn = add_button("", SoftButton.Kind.SECONDARY, "switch_escape_variant", 56.0, 21, "ui_confirm")
+	_variant_btn.hide()
 	_double_btn = add_button("", SoftButton.Kind.SECONDARY, "double_coins", 60.0, 23)
 	_double_btn.hide()
 	_share_btn = add_button("Share", SoftButton.Kind.SUBTLE, "share", 58.0, 23)
@@ -95,6 +99,8 @@ func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total:
 	_coins = coins_earned
 	_double_amount = 0
 	_assisted = assisted_run
+	_escape_route = ""
+	_variant_btn.hide()
 	show_offer(false)
 	show_double_offer(0)
 	_share_btn.visible = shareable
@@ -111,6 +117,14 @@ func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total:
 	_record_chip.set_text(Loc.t("gameover.new_record"))
 	refresh_texts()
 	open()
+
+
+func show_escape_variant_switch(current_route: String) -> void:
+	_escape_route = current_route
+	_variant_btn.visible = EscapeRules.is_escape_route(current_route)
+	if _variant_btn.visible:
+		_variant_btn.text = Loc.t("escape.switch.to_flow" if current_route == EscapeRules.ROUTE_RUSH else "escape.switch.to_rush")
+	_layout_card.call_deferred()
 
 
 func show_offer(available: bool) -> void:
@@ -138,7 +152,7 @@ func offer_status(key: String, locked: bool) -> void:
 
 
 func refresh_texts() -> void:
-	var known_reason := _failure_reason in ["too_short", "too_far", "missed_edge"]
+	var known_reason := _failure_reason in ["too_short", "too_far", "missed_edge", "roof_collapsed"]
 	_title.text = Loc.t("failure." + _failure_reason) if known_reason else Loc.t("gameover.title")
 	_subtitle.text = Loc.t("failure.hint." + _failure_reason) if known_reason else Loc.t("gameover.subtitle")
 	_progress.text = Loc.t("result.endless_progress", [_jumps, _perfects]) if _total == 0 else Loc.t("result.progress", [_jumps, _total, _perfects])
@@ -149,6 +163,8 @@ func refresh_texts() -> void:
 	_record_chip.set_text(Loc.t("gameover.new_record"))
 	_again_btn.text = Loc.t("gameover.play_again")
 	_again_btn.tooltip_text = Loc.t("a11y.play_again")
+	if _variant_btn != null and EscapeRules.is_escape_route(_escape_route):
+		_variant_btn.text = Loc.t("escape.switch.to_flow" if _escape_route == EscapeRules.ROUTE_RUSH else "escape.switch.to_rush")
 	_share_btn.text = Loc.t("share.menu")
 	_lab_btn.text = Loc.t("ads.lab.entry")
 	_revive_btn.text = Loc.t("ads.continue_video" if Monetization.is_live_commerce() else "ads.test_continue")

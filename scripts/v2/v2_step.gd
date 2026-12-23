@@ -26,6 +26,8 @@ var alt_rooftop_id: String = "terracotta_small"
 var alt_gap: float = 1.8
 var alt_elevation: float = 0.45
 var alt_facade: int = Rooftop.SarajevoFacade.DOKSAT
+var primary_label_key: String = "v2.branch.safe_btn"
+var alt_label_key: String = "v2.branch.risk_btn"
 
 ## Optional collectible charm on this step.
 var has_collectible: bool = false
@@ -59,12 +61,21 @@ static func make(
 	return s
 
 
-func with_branch(p_alt_roof: String, p_alt_gap: float, p_alt_elev: float = 0.45, p_alt_facade: int = Rooftop.SarajevoFacade.DOKSAT) -> V2Step:
+func with_branch(
+	p_alt_roof: String,
+	p_alt_gap: float,
+	p_alt_elev: float = 0.45,
+	p_alt_facade: int = Rooftop.SarajevoFacade.DOKSAT,
+	p_primary_label_key: String = "v2.branch.safe_btn",
+	p_alt_label_key: String = "v2.branch.risk_btn"
+) -> V2Step:
 	has_branch = true
 	alt_rooftop_id = p_alt_roof
 	alt_gap = p_alt_gap
 	alt_elevation = p_alt_elev
 	alt_facade = p_alt_facade
+	primary_label_key = p_primary_label_key
+	alt_label_key = p_alt_label_key
 	return self
 
 

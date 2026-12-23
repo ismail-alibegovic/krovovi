@@ -100,7 +100,7 @@ func _ready() -> void:
 	menu.z_index = UI_Z
 	add_child(menu)
 	menu.journey_pressed.connect(_open_journey)
-	menu.endless_pressed.connect(_start_endless)
+	menu.endless_pressed.connect(_start_endless_selected)
 	menu.v2_pressed.connect(_open_v2_chapter)
 	collection_screen = CollectionScreen.new()
 	collection_screen.name = "CollectionScreen"
@@ -218,6 +218,7 @@ func _ready() -> void:
 	game.run_ended.connect(_on_run_ended)
 	game.achievement_unlocked.connect(_on_achievement_unlocked)
 	game.v2_state_changed.connect(_on_v2_state_changed)
+	game.escape_state_changed.connect(_on_escape_state_changed)
 	Monetization.rewarded.connect(_on_test_reward)
 
 	resized.connect(_layout)
@@ -367,6 +368,23 @@ func _start_endless() -> void:
 		_start_run()
 
 
+func _start_endless_selected() -> void:
+	if _busy:
+		return
+	var mode := Collection.escape_mode()
+	if EscapeRules.is_escape_route(mode):
+		_start_escape(mode)
+	else:
+		_start_endless()
+
+
+func _start_escape(variant_route: String, instant: bool = false) -> void:
+	if _busy:
+		return
+	_route_id = variant_route if EscapeRules.is_escape_route(variant_route) else EscapeRules.ROUTE_FLOW
+	_start_run(instant)
+
+
 func _start_ranked(ticket: Dictionary) -> void:
 	if not _busy:
 		_next_ranked = ticket
@@ -401,7 +419,7 @@ func _start_run(instant: bool = false) -> void:
 	_close_journey_cards()
 	menu.visible = false
 	hud.visible = true
-	hud.endless = _route_id in ["endless", "friend", "weekly"]
+	hud.endless = _route_id in ["endless", "friend", "weekly", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH]
 	hud.ranked = not _next_ranked.is_empty()
 	hud.assisted = false
 	hud.reset()
@@ -412,10 +430,12 @@ func _start_run(instant: bool = false) -> void:
 	game.visible = true
 	game.start_run(_route_id, _friend_seed if _route_id == "friend" else -1, -1, _next_ranked)
 	hud.set_journey(game.journey_level if game.route_id == "journey" else null)
-	if _route_id in ["journey", "v2"]:
+	if _route_id in ["journey", "v2"] or EscapeRules.is_escape_route(_route_id):
 		hud.set_best(game._best_at_start)
 	if _route_id == "v2":
 		hud.set_v2_state(game.v2_snapshot())
+	elif EscapeRules.is_escape_route(_route_id):
+		hud.set_escape_state(game.escape_snapshot())
 	_next_ranked = {}
 	backdrop.set_city(game.city_id)
 	backdrop.set_pan(Vector2.ZERO)
@@ -563,7 +583,7 @@ func _on_pause_action(action_name: String) -> void:
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
-			_start_run(_route_id == "v2")
+			_start_run(_route_id == "v2" or EscapeRules.is_escape_route(_route_id))
 		"menu":
 			if settings_screen != null:
 				settings_screen.close_immediately()
@@ -595,11 +615,17 @@ func _on_result_action(action_name: String) -> void:
 				game_over.offer_status("ads.wait", true)
 				if not Monetization.revive(context):
 					game_over.offer_status("ads.unavailable", false)
+		"switch_escape_variant":
+			if not _busy and EscapeRules.is_escape_route(_route_id):
+				var next_route := EscapeRules.ROUTE_FLOW if _route_id == EscapeRules.ROUTE_RUSH else EscapeRules.ROUTE_RUSH
+				Collection.set_escape_mode(next_route)
+				_route_id = next_route
+				_start_run(true)
 		"play_again":
-			if _route_id == "journey":
-				# Journey stays calm: no test break between attempts.
+			if _route_id == "journey" or EscapeRules.is_escape_route(_route_id):
+				# Immediate restart for Escape and Journey (no forced break).
 				if not _busy:
-					_start_run()
+					_start_run(EscapeRules.is_escape_route(_route_id))
 				return
 			if _break_wait:
 				return
@@ -789,6 +815,11 @@ func _on_v2_state_changed(snap: Dictionary) -> void:
 		hud.set_v2_state(snap)
 
 
+func _on_escape_state_changed(snap: Dictionary) -> void:
+	if hud != null and EscapeRules.is_escape_route(_route_id):
+		hud.set_escape_state(snap)
+
+
 func _on_v2_result_action(action_name: String) -> void:
 	if _busy:
 		return
@@ -814,6 +845,7 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 		else:
 			v2_result_screen.show_fall(summary)
 		return
+	var is_escape := EscapeRules.is_escape_route(_route_id)
 	var best := int(summary.get("best", Save.best_score(_route_id)))
 	var score := int(summary.get("score", 0))
 	var record := bool(summary.get("new_record", false))
@@ -824,7 +856,7 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 	var journey := _route_id == "journey"
 	var eligible_commerce := not bool(summary.get("assisted", false)) and game.ranked_ticket.is_empty() and _route_id != "friend"
 	Monetization.prepare_result(summary, eligible_commerce and (not journey or Monetization.is_live_commerce()))
-	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty() and not journey
+	var show_lab := Monetization.mode == "mock" and not Monetization.round_key.is_empty() and not journey and not is_escape
 	var double_bonus := int(summary.get("base_coins", 0)) if Monetization.is_live_commerce() and Monetization.can_offer_reward("double") else 0
 	if kind == "complete" and journey:
 		journey_result.show_result(summary)
@@ -842,6 +874,8 @@ func _on_run_ended(kind: String, summary: Dictionary) -> void:
 		completion.show_ad_lab(show_lab)
 	else:
 		game_over.show_result(score, best, record, int(summary.get("jumps", 0)), int(summary.get("total_jumps", 12)), int(summary.get("perfects", 0)), str(summary.get("failure_reason", "")), coins, shareable, bool(summary.get("assisted",false)))
+		if is_escape:
+			game_over.show_escape_variant_switch(_route_id)
 		game_over.show_offer(game.can_revive(game.revive_context) and Monetization.can_revive())
 		game_over.show_double_offer(double_bonus)
 		game_over.show_ad_lab(show_lab)

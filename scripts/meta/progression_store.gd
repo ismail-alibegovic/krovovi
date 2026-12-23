@@ -22,6 +22,8 @@ const DEFAULTS := {
 	"daily_login": {"last_day": -1, "streak": 0, "doubled_day": -1},
 	# Isolated KROVOVI 2.0 experimental chapter progression (see V2Book).
 	"krovovi2": {"cat_name": "Maza", "guide_jumps": 0, "levels": {}, "keepsakes": []},
+	# Isolated Rooftop Escape progression (Flow / Rush / Assisted; see EscapeBook).
+	"escape": {"flow_best": 0, "flow_best_roofs": 0, "flow_assisted_best": 0, "rush_best": 0, "rush_best_roofs": 0, "rush_assisted_best": 0, "runs": 0, "preferred_mode": "escape_flow"},
 }
 var path := DEFAULT_PATH
 var state := DEFAULTS.duplicate(true)
@@ -43,6 +45,7 @@ func read() -> void:
 	state["commerce"] = _sanitize_commerce(state.get("commerce"))
 	state["daily_login"] = _sanitize_daily_login(state.get("daily_login"))
 	state["krovovi2"] = V2Book.sanitize(state.get("krovovi2"))
+	state["escape"] = EscapeBook.sanitize(state.get("escape"))
 
 
 static func _sanitize_trails(raw: Variant) -> Dictionary:
@@ -250,6 +253,8 @@ func commit(next: Dictionary) -> bool:
 	verified["trails"] = _sanitize_trails(verified.get("trails"))
 	verified["commerce"] = _sanitize_commerce(verified.get("commerce"))
 	verified["daily_login"] = _sanitize_daily_login(verified.get("daily_login"))
+	verified["krovovi2"] = V2Book.sanitize(verified.get("krovovi2"))
+	verified["escape"] = EscapeBook.sanitize(verified.get("escape"))
 	state = verified
 	return true
 

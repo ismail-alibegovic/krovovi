@@ -136,8 +136,7 @@ func _layout() -> void:
 	_rank_label.size = Vector2(260,26)
 	_tutorial_label.position = Vector2(28, h - safe_bottom - 176)
 	_tutorial_label.size = Vector2(w - 56, 76)
-	_hint_label.position = Vector2(24, h - safe_bottom - 110)
-	_hint_label.size = Vector2(w - 48, 52)
+	_position_hint_label()
 	journey.position = Vector2((w - 380.0) * 0.5, safe_top - 4.0)
 	journey.size = Vector2(380.0, 100.0)
 
@@ -178,6 +177,29 @@ func set_v2_state(snap: Dictionary) -> void:
 	if active:
 		journey.setup(null)
 		v2_bar.update_state(snap, safe_top, safe_bottom)
+		_progress_label.visible = false
+	else:
+		v2_bar.clear_v2()
+		_progress_label.visible = not journey.visible
+	_position_hint_label()
+
+
+func _position_hint_label() -> void:
+	if _hint_label == null or size.y < 10.0:
+		return
+	var branch_up := v2_bar != null and v2_bar.visible and v2_bar._branch_bar != null and v2_bar._branch_bar.visible
+	var y_off := 142.0 if branch_up else 110.0
+	_hint_label.position = Vector2(24, size.y - safe_bottom - y_off)
+	_hint_label.size = Vector2(size.x - 48, 56)
+
+
+func set_escape_state(snap: Dictionary) -> void:
+	if v2_bar == null:
+		return
+	var active := bool(snap.get("active", false))
+	if active:
+		journey.setup(null)
+		v2_bar.update_escape_state(snap, safe_top, safe_bottom)
 		_progress_label.visible = false
 	else:
 		v2_bar.clear_v2()

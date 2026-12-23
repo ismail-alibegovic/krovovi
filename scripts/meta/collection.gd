@@ -160,3 +160,34 @@ func record_v2(level: V2Level, run: Dictionary) -> Dictionary:
 		result.new_keepsake = ""
 	changed.emit()
 	return result
+
+
+func escape() -> Dictionary:
+	return EscapeBook.sanitize(ledger.state.get(EscapeBook.KEY))
+
+
+func escape_mode() -> String:
+	return EscapeBook.preferred_mode(escape())
+
+
+func set_escape_mode(mode: String) -> bool:
+	if mode not in [EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH, "endless"]:
+		return false
+	var next := ledger.state.duplicate(true)
+	var eb := EscapeBook.sanitize(next.get(EscapeBook.KEY))
+	if str(eb.get("preferred_mode", "")) == mode:
+		return true
+	eb["preferred_mode"] = mode
+	next[EscapeBook.KEY] = eb
+	var ok := ledger.commit(next)
+	if ok:
+		changed.emit()
+	return ok
+
+
+func record_escape(route_id: String, score: int, roofs: int, assisted: bool) -> Dictionary:
+	var next := ledger.state.duplicate(true)
+	var result := EscapeBook.record(next, route_id, score, roofs, assisted)
+	result["saved"] = ledger.commit(next)
+	changed.emit()
+	return result

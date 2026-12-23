@@ -65,13 +65,14 @@ func update_state(snap: Dictionary, safe_top: float, safe_bottom: float) -> void
 	_snapshot = snap
 	_snapshot["safe_top"] = safe_top
 	_snapshot["safe_bottom"] = safe_bottom
+	_snapshot["is_escape"] = false
 	visible = snap.get("level") != null
 	var branch_on := bool(snap.get("branch_active", false))
 	var alt_sel := bool(snap.get("branch_alt", false))
 	_branch_bar.visible = visible and branch_on
 	if _branch_bar.visible:
-		_safe_btn.text = Loc.t("v2.branch.safe_btn")
-		_risk_btn.text = Loc.t("v2.branch.risk_btn")
+		_safe_btn.text = str(snap.get("branch_primary_label", Loc.t("v2.branch.safe_btn")))
+		_risk_btn.text = str(snap.get("branch_alt_label", Loc.t("v2.branch.risk_btn")))
 		_safe_btn.kind = SoftButton.Kind.ON if not alt_sel else SoftButton.Kind.SUBTLE
 		_risk_btn.kind = SoftButton.Kind.PRIMARY if alt_sel else SoftButton.Kind.SUBTLE
 		_safe_btn.queue_redraw()
@@ -80,11 +81,21 @@ func update_state(snap: Dictionary, safe_top: float, safe_bottom: float) -> void
 	queue_redraw()
 
 
+func update_escape_state(snap: Dictionary, safe_top: float, safe_bottom: float) -> void:
+	_snapshot = snap
+	_snapshot["safe_top"] = safe_top
+	_snapshot["safe_bottom"] = safe_bottom
+	_snapshot["is_escape"] = bool(snap.get("active", false))
+	_branch_bar.visible = false
+	visible = bool(snap.get("active", false))
+	queue_redraw()
+
+
 func _layout_branch_bar() -> void:
 	if _branch_bar == null or size.x < 10.0:
 		return
 	var sb := float(_snapshot.get("safe_bottom", 36.0))
-	var bw := minf(size.x - 40.0, 344.0)
+	var bw := minf(size.x - 36.0, 372.0)
 	_branch_bar.size = Vector2(bw, 56.0)
 	_branch_bar.position = Vector2((size.x - bw) * 0.5, size.y - sb - 74.0)
 
@@ -98,11 +109,18 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var lv: V2Level = _snapshot.get("level")
-	if lv == null or size.x < 10.0:
+	if size.x < 10.0:
 		return
 	var cx := size.x * 0.5
 	var top := float(_snapshot.get("safe_top", 52.0))
+
+	if bool(_snapshot.get("is_escape", false)):
+		_draw_escape_header(cx, top)
+		return
+
+	var lv: V2Level = _snapshot.get("level")
+	if lv == null:
+		return
 
 	# 1. Level title centered neatly between Score and Pause.
 	var title := lv.title()
@@ -151,14 +169,39 @@ func _draw() -> void:
 		draw_string(_chip_font, Vector2(cur_x, chip_y + 18.0), str(ch.text), HORIZONTAL_ALIGNMENT_CENTER, cw, 14, Pal.AMBER if met else Pal.CREAM)
 		cur_x += cw + chip_gap
 
-	# 4. Compact Roof Flow momentum pill (always legible, glows at tier >= 3).
+	_draw_flow_pill(cx, top + 78.0)
+
+
+func _draw_escape_header(cx: float, top: float) -> void:
+	# Clean, restrained mode badge + roof counter + Roof Flow pill.
+	# No giant countdown timer: warnings stay diegetic on the cracking rooftop!
+	var is_rush := str(_snapshot.get("route_id", "")) == EscapeRules.ROUTE_RUSH
+	var tag := Loc.t("escape.hud.rush" if is_rush else "escape.hud.flow").to_upper()
+	var tw := _chip_font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var pw := maxf(136.0, tw + 28.0)
+	var accent := Color("f07a5c") if is_rush else Pal.AMBER
+	var stage := int(_snapshot.get("stage", -1))
+	var bg := Color(0.26, 0.10, 0.10, 0.88) if stage >= 2 else Color(0.08, 0.11, 0.20, 0.80)
+	var brd := Color("f06a54") if stage >= 2 else Pal.with_alpha(accent, 0.65)
+	UiDraw.round_rect(self, Rect2(cx - pw * 0.5, top + 2.0, pw, 26.0), 13, bg, brd, 1.4)
+	draw_string(_chip_font, Vector2(cx - pw * 0.5, top + 20.0), tag, HORIZONTAL_ALIGNMENT_CENTER, pw, 13, accent)
+
+	var jumps := int(_snapshot.get("jumps", 0))
+	var roofs_txt := Loc.t("hud.endless_progress", [jumps])
+	draw_string_outline(_chip_font, Vector2(cx - 110.0, top + 46.0), roofs_txt, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 15, 4, Pal.with_alpha(Pal.DEEP_NAVY, 0.80))
+	draw_string(_chip_font, Vector2(cx - 110.0, top + 46.0), roofs_txt, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 15, Pal.with_alpha(Pal.CREAM, 0.86))
+
+	_draw_flow_pill(cx, top + 54.0)
+
+
+func _draw_flow_pill(cx: float, py: float) -> void:
+	# Compact Roof Flow momentum pill (always legible, glows at tier >= 3).
 	var tier := int(_snapshot.get("flow_tier", 0))
 	var streak := int(_snapshot.get("flow_streak", 0))
 	var ratio := float(_snapshot.get("flow_ratio", 0.0))
 	if streak > 0 or tier > 0:
 		var pw := 168.0
 		var ph := 24.0
-		var py := top + 78.0
 		var prect := Rect2(cx - pw * 0.5, py, pw, ph)
 		var active_flow := tier >= 3
 		var pulse := (0.85 + 0.15 * sin(_t * 6.0)) if (active_flow and not UiTokens.reduced_motion()) else 1.0

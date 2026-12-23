@@ -233,6 +233,26 @@ func play_v2_branch_toggle() -> void:
 	play_sfx("ui_click", 0.02, -3.0, 1.22)
 
 
+func play_escape_crack(stage: int) -> void:
+	if stage <= 0:
+		play_sfx("ui_click", 0.06, -9.0, 0.72)
+	elif stage == 1:
+		play_sfx("teeter", 0.05, -6.5, 1.18)
+		play_sfx("ui_click", 0.06, -7.0, 0.64)
+	else:
+		play_escape_imminent()
+
+
+func play_escape_imminent() -> void:
+	play_sfx("teeter", 0.04, -3.5, 1.38)
+	play_sfx("landing", 0.05, -6.0, 0.66)
+
+
+func play_escape_collapse() -> void:
+	play_sfx("teeter", 0.03, -2.0, 0.74)
+	play_sfx("landing", 0.04, -1.5, 0.56)
+
+
 # ---------------------------------------------------------------------------
 # Charge & air loops
 # ---------------------------------------------------------------------------

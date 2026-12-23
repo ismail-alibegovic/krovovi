@@ -36,13 +36,18 @@ var _wordmark: Label
 var _crest_divider: CrestDivider
 var _subtitle: Label
 var _v2_btn: SoftButton
+var _proto_tag: Label
 
 ## Primary Journey action (keeps _play_btn name & text contract).
 var _play_btn: SoftButton
 ## Quiet progression note under Journey ("Journey · 0 / 180 stars · 0 / 60 levels").
 var _journey_note: Label
-## Secondary Endless action + contextual Endless best note.
+## Secondary Endless / Rooftop Escape action + compact inline variant switcher.
 var _endless_btn: SoftButton
+var _escape_bar: HBoxContainer
+var _mode_flow_btn: SoftButton
+var _mode_rush_btn: SoftButton
+var _mode_classic_btn: SoftButton
 var _endless_best_note: Label
 ## Lightweight state mirror of Endless best for integration tests.
 var _best_chip := {"value": 0}
@@ -181,6 +186,10 @@ func _build_ui() -> void:
 	_v2_btn.pressed.connect(func() -> void: v2_pressed.emit())
 	add_child(_v2_btn)
 
+	_proto_tag = Typo.label("v2.1-proto · b17 · Escape & Puzzles", Typo.ui_medium(), 12, Pal.with_alpha(UiTokens.INK_IVORY, 0.56), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_proto_tag.z_index = 20
+	add_child(_proto_tag)
+
 	# --- Primary & secondary play actions ----------------------------------
 	_play_btn = SoftButton.new()
 	_play_btn.name = "Journey"
@@ -210,6 +219,16 @@ func _build_ui() -> void:
 	_endless_btn.pressed.connect(func() -> void: endless_pressed.emit())
 	add_child(_endless_btn)
 
+	_escape_bar = HBoxContainer.new()
+	_escape_bar.name = "EscapeVariantBar"
+	_escape_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_escape_bar.add_theme_constant_override("separation", 6)
+	_escape_bar.z_index = 20
+	add_child(_escape_bar)
+	_mode_flow_btn = _make_mode_pill("EscapeFlowMode", EscapeRules.ROUTE_FLOW)
+	_mode_rush_btn = _make_mode_pill("EscapeRushMode", EscapeRules.ROUTE_RUSH)
+	_mode_classic_btn = _make_mode_pill("ClassicEndlessMode", "endless")
+
 	_endless_best_note = Typo.label("", Typo.ui_medium(), 16, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.86), HORIZONTAL_ALIGNMENT_CENTER, true)
 	_endless_best_note.z_index = 20
 	add_child(_endless_best_note)
@@ -224,6 +243,23 @@ func _build_ui() -> void:
 	_challenge_btn = _make_dock_tile("Challenges", "trophy", func(): challenges_pressed.emit())
 	_shop_btn = _make_dock_tile("Shop", "shop", func(): shop_pressed.emit())
 	_gift_btn = _make_dock_tile("DailyGift", "gift", func(): daily_gift_pressed.emit())
+
+
+func _make_mode_pill(btn_name: String, mode_id: String) -> SoftButton:
+	var b := SoftButton.new()
+	b.name = btn_name
+	b.kind = SoftButton.Kind.SUBTLE
+	b.font_size = 14
+	b.corner_radius_override = 14
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(88, 34)
+	b.sound = "ui_click"
+	b.pressed.connect(func() -> void:
+		Collection.set_escape_mode(mode_id)
+		refresh()
+	)
+	_escape_bar.add_child(b)
+	return b
 
 
 func _make_dock_tile(btn_name: String, icon: String, callback: Callable) -> SoftButton:
@@ -294,12 +330,32 @@ func refresh() -> void:
 	var journey := Collection.journey()
 	_journey_note.text = Loc.t("menu.journey_progress", [JourneyBook.total_stars(journey), JourneyBook.total_max_stars(), JourneyBook.total_cleared(journey), JourneyBook.total_levels()])
 
-	_endless_btn.text = Loc.t("menu.endless")
-	_endless_btn.tooltip_text = Loc.t("menu.endless")
-	var ebest := Save.best_score("endless")
-	_best_chip["value"] = ebest
-	_endless_best_note.visible = ebest > 0
-	_endless_best_note.text = "%s · %d" % [Loc.t("menu.endless_best"), ebest]
+	var mode := Collection.escape_mode()
+	if mode == EscapeRules.ROUTE_RUSH:
+		_endless_btn.text = Loc.t("escape.menu.rush_btn")
+	elif mode == EscapeRules.ROUTE_FLOW:
+		_endless_btn.text = Loc.t("escape.menu.flow_btn")
+	else:
+		_endless_btn.text = Loc.t("menu.endless")
+	_endless_btn.tooltip_text = _endless_btn.text
+
+	if _mode_flow_btn != null:
+		_mode_flow_btn.text = Loc.t("escape.pill.flow")
+		_mode_rush_btn.text = Loc.t("escape.pill.rush")
+		_mode_classic_btn.text = Loc.t("escape.pill.classic")
+		_mode_flow_btn.kind = SoftButton.Kind.ON if mode == EscapeRules.ROUTE_FLOW else SoftButton.Kind.SUBTLE
+		_mode_rush_btn.kind = SoftButton.Kind.ON if mode == EscapeRules.ROUTE_RUSH else SoftButton.Kind.SUBTLE
+		_mode_classic_btn.kind = SoftButton.Kind.ON if mode == "endless" else SoftButton.Kind.SUBTLE
+		_mode_flow_btn.queue_redraw()
+		_mode_rush_btn.queue_redraw()
+		_mode_classic_btn.queue_redraw()
+
+	var legacy_best := Save.best_score("endless")
+	_best_chip["value"] = legacy_best
+	var shown_best := EscapeBook.best_score(Collection.escape(), mode, false) if EscapeRules.is_escape_route(mode) else legacy_best
+	_endless_best_note.visible = shown_best > 0
+	var best_lbl := Loc.t("escape.best_label" if EscapeRules.is_escape_route(mode) else "menu.endless_best")
+	_endless_best_note.text = "%s · %d" % [best_lbl, shown_best]
 	_layout()
 
 
@@ -434,11 +490,14 @@ func _layout() -> void:
 	_crest_divider.queue_redraw()
 
 	if _v2_btn != null:
-		var v2_w := clampf(w - pad * 2.4, 240.0, 310.0)
+		var v2_w := clampf(w - pad * 2.4, 240.0, 324.0)
 		var v2_h := 38.0
 		_v2_btn.custom_minimum_size = Vector2(v2_w, v2_h)
 		_v2_btn.size = Vector2(v2_w, v2_h)
 		_v2_btn.position = Vector2(cx - v2_w * 0.5, sub_y + 34.0)
+	if _proto_tag != null:
+		_proto_tag.position = Vector2(16.0, sub_y + 76.0)
+		_proto_tag.size = Vector2(w - 32.0, 18.0)
 
 	# --- Bottom navigation dock --------------------------------------------
 	var bottom_pad := maxf(16.0, safe_bottom - 6.0)
@@ -466,34 +525,41 @@ func _layout() -> void:
 
 	# --- Thumb-reachable play actions above the dock -----------------------
 	var hero_w := minf(w - pad * 2.0, 440.0)
-	var cursor_y := dock_y - (14.0 if compact_h else 22.0)
+	var cursor_y := dock_y - (12.0 if compact_h else 18.0)
 
 	if _endless_best_note.visible:
-		_endless_best_note.size = Vector2(w - 32.0, 22.0)
-		cursor_y -= 22.0
+		_endless_best_note.size = Vector2(w - 32.0, 20.0)
+		cursor_y -= 20.0
 		_endless_best_note.position = Vector2(16.0, cursor_y)
-		cursor_y -= 8.0
+		cursor_y -= 6.0
 	else:
 		_endless_best_note.position = Vector2(16.0, cursor_y)
 		_endless_best_note.size = Vector2(w - 32.0, 0.0)
 
-	var endless_h := 62.0 if compact_h else 68.0
+	if _escape_bar != null:
+		var bar_h := 34.0
+		cursor_y -= bar_h
+		_escape_bar.position = Vector2(cx - hero_w * 0.5, cursor_y)
+		_escape_bar.size = Vector2(hero_w, bar_h)
+		cursor_y -= 8.0
+
+	var endless_h := 58.0 if compact_h else 64.0
 	cursor_y -= endless_h
 	_endless_btn.size = Vector2(hero_w, endless_h)
 	_endless_btn.position = Vector2(cx - hero_w * 0.5, cursor_y)
 
-	cursor_y -= (28.0 if compact_h else 34.0)
+	cursor_y -= (26.0 if compact_h else 32.0)
 	_journey_note.size = Vector2(w - 32.0, 24.0)
 	_journey_note.position = Vector2(16.0, cursor_y)
 
-	var play_h := 70.0 if compact_h else 78.0
+	var play_h := 66.0 if compact_h else 74.0
 	cursor_y -= (play_h + 6.0)
 	_play_btn.size = Vector2(hero_w, play_h)
 	_play_btn.position = Vector2(cx - hero_w * 0.5, cursor_y)
 
 	# --- Center living rooftop hero stage ----------------------------------
-	var stage_top := sub_y + 28.0
-	var stage_bot := _play_btn.position.y - 14.0
+	var stage_top := sub_y + 92.0
+	var stage_bot := _play_btn.position.y - 12.0
 	var stage_y := lerpf(stage_top, stage_bot, 0.54)
 	_stage.position = Vector2(cx, stage_y)
 	var avail_stage_h := maxf(170.0, stage_bot - stage_top)

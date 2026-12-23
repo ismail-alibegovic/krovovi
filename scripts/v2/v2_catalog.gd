@@ -105,10 +105,9 @@ static func _make_atm(
 
 
 # ---------------------------------------------------------------------------
-# Level 1 — Prve šape / First Paws
-# 5 welcoming jumps. First-jump micro-onboarding + auto-fading distance guide,
-# wide traditional roofs, and one gentle elevation step on Jump 4 after basics
-# are established.
+# Level 1 — Prvi prelaz / First Crossing
+# 5 welcoming jumps with deliberately varied short & long gaps plus one gentle
+# step-up. Fading onboarding charge guide on jumps 1..3 only; pure feel after.
 # ---------------------------------------------------------------------------
 static func _build_level_01() -> V2Level:
 	var lv := V2Level.new()
@@ -131,25 +130,29 @@ static func _build_level_01() -> V2Level:
 	)
 	lv.steps = [
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.0, 0.0, Rooftop.SarajevoFacade.MAHALA),
-		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.85, 0.0, Rooftop.SarajevoFacade.AVLIJA),
-		V2Step.make("garden", Vector2i(1, 0), 0.80, 0.0, Rooftop.SarajevoFacade.DOKSAT),
-		V2Step.make("flat_chimney", Vector2i(0, 1), 1.05, 0.0, Rooftop.SarajevoFacade.MAHALA),
+		# Short welcoming leap
+		V2Step.make("terracotta_small", Vector2i(1, 0), 0.90, 0.0, Rooftop.SarajevoFacade.AVLIJA),
+		# Medium stretch across a garden courtyard
+		V2Step.make("garden", Vector2i(1, 0), 1.25, 0.0, Rooftop.SarajevoFacade.DOKSAT),
+		# Longer rhythmic leap onto chimney roof (onboarding fades to 0.25 -> 0)
+		V2Step.make("flat_chimney", Vector2i(0, 1), 1.75, 0.15, Rooftop.SarajevoFacade.MAHALA),
+		# Gentle step-up onto skylight terrace
 		V2Step.make("skylight_hall", Vector2i(1, 0), 1.10, 0.55, Rooftop.SarajevoFacade.TOWNHOUSE),
-		V2Step.make("garden", Vector2i(0, 1), 1.15, 0.30, Rooftop.SarajevoFacade.BAZAAR),
+		# Safe landing finale
+		V2Step.make("garden", Vector2i(0, 1), 1.25, 0.25, Rooftop.SarajevoFacade.BAZAAR),
 	]
 	lv.objectives = [
 		V2Objective.new(V2Objective.Kind.COMPLETE, 0),
 		V2Objective.new(V2Objective.Kind.PERFECTS_AT_LEAST, 2),
-		V2Objective.new(V2Objective.Kind.SCORE_AT_LEAST, 9),
+		V2Objective.new(V2Objective.Kind.SCORE_AT_LEAST, 10),
 	]
 	return lv
 
 
 # ---------------------------------------------------------------------------
-# Level 2 — Iznad mahale / Above the Mahala
-# 6 jumps across narrow & wide mahala houses. Introduces 3 intentionally placed
-# optional Copper Charms (off-center precision holds so they are earned rather
-# than auto-awarded).
+# Level 2 — Skriveni privjesak / The Hidden Charm
+# Two routes converge cleanly: the wide Safe route vs the narrow elevated
+# route holding the Hidden Charm, plus a second off-center charm near the end.
 # ---------------------------------------------------------------------------
 static func _build_level_02() -> V2Level:
 	var lv := V2Level.new()
@@ -171,31 +174,35 @@ static func _build_level_02() -> V2Level:
 	)
 	lv.steps = [
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.0, 0.0, Rooftop.SarajevoFacade.MAHALA),
-		# Charm 1: slightly forward of center on a wide terracotta roof (hold a beat longer).
-		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.15, 0.0, Rooftop.SarajevoFacade.DOKSAT)
-			.with_collectible(Vector2(1.15, 0.0)),
-		V2Step.make("terracotta_small", Vector2i(0, 1), 1.30, 0.35, Rooftop.SarajevoFacade.AVLIJA),
-		# Charm 2: near the leading half of a townhouse (controlled shorter release).
-		V2Step.make("townhouse", Vector2i(0, 1), 1.45, 0.20, Rooftop.SarajevoFacade.TOWNHOUSE)
-			.with_collectible(Vector2(0.0, -1.05)),
-		V2Step.make("flat_chimney", Vector2i(1, 0), 1.40, 0.55, Rooftop.SarajevoFacade.BAZAAR),
-		# Charm 3: deep pocket on a wide skylight roof (bold precision leap).
-		V2Step.make("skylight_hall", Vector2i(1, 0), 1.30, 0.35, Rooftop.SarajevoFacade.MAHALA)
-			.with_collectible(Vector2(1.05, 0.0)),
-		V2Step.make("garden", Vector2i(0, 1), 1.35, 0.0, Rooftop.SarajevoFacade.DOKSAT),
+		# Step 1: Launchpad overlooking the converging fork
+		V2Step.make("terracotta_small", Vector2i(1, 0), 1.10, 0.0, Rooftop.SarajevoFacade.AVLIJA),
+		# Step 2: FORK — Safe wide route (East) vs Narrow elevated route (South) with the Hidden Charm!
+		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.10, 0.0, Rooftop.SarajevoFacade.MAHALA)
+			.with_branch("terracotta_small", 1.75, 0.40, Rooftop.SarajevoFacade.DOKSAT, "v2.branch.safe_btn", "v2.branch.charm_btn")
+			.with_collectible(Vector2.ZERO, true),
+		# Step 3: Convergence courtyard
+		V2Step.make("garden", Vector2i(0, 1), 1.20, 0.15, Rooftop.SarajevoFacade.TOWNHOUSE),
+		# Step 4: Mid-height chimney roof
+		V2Step.make("flat_chimney", Vector2i(1, 0), 1.35, 0.35, Rooftop.SarajevoFacade.BAZAAR),
+		# Step 5: Second optional Copper Charm tucked off-center for bold hold timing
+		V2Step.make("skylight_hall", Vector2i(1, 0), 1.25, 0.25, Rooftop.SarajevoFacade.MAHALA)
+			.with_collectible(Vector2(1.00, 0.0), false),
+		# Step 6: Safe destination
+		V2Step.make("garden", Vector2i(0, 1), 1.25, 0.0, Rooftop.SarajevoFacade.DOKSAT),
 	]
 	lv.objectives = [
 		V2Objective.new(V2Objective.Kind.COMPLETE, 0),
+		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 1),
 		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 2),
-		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 3),
 	]
 	return lv
 
 
 # ---------------------------------------------------------------------------
-# Level 3 — Zlatni sat / Golden Hour
-# 7 rhythmic alternating short/medium/long hops that teach and celebrate
-# Roof Flow (3 consecutive Perfects ignite golden Flow aura + Flow Surge).
+# Level 3 — Iznad mahale / Above the Mahala
+# Uneven Sarajevo hillside heights (-0.25 courtyard up to +1.00 tower ridge).
+# Players identify the elevated sequence (Low Courtyard vs High Terrace) and
+# carry rhythmic Perfect timing across stepped heights into Roof Flow.
 # ---------------------------------------------------------------------------
 static func _build_level_03() -> V2Level:
 	var lv := V2Level.new()
@@ -217,31 +224,37 @@ static func _build_level_03() -> V2Level:
 	)
 	lv.steps = [
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.0, 0.0, Rooftop.SarajevoFacade.MAHALA),
-		# Short -> Medium -> Long -> Short -> Medium -> Long -> Finish cadence!
-		V2Step.make("terracotta_small", Vector2i(1, 0), 0.95, 0.0, Rooftop.SarajevoFacade.AVLIJA),
-		V2Step.make("flat_chimney", Vector2i(1, 0), 1.65, 0.30, Rooftop.SarajevoFacade.DOKSAT),
-		V2Step.make("garden", Vector2i(0, 1), 2.10, 0.15, Rooftop.SarajevoFacade.MAHALA),
-		V2Step.make("terracotta_small", Vector2i(1, 0), 1.00, 0.45, Rooftop.SarajevoFacade.BAZAAR),
-		V2Step.make("skylight_hall", Vector2i(1, 0), 1.75, 0.25, Rooftop.SarajevoFacade.TOWNHOUSE),
-		# Bonus golden charm placed right at the Flow apex (step 6).
-		V2Step.make("old_tower", Vector2i(0, 1), 1.95, 0.65, Rooftop.SarajevoFacade.DOKSAT)
-			.with_collectible(Vector2.ZERO, false, true),
-		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.35, 0.15, Rooftop.SarajevoFacade.MAHALA),
+		# Step 1: Step down into lower mahala roof
+		V2Step.make("terracotta_small", Vector2i(1, 0), 1.05, -0.20, Rooftop.SarajevoFacade.AVLIJA),
+		# Step 2: Climb to mid balcony launchpad
+		V2Step.make("flat_chimney", Vector2i(1, 0), 1.30, 0.35, Rooftop.SarajevoFacade.DOKSAT),
+		# Step 3: ELEVATION SEQUENCE FORK — Low Courtyard (-0.20) vs High Tower Terrace (+0.95) with Golden Charm!
+		V2Step.make("garden", Vector2i(1, 0), 1.15, -0.20, Rooftop.SarajevoFacade.AVLIJA)
+			.with_branch("old_tower", 1.75, 0.95, Rooftop.SarajevoFacade.DOKSAT, "v2.branch.low_btn", "v2.branch.high_btn")
+			.with_collectible(Vector2.ZERO, true),
+		# Step 4: Elevated ridge convergence
+		V2Step.make("skylight_hall", Vector2i(0, 1), 1.35, 0.50, Rooftop.SarajevoFacade.TOWNHOUSE),
+		# Step 5: High minaret-view step
+		V2Step.make("terracotta_small", Vector2i(1, 0), 1.55, 0.85, Rooftop.SarajevoFacade.BAZAAR),
+		# Step 6: Swooping drop onto broad terrace
+		V2Step.make("townhouse", Vector2i(1, 0), 1.75, 0.25, Rooftop.SarajevoFacade.MAHALA),
+		# Step 7: Sunset finish roof
+		V2Step.make("terracotta_wide", Vector2i(0, 1), 1.30, 0.10, Rooftop.SarajevoFacade.DOKSAT),
 	]
 	lv.objectives = [
 		V2Objective.new(V2Objective.Kind.COMPLETE, 0),
 		V2Objective.new(V2Objective.Kind.FLOW_STREAK_AT_LEAST, 3),
-		V2Objective.new(V2Objective.Kind.SCORE_AT_LEAST, 18),
+		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 1),
 	]
 	return lv
 
 
 # ---------------------------------------------------------------------------
-# Level 4 — Između munara / Between the Minarets
-# 7 jumps featuring TWO clear, fair diamond route choices (Step 2 and Step 5):
-#   Safe default roof (wide, lower) vs Risk/Shortcut roof (smaller, elevated,
-#   carrying a shimmering Copper Charm). Both converge cleanly with pure
-#   cardinal jumps!
+# Level 4 — Nedostajući dijelovi / The Missing Pieces
+# Collect 3 scattered charms across branching rooftops before the finish.
+# Jumping blindly toward the default highlighted roofs skips Pieces #1 & #3,
+# while Piece #2 sits tucked off-center — rewarding observation & planning.
+# Every path reaches the destination cleanly (zero soft-locks).
 # ---------------------------------------------------------------------------
 static func _build_level_04() -> V2Level:
 	var lv := V2Level.new()
@@ -265,37 +278,37 @@ static func _build_level_04() -> V2Level:
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.0, 0.0, Rooftop.SarajevoFacade.MAHALA),
 		# Step 1: Launchpad before Fork 1
 		V2Step.make("terracotta_small", Vector2i(1, 0), 1.15, 0.0, Rooftop.SarajevoFacade.AVLIJA),
-		# Step 2: FORK 1 — Safe wide terracotta along (1,0) vs Risk elevated tower along (0,1) with Charm!
+		# Step 2: FORK 1 — Direct Roof (no charm) vs Side Tower ★ (Missing Piece #1)
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.15, 0.0, Rooftop.SarajevoFacade.MAHALA)
-			.with_branch("old_tower", 1.95, 0.55, Rooftop.SarajevoFacade.DOKSAT)
+			.with_branch("old_tower", 1.90, 0.55, Rooftop.SarajevoFacade.DOKSAT, "v2.branch.direct_btn", "v2.branch.charm_btn")
 			.with_collectible(Vector2.ZERO, true),
-		# Step 3: Convergence roof 1
+		# Step 3: Convergence courtyard
 		V2Step.make("garden", Vector2i(0, 1), 1.20, 0.10, Rooftop.SarajevoFacade.TOWNHOUSE),
-		# Step 4: Launchpad before Fork 2
-		V2Step.make("flat_chimney", Vector2i(1, 0), 1.30, 0.25, Rooftop.SarajevoFacade.BAZAAR),
-		# Step 5: FORK 2 — Safe wide skylight along (0,1) vs Risk elevated small roof along (1,0) with Charm!
-		V2Step.make("skylight_hall", Vector2i(0, 1), 1.25, 0.15, Rooftop.SarajevoFacade.MAHALA)
-			.with_branch("terracotta_small", 2.00, 0.65, Rooftop.SarajevoFacade.DOKSAT)
+		# Step 4: Precision roof holding Missing Piece #2 tucked near the leading edge (deliberate shorter hold!)
+		V2Step.make("flat_chimney", Vector2i(1, 0), 1.35, 0.25, Rooftop.SarajevoFacade.BAZAAR)
+			.with_collectible(Vector2(-0.75, 0.0), false),
+		# Step 5: FORK 2 — Lower Lane (no charm) vs High Overlook ★ (Missing Piece #3)
+		V2Step.make("terracotta_small", Vector2i(0, 1), 1.35, 0.15, Rooftop.SarajevoFacade.MAHALA)
+			.with_branch("old_tower", 1.95, 0.65, Rooftop.SarajevoFacade.DOKSAT, "v2.branch.direct_btn", "v2.branch.charm_btn")
 			.with_collectible(Vector2.ZERO, true),
-		# Step 6: Convergence roof 2
-		V2Step.make("garden", Vector2i(1, 0), 1.25, 0.20, Rooftop.SarajevoFacade.AVLIJA),
+		# Step 6: Convergence courtyard
+		V2Step.make("terracotta_small", Vector2i(1, 0), 1.25, 0.20, Rooftop.SarajevoFacade.AVLIJA),
 		# Step 7: Destination roof
-		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.35, 0.0, Rooftop.SarajevoFacade.BAZAAR),
+		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.25, 0.0, Rooftop.SarajevoFacade.BAZAAR),
 	]
 	lv.objectives = [
 		V2Objective.new(V2Objective.Kind.COMPLETE, 0),
-		V2Objective.new(V2Objective.Kind.BRANCH_TAKEN, 1),
 		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 2),
+		V2Objective.new(V2Objective.Kind.COLLECT_AT_LEAST, 3),
 	]
 	return lv
 
 
 # ---------------------------------------------------------------------------
-# Level 5 — Fenjeri nad Baščaršijom / Lanterns over Baščaršija
-# 8-jump nighttime bazaar milestone! Landing on designated roofs ignites
-# hanging copper bazaar lanterns with warm light pools and harmonic chime
-# escalation. Includes 1 optional lantern branch and ends at a Sebilj-inspired
-# copper pavilion with an exclusive keepsake milestone reward.
+# Level 5 — Svjetlo Baščaršije / Light of Baščaršija
+# Route-dependent nighttime bazaar lantern puzzle ending at the Sebilj finale!
+# TWO lantern forks mean your chosen route directly determines whether you
+# illuminate 3 (direct), 4 (one detour), or all 5 lanterns (full mastery).
 # ---------------------------------------------------------------------------
 static func _build_level_05() -> V2Level:
 	var lv := V2Level.new()
@@ -320,26 +333,27 @@ static func _build_level_05() -> V2Level:
 	)
 	lv.steps = [
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 0.0, 0.0, Rooftop.SarajevoFacade.BAZAAR),
-		# Lantern 1: Copper amber
+		# Step 1: Shared Bazaar Lantern #1 (amber)
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.15, 0.0, Rooftop.SarajevoFacade.MAHALA)
 			.with_lantern(false, Color("ffb85c")),
-		# Lantern 2: Warm ruby-amber
-		V2Step.make("flat_chimney", Vector2i(0, 1), 1.35, 0.25, Rooftop.SarajevoFacade.BAZAAR)
-			.with_lantern(false, Color("ff8c5a")),
-		# Step 3: Launchpad before Bazaar Alley Fork
-		V2Step.make("terracotta_small", Vector2i(1, 0), 1.25, 0.15, Rooftop.SarajevoFacade.AVLIJA),
-		# Step 4: Bazaar Fork — Safe roof (no lantern) vs Risk balcony roof with Lantern 3 + Charm!
+		# Step 2: Launchpad before Lantern Fork 1
+		V2Step.make("terracotta_small", Vector2i(0, 1), 1.25, 0.15, Rooftop.SarajevoFacade.AVLIJA),
+		# Step 3: FORK 1 — Direct Lane (no lantern) vs Lantern Balcony ✦ (Lantern #2 + bonus charm!)
 		V2Step.make("terracotta_wide", Vector2i(1, 0), 1.15, 0.0, Rooftop.SarajevoFacade.TOWNHOUSE)
-			.with_branch("old_tower", 1.90, 0.55, Rooftop.SarajevoFacade.DOKSAT)
+			.with_branch("old_tower", 1.85, 0.55, Rooftop.SarajevoFacade.DOKSAT, "v2.branch.direct_btn", "v2.branch.lantern_btn")
 			.with_lantern(true, Color("ffd97d"))
 			.with_collectible(Vector2.ZERO, true),
-		# Step 5: Convergence + Lantern 4
-		V2Step.make("garden", Vector2i(0, 1), 1.20, 0.10, Rooftop.SarajevoFacade.BAZAAR)
-			.with_lantern(false, Color("ffaa52")),
-		# Step 6: Narrow rhythmic approach
-		V2Step.make("terracotta_small", Vector2i(1, 0), 1.45, 0.35, Rooftop.SarajevoFacade.DOKSAT),
-		# Step 7: Final pre-square lantern (Lantern 5)
-		V2Step.make("skylight_hall", Vector2i(1, 0), 1.50, 0.20, Rooftop.SarajevoFacade.MAHALA)
+		# Step 4: Convergence + Shared Lantern #3
+		V2Step.make("garden", Vector2i(0, 1), 1.20, 0.15, Rooftop.SarajevoFacade.BAZAAR)
+			.with_lantern(false, Color("ff8c5a")),
+		# Step 5: Launchpad before Lantern Fork 2
+		V2Step.make("flat_chimney", Vector2i(1, 0), 1.30, 0.25, Rooftop.SarajevoFacade.DOKSAT),
+		# Step 6: FORK 2 — Quiet Alley (no lantern) vs Coppersmith Roof ✦ (Lantern #4!)
+		V2Step.make("skylight_hall", Vector2i(0, 1), 1.25, 0.10, Rooftop.SarajevoFacade.MAHALA)
+			.with_branch("terracotta_small", 1.90, 0.55, Rooftop.SarajevoFacade.BAZAAR, "v2.branch.direct_btn", "v2.branch.lantern_btn")
+			.with_lantern(true, Color("ffaa52")),
+		# Step 7: Convergence + Final pre-square Lantern #5
+		V2Step.make("garden", Vector2i(1, 0), 1.25, 0.20, Rooftop.SarajevoFacade.MAHALA)
 			.with_lantern(false, Color("ffe082")),
 		# Step 8: Baščaršija Sebilj Finale Roof!
 		V2Step.make("terracotta_wide", Vector2i(0, 1), 1.35, 0.0, Rooftop.SarajevoFacade.BAZAAR),

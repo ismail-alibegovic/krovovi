@@ -15,6 +15,7 @@ signal hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: S
 signal run_ended(kind: String, summary: Dictionary)
 signal achievement_unlocked(achievement_id: String)
 signal v2_state_changed(snapshot: Dictionary)
+signal escape_state_changed(snapshot: Dictionary)
 
 enum State { IDLE, CHARGING, AIRBORNE, LANDING, PERFECT, TEETER, FALLING, CELEBRATING }
 
@@ -44,6 +45,15 @@ var _v2_lanterns: Array[Dictionary] = []
 var _v2_collectibles_got: int = 0
 var _v2_lanterns_lit: int = 0
 var _v2_branches_taken: int = 0
+## Rooftop Escape (Flow & Rush) isolated state.
+var escape_course: EscapeCourse
+var escape_result: Dictionary = {}
+var escape_elapsed: float = 0.0
+var escape_deadline: float = INF
+var escape_grace: float = 0.0
+var _escape_stage: int = -1
+var _escape_preview_state: Dictionary = {}
+var _escape_instabilities: Dictionary = {}
 const DEFAULT_ROOF_HAZE := Color(0.36, 0.33, 0.43, 1.0)
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
@@ -103,7 +113,7 @@ const CITY_GROUNDS := {
 # Every playable route has the continuous street under it (1.0 RC: the bottom
 # of the view is always street, Bonus included; Bonus elevations stay within
 # -0.25..0.85, well above street level).
-const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey", "v2"]
+const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey", "v2", "escape_flow", "escape_rush"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 ## Roof draw-order band. The shadow (990), cat (1000), and landing FX (1100)
 ## sit above every roof, with the shadow strictly beneath the cat.
@@ -268,7 +278,7 @@ func _camera_roofs() -> Array:
 # Run lifecycle
 # ---------------------------------------------------------------------------
 func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1, ticket: Dictionary = {}) -> void:
-	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) \
+	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or EscapeRules.is_escape_route(p_route_id) or (p_route_id == "bonus" and Save.bonus_unlocked()) \
 		or (p_route_id == "journey" and journey_level != null and journey_level.route != null) \
 		or (p_route_id == "v2" and v2_level != null) else "main"
 	journey_result = {}
@@ -292,7 +302,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 			_challenge_total = RankedReplay.MAX_INPUTS
 
 	_failure_reason = ""
-	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.active_selection("city") if route_id == "endless" else "sarajevo")
+	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.active_selection("city") if (route_id == "endless" or EscapeRules.is_escape_route(route_id)) else "sarajevo")
 	if route_id == "journey":
 		city_id = journey_level.city
 	elif route_id == "v2":
@@ -303,7 +313,7 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	cat.set_costume(_run_cat, _run_scarf)
 	cat.flow_tier = 0
 	cat.scale = Vector2.ONE * (1.07 if route_id == "v2" else 1.0)
-	_collection_run = Collection.reserve_run() if route_id not in ["friend", "v2"] else 0
+	_collection_run = Collection.reserve_run() if route_id not in ["friend", "v2", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH] else 0
 	_clear_world()
 	_decor_origin_x = 0.0
 	_decor_origin_y = 0.0
@@ -318,6 +328,12 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_v2_collectibles_got = 0
 	_v2_lanterns_lit = 0
 	_v2_branches_taken = 0
+	escape_result = {}
+	escape_elapsed = 0.0
+	escape_deadline = INF
+	escape_grace = 0.0
+	_escape_stage = -1
+	_escape_preview_state.clear()
 	index = 0
 	state = State.IDLE
 	_pending_press = false
@@ -333,18 +349,29 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		_best_at_start = int(JourneyBook.entry(Collection.journey(), String(journey_level.id)).best)
 	elif route_id == "v2":
 		_best_at_start = int(V2Book.entry(Collection.v2(), v2_level.id).best)
+	elif EscapeRules.is_escape_route(route_id):
+		_best_at_start = EscapeBook.best_score(Collection.escape(), route_id, false)
 	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
 		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
 	ledge_saves_left = 1 if ranked_ticket.is_empty() else 0
-	_tutorial = (not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend", "v2"]) or (route_id == "v2" and v2_level.intro_onboarding)
+	_tutorial = (not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend", "v2", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH]) or (route_id == "v2" and v2_level.intro_onboarding)
 	_first_run = _tutorial and route_id != "v2"
-	_hint = ""
+	_hint = "escape.hint.start" if EscapeRules.is_escape_route(route_id) else ""
 
 	_first_roof = 0
 	_roof_depth_max = 1.0
 	course = null
-	if route_id in ["endless", "daily", "weekly", "friend"]:
+	escape_course = null
+	if EscapeRules.is_escape_route(route_id):
+		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EscapeCourse.MASK)
+		escape_course = EscapeCourse.new(chosen_seed, EscapeRules.variant_for_route(route_id))
+		route_manager = null
+		_add_roof(escape_course.first())
+		if not _extend_endless() and rooftops.size() < 2:
+			push_error("Escape cannot start with these jump parameters.")
+			return
+	elif route_id in ["endless", "daily", "weekly", "friend"]:
 		var chosen_seed := seed_override if seed_override >= 0 else int(randi() & EndlessCourse.MASK)
 		if route_id == "daily" or route_id == "weekly":
 			chosen_seed = int(daily.seed) if route_id == "daily" else int(weekly.seed)
@@ -417,6 +444,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	if route_id == "v2":
 		_sync_v2_overlay()
 		_emit_v2_state()
+	elif EscapeRules.is_escape_route(route_id):
+		_emit_escape_state()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
@@ -471,9 +500,22 @@ func _make_roof(geometry: RooftopGeometry, facade_override: int = -1) -> Rooftop
 		roof.sarajevo_facade = v2_level.steps[geometry.step_index].facade as Rooftop.SarajevoFacade
 	elif route_id == "journey" and city_id == "sarajevo":
 		roof.sarajevo_facade = journey_level.facade_for(geometry.step_index) as Rooftop.SarajevoFacade
-	elif city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
-		if geometry.step_index == (3 if route_id == "main" else 0):
+	elif city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH]:
+		var facade_slot := geometry.step_index % 6
+		if route_id == "main" and geometry.step_index == 3:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
+		elif route_id == "endless" and geometry.step_index == 0:
+			roof.sarajevo_facade = Rooftop.SarajevoFacade.MAHALA
+		elif EscapeRules.is_escape_route(route_id):
+			const ESC_FACADES := [
+				Rooftop.SarajevoFacade.MAHALA,
+				Rooftop.SarajevoFacade.AVLIJA,
+				Rooftop.SarajevoFacade.BAZAAR,
+				Rooftop.SarajevoFacade.DOKSAT,
+				Rooftop.SarajevoFacade.TOWNHOUSE,
+				Rooftop.SarajevoFacade.MAHALA,
+			]
+			roof.sarajevo_facade = ESC_FACADES[facade_slot]
 		elif geometry.step_index == 2:
 			roof.sarajevo_facade = Rooftop.SarajevoFacade.BAZAAR
 		elif geometry.step_index == 4:
@@ -489,6 +531,12 @@ func _make_roof(geometry: RooftopGeometry, facade_override: int = -1) -> Rooftop
 	if city_id != "sarajevo":
 		roof.def = CollectionCatalog.dress_roof(geometry.def, city_id)
 	roof.set_jump_target(false)
+	if EscapeRules.is_escape_route(route_id):
+		var instab := RoofInstability.new()
+		instab.name = "Instability"
+		roof.add_child(instab)
+		instab.setup(roof, geometry.step_index)
+		_escape_instabilities[geometry.step_index] = instab
 	return roof
 
 
@@ -502,6 +550,10 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 		_preview_roofs.erase(geometry.step_index)
 		roof.geometry = geometry
 		roof.position = Iso.project(geometry.center, geometry.elevation)
+		if _escape_instabilities.has(geometry.step_index):
+			var instab: RoofInstability = _escape_instabilities[geometry.step_index]
+			if is_instance_valid(instab):
+				instab.sync_base_position(roof.position)
 	roof.z_index = _roof_z_index(geometry)
 	rooftops.append(roof)
 
@@ -513,7 +565,7 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 ## a Journey level is not, so its depth is normalized into the same band: the
 ## order is unchanged and no roof can ever cover the cat.
 func _roof_z_index(geometry: RooftopGeometry) -> int:
-	if course != null:
+	if course != null or escape_course != null:
 		return ROOF_Z_BASE + (geometry.step_index - _first_roof) * 2
 	if route_id not in ["journey", "v2"]:
 		return 100 + int((geometry.center.x + geometry.center.y) * 18.0)
@@ -522,17 +574,37 @@ func _roof_z_index(geometry: RooftopGeometry) -> int:
 
 
 func _sync_visual_runway(initial: bool = false) -> void:
-	if course == null or rooftops.is_empty():
+	if (course == null and escape_course == null) or rooftops.is_empty():
+		return
+	var geometry: RooftopGeometry = rooftops.back().geometry
+	var limit := mini(index + VISUAL_AHEAD, _challenge_total) if _challenge_total > 0 else index + VISUAL_AHEAD
+	if escape_course != null:
+		var e_ghost := EscapeCourse.new(escape_course.seed_value, escape_course.variant)
+		e_ghost.restore_state(escape_course.clone_state())
+		if not _preview_roofs.is_empty():
+			var furthest_e := int(_preview_roofs.keys().max())
+			var tail_e: Rooftop = _preview_roofs[furthest_e]
+			geometry = tail_e.geometry
+			e_ghost.restore_state(_escape_preview_state)
+		while geometry.step_index < limit:
+			geometry = e_ghost.next(geometry, tuning)
+			if geometry == null:
+				break
+			if not _preview_roofs.has(geometry.step_index):
+				var roof := _make_roof(geometry)
+				if not initial and camera.roof_intersects_view(geometry):
+					stream_visible_insertions += 1
+				_preview_roofs[geometry.step_index] = roof
+		_escape_preview_state = e_ghost.clone_state()
+		_stream_layers()
 		return
 	var ghost := EndlessCourse.new(course.seed_value)
 	ghost._state = course._state
-	var geometry: RooftopGeometry = rooftops.back().geometry
 	if not _preview_roofs.is_empty():
 		var furthest := int(_preview_roofs.keys().max())
 		var tail: Rooftop = _preview_roofs[furthest]
 		geometry = tail.geometry
 		ghost._state = _preview_tail_state
-	var limit := mini(index + VISUAL_AHEAD, _challenge_total) if _challenge_total > 0 else index + VISUAL_AHEAD
 	while geometry.step_index < limit:
 		geometry = ghost.next(geometry, tuning)
 		if geometry == null:
@@ -678,6 +750,8 @@ func _cull_retired_roofs() -> void:
 		if camera.roof_screen_bounds(roof.geometry).end.y < -96.0:
 			if camera.roof_intersects_view(roof.geometry):
 				stream_visible_removals += 1
+			if roof.geometry != null:
+				_escape_instabilities.erase(roof.geometry.step_index)
 			_retired_roofs.remove_at(i)
 			world.remove_child(roof)
 			roof.queue_free()
@@ -686,7 +760,7 @@ func _cull_retired_roofs() -> void:
 func _extend_endless() -> bool:
 	var target := mini(index + ENDLESS_AHEAD, _challenge_total) if _challenge_total > 0 else index + ENDLESS_AHEAD
 	while target >= _first_roof + rooftops.size():
-		var geometry := course.next(rooftops.back().geometry, tuning)
+		var geometry: RooftopGeometry = escape_course.next(rooftops.back().geometry, tuning) if escape_course != null else course.next(rooftops.back().geometry, tuning)
 		if geometry == null:
 			return false
 		_add_roof(geometry)
@@ -709,6 +783,10 @@ func _advance_endless() -> bool:
 			roof.geometry.landing_rect.position -= shift
 			roof.geometry.landing_center -= shift
 			roof.position -= pixels
+			if roof.geometry != null and _escape_instabilities.has(roof.geometry.step_index):
+				var instab: RoofInstability = _escape_instabilities[roof.geometry.step_index]
+				if is_instance_valid(instab):
+					instab.sync_base_position(Iso.project(roof.geometry.center, roof.geometry.elevation))
 		current_ground -= shift
 		_decor_origin_x += shift.x
 		_decor_origin_y += shift.y
@@ -722,7 +800,7 @@ func _advance_endless() -> bool:
 
 
 func _total_jumps() -> int:
-	return _challenge_total if course != null else maxi(0, rooftops.size() - 1)
+	return _challenge_total if (course != null or escape_course != null) else maxi(0, rooftops.size() - 1)
 
 
 func _at_route_end() -> bool:
@@ -780,6 +858,7 @@ func set_paused(paused: bool) -> void:
 
 func _clear_world() -> void:
 	_free_city_ground()
+	_escape_instabilities.clear()
 	for old: Rooftop in _preview_roofs.values():
 		old.queue_free()
 	_preview_roofs.clear()
@@ -983,6 +1062,19 @@ func _launch_jump() -> void:
 	state = State.AIRBORNE
 	_pending_press = false
 	state_time = 0.0
+	if EscapeRules.is_escape_route(route_id):
+		# Timer never runs while airborne; the unstable roof we just leapt off
+		# collapses dramatically behind the cat without moving the camera.
+		escape_elapsed = 0.0
+		escape_deadline = INF
+		escape_grace = 0.0
+		_escape_stage = -1
+		if index >= 1:
+			var left_instab: RoofInstability = _escape_instabilities.get(index)
+			if is_instance_valid(left_instab):
+				left_instab.trigger_collapse()
+				Audio.play_escape_collapse()
+		_emit_escape_state()
 	fx.set_charge_ring(false)
 	if is_instance_valid(_v2_overlay):
 		_v2_overlay.charging = false
@@ -1013,7 +1105,7 @@ func _update_airborne(delta: float) -> void:
 	shadow.position = Iso.project(ground, surface)
 	shadow.amount = clampf(1.0 - z / (_flight_apex * 1.9), 0.22, 1.0)
 	shadow.foot_scale = clampf(1.0 - z * 0.16, 0.5, 1.0)
-	var active_streak := maxi(score.consecutive, v2_flow.streak) if route_id == "v2" else score.consecutive
+	var active_streak := maxi(score.consecutive, v2_flow.streak) if (route_id == "v2" or EscapeRules.is_escape_route(route_id)) else score.consecutive
 	fx.trail_step(cat.position, _run_trail, active_streak, delta)
 	if cat.state == Cat.State.TAKEOFF and _flight_t > 0.08:
 		cat.set_state(Cat.State.AIRBORNE)
@@ -1062,7 +1154,7 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 				alt_r.set_jump_target(false)
 		_v2_selected_alt = false
 	_roof(index).set_jump_target(false)
-	if course != null and not _advance_endless():
+	if (course != null or escape_course != null) and not _advance_endless():
 		_finish_run("course_unavailable", true)
 		return
 	var next := _roof(index + 1)
@@ -1082,7 +1174,7 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var outcome := score.register_landing(perfect)
 	gained = int(outcome["gained"])
 	bonus = int(outcome["bonus"])
-	if route_id == "v2":
+	if route_id == "v2" or EscapeRules.is_escape_route(route_id):
 		var f_ev := v2_flow.register_landing(perfect)
 		var surge := int(f_ev.get("surge_bonus", 0))
 		if surge > 0:
@@ -1093,7 +1185,10 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 			Audio.play_v2_flow(v2_flow.tier)
 			fx.fever_burst(feet + Vector2(0, -10), maxi(1, v2_flow.tier - 2))
 			fx.popup(Loc.t("v2.flow.radiant" if v2_flow.is_radiant() else "v2.flow.active"), feet + Vector2(0.0, -96.0), Color("ffe58f"), 28, 0.08)
-		_resolve_v2_roof_interactions(index, landed_on_alt, ground, feet)
+		if route_id == "v2":
+			_resolve_v2_roof_interactions(index, landed_on_alt, ground, feet)
+		else:
+			_activate_escape_roof(index)
 
 	if perfect:
 		streak_count = score.consecutive
@@ -1134,6 +1229,11 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 			_hint = "v2.hint.branch"
 		else:
 			_hint = ""
+	elif EscapeRules.is_escape_route(route_id):
+		if index == 1:
+			_hint = "escape.hint.cracking"
+		else:
+			_hint = ""
 	else:
 		if index == 1 and _tutorial and not Save.is_tutorial_done():
 			Save.mark_tutorial_done()
@@ -1149,6 +1249,8 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	if route_id == "v2":
 		_sync_v2_overlay()
 		_emit_v2_state()
+	elif EscapeRules.is_escape_route(route_id):
+		_emit_escape_state()
 	# Score/banner signals after the base numbers have been updated.
 	if perfect:
 		perfect_feedback.emit(streak_count, bonus)
@@ -1226,6 +1328,10 @@ func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
 			_v2_overlay.charging = false
 			_v2_overlay.show_miss_marker(Iso.project(ground, _flight_to_elevation), _failure_reason)
 		_emit_v2_state()
+	elif EscapeRules.is_escape_route(route_id):
+		v2_flow.register_fall()
+		cat.flow_tier = 0
+		_emit_escape_state()
 	state = State.FALLING
 	state_time = 0.0
 	_fall_t = 0.0
@@ -1237,7 +1343,8 @@ func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
 	Audio.stop_air()
 	Audio.play_sfx("fall", 0.05, -2.0)
 	Audio.haptic("fall")
-	camera.bump(0.55)
+	if _failure_reason != "roof_collapsed":
+		camera.bump(0.55)
 	_refresh_hints()
 
 
@@ -1291,6 +1398,9 @@ func _process(delta: float) -> void:
 		State.CELEBRATING:
 			if state_time >= CELEBRATE_TIME:
 				_finish_run("complete", true)
+
+	if EscapeRules.is_escape_route(route_id):
+		_update_escape_instability(delta)
 
 	if state == State.IDLE or state == State.CHARGING:
 		camera.ensure_roofs_visible(_camera_roofs())
@@ -1384,7 +1494,7 @@ func _update_falling(delta: float) -> void:
 
 
 func can_revive(context: String) -> bool:
-	return not _active and state == State.FALLING and not assisted and route_id in ["endless", "journey"] and ranked_ticket.is_empty() and index > 0 and not context.is_empty() and context == revive_context
+	return not _active and state == State.FALLING and not assisted and route_id in ["endless", "journey", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH] and ranked_ticket.is_empty() and index > 0 and not context.is_empty() and context == revive_context
 
 
 func revive_practice(context: String) -> bool:
@@ -1394,8 +1504,12 @@ func revive_practice(context: String) -> bool:
 	assisted = true
 	if route_id == "endless":
 		_best_at_start = int(Save.get_value("assisted_best_score"))
+	elif EscapeRules.is_escape_route(route_id):
+		_best_at_start = EscapeBook.best_score(Collection.escape(), route_id, true)
 	score.streak = 0
 	score.consecutive = 0
+	v2_flow.reset()
+	cat.flow_tier = 0
 	_failure_reason = ""
 	_fall_t = 0.0
 	_hold = 0.0
@@ -1406,6 +1520,28 @@ func revive_practice(context: String) -> bool:
 	fx.clear()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_active = true
+	if EscapeRules.is_escape_route(route_id):
+		# Restore the last safe rooftop cleanly and grant a calm restart grace window
+		# before cracks resume (never insta-collapses the player on revive!).
+		var cur_r := _roof(index)
+		var next_r := _roof(index + 1)
+		if cur_r != null:
+			current_ground = cur_r.geometry.landing_center
+		var grace := EscapeRules.revive_grace_window(escape_variant())
+		escape_elapsed = 0.0
+		escape_grace = grace
+		_escape_stage = -1
+		escape_deadline = EscapeRules.compute_deadline(
+			index,
+			cur_r.geometry if cur_r != null else null,
+			next_r.geometry if next_r != null else null,
+			tuning,
+			escape_variant(),
+			0
+		)
+		var instab: RoofInstability = _escape_instabilities.get(index)
+		if is_instance_valid(instab):
+			instab.reset_safe(grace)
 	_set_cat_ground(current_ground,0.0)
 	shadow.amount = 1.0
 	shadow.foot_scale = 1.0
@@ -1414,6 +1550,8 @@ func revive_practice(context: String) -> bool:
 	input.set_enabled(true)
 	_enter_idle()
 	_emit_score()
+	if EscapeRules.is_escape_route(route_id):
+		_emit_escape_state()
 	return true
 
 
@@ -1429,6 +1567,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		_v2_overlay.charging = false
 	_cam_pending = -1.0
 	var completed := kind == "complete"
+	var is_escape := EscapeRules.is_escape_route(route_id)
 	var is_legacy_mode := not assisted and route_id in ["main", "bonus", "endless"]
 	var summary := Save.submit_run(score.score, score.perfects, completed, route_id) if is_legacy_mode else {
 		"score": score.score, "previous_best": _best_at_start, "best": maxi(_best_at_start, score.score), "new_record": score.score > _best_at_start,
@@ -1442,11 +1581,14 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		summary["seed"] = course.seed_value
 		summary["ruleset"] = EndlessCourse.RULESET
 		summary["period"] = _challenge_id
+	elif escape_course != null:
+		summary["seed"] = escape_course.seed_value
+		summary["escape_variant"] = EscapeRules.route_for_variant(escape_course.variant)
 	summary["assisted"] = assisted
 	if assisted and route_id == "endless" and score.score > _best_at_start and kind == "fall":
 		Save.set_value("assisted_best_score",score.score)
 	var grants := {"total": 0, "base": 0, "daily": 0, "new_achievements": []}
-	if route_id != "v2":
+	if route_id != "v2" and not is_escape:
 		grants = Collection.finish(_collection_run if (not assisted or (route_id == "journey" and completed)) else 0, {
 			"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
 			"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
@@ -1462,6 +1604,12 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 			summary["new_record"] = bool(journey_result.new_record)
 		else:
 			summary["new_record"] = false
+	elif is_escape and kind in ["complete", "fall"]:
+		escape_result = Collection.record_escape(route_id, score.score, index, assisted)
+		summary["escape"] = escape_result
+		summary["best"] = int(escape_result.best)
+		summary["previous_best"] = int(escape_result.previous_best)
+		summary["new_record"] = bool(escape_result.new_record)
 	elif route_id == "v2" and v2_level != null and kind in ["complete", "fall"]:
 		var v2_run := {
 			"completed": completed,
@@ -1490,7 +1638,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	summary["base_coins"] = int(grants.get("base", 0))
 	summary["challenge_reward"] = int(grants.get("daily", 0))
 	summary["grants"] = grants
-	if kind == "fall" and not assisted and route_id in ["endless", "journey"] and ranked_ticket.is_empty() and index > 0:
+	if kind == "fall" and not assisted and route_id in ["endless", "journey", EscapeRules.ROUTE_FLOW, EscapeRules.ROUTE_RUSH] and ranked_ticket.is_empty() and index > 0:
 		revive_context = Online.uid_request_id()
 	else:
 		revive_context = ""
@@ -1643,6 +1791,12 @@ func _sync_v2_overlay() -> void:
 
 
 func v2_snapshot() -> Dictionary:
+	var pri_lbl := Loc.t("v2.branch.safe_btn")
+	var alt_lbl := Loc.t("v2.branch.risk_btn")
+	if v2_level != null and index + 1 < v2_level.steps.size():
+		var next_step := v2_level.steps[index + 1]
+		pri_lbl = Loc.t(next_step.primary_label_key)
+		alt_lbl = Loc.t(next_step.alt_label_key)
 	return {
 		"level": v2_level,
 		"jumps": index,
@@ -1661,6 +1815,8 @@ func v2_snapshot() -> Dictionary:
 		"branches_taken": _v2_branches_taken,
 		"branch_active": has_v2_branch_choice() and state == State.IDLE,
 		"branch_alt": _v2_selected_alt,
+		"branch_primary_label": pri_lbl,
+		"branch_alt_label": alt_lbl,
 		"guide_active": _v2_guide_alpha() > 0.01,
 	}
 
@@ -1668,3 +1824,124 @@ func v2_snapshot() -> Dictionary:
 func _emit_v2_state() -> void:
 	if route_id == "v2":
 		v2_state_changed.emit(v2_snapshot())
+
+
+# ---------------------------------------------------------------------------
+# Endless Mode — Rooftop Escape (Flow & Rush) helpers
+# ---------------------------------------------------------------------------
+func escape_variant() -> EscapeRules.Variant:
+	return EscapeRules.variant_for_route(route_id)
+
+
+func escape_urgency() -> float:
+	if not EscapeRules.is_escape_route(route_id) or index <= 0 or escape_grace > 0.0:
+		return 0.0
+	return EscapeRules.urgency(escape_elapsed, escape_deadline)
+
+
+func current_escape_instability() -> RoofInstability:
+	var instab: RoofInstability = _escape_instabilities.get(index)
+	return instab if is_instance_valid(instab) else null
+
+
+func _activate_escape_roof(step_i: int) -> void:
+	var cur_r := _roof(step_i)
+	var next_r := _roof(step_i + 1)
+	escape_elapsed = 0.0
+	escape_grace = 0.0
+	_escape_stage = 0
+	escape_deadline = EscapeRules.compute_deadline(
+		step_i,
+		cur_r.geometry if cur_r != null else null,
+		next_r.geometry if next_r != null else null,
+		tuning,
+		escape_variant(),
+		v2_flow.tier
+	)
+	var instab := current_escape_instability()
+	if instab != null:
+		instab.activate_unstable()
+	Audio.play_escape_crack(0)
+
+
+func _update_escape_instability(delta: float) -> void:
+	if index <= 0:
+		return
+	if state not in [State.IDLE, State.LANDING, State.PERFECT, State.CHARGING, State.TEETER]:
+		return
+	if is_inf(escape_deadline):
+		return
+	# Clamp single-frame stalls so an OS hitch can never unfairly insta-collapse a roof.
+	var edt := minf(delta, EscapeRules.MAX_TIMER_STEP)
+	var instab := current_escape_instability()
+	if escape_grace > 0.0:
+		if state == State.CHARGING:
+			escape_grace = 0.0
+		else:
+			escape_grace = maxf(0.0, escape_grace - edt)
+			if instab != null:
+				instab.grace_remaining = escape_grace
+				instab.queue_redraw()
+			return
+		if instab != null:
+			instab.grace_remaining = 0.0
+			instab.activate_unstable()
+
+	escape_elapsed += edt
+	var u := EscapeRules.urgency(escape_elapsed, escape_deadline)
+	if instab != null:
+		instab.set_urgency(u)
+	var st := EscapeRules.warning_stage(u)
+	if st > _escape_stage and st < 3:
+		_escape_stage = st
+		Audio.play_escape_crack(st)
+		if st == 1:
+			Audio.haptic("landing")
+		elif st >= 2:
+			Audio.haptic("charge_full")
+		_emit_escape_state()
+	if u >= 1.0:
+		_trigger_escape_collapse()
+
+
+func _trigger_escape_collapse() -> void:
+	if state == State.CHARGING:
+		Audio.stop_charge()
+		_hold = 0.0
+		_charge_ratio = 0.0
+		fx.set_charge_ring(false)
+	var instab := current_escape_instability()
+	if instab != null:
+		instab.trigger_collapse()
+	Audio.play_escape_collapse()
+	_failure_reason = "roof_collapsed"
+	_flight_to_elevation = _current_elevation()
+	_escape_stage = 3
+	escape_deadline = INF
+	_emit_escape_state()
+	_start_fall(current_ground, Vector2.ZERO, Vector2(0.0, 0.25))
+
+
+func escape_snapshot() -> Dictionary:
+	var active := EscapeRules.is_escape_route(route_id)
+	return {
+		"active": active,
+		"route_id": route_id,
+		"variant": escape_variant(),
+		"jumps": index,
+		"deadline": escape_deadline,
+		"elapsed": escape_elapsed,
+		"urgency": escape_urgency(),
+		"stage": _escape_stage,
+		"grace": escape_grace,
+		"flow_streak": v2_flow.streak,
+		"flow_tier": v2_flow.tier,
+		"flow_ratio": v2_flow.meter_ratio(),
+		"assisted": assisted,
+	}
+
+
+func _emit_escape_state() -> void:
+	if EscapeRules.is_escape_route(route_id):
+		escape_state_changed.emit(escape_snapshot())
+
