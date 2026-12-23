@@ -25,16 +25,16 @@ DEFAULT_HTML = ROOT / "builds" / "web" / "index.html"
 
 HEAD_META = """\t\t<meta charset="utf-8">
 \t\t<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-\t\t<meta name="theme-color" content="#18243b">
+\t\t<meta name="theme-color" content="#101827">
 \t\t<meta name="color-scheme" content="dark">
-\t\t<meta name="description" content="KROVOVI (ROOFTOPS) - a tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.">
+\t\t<meta name="description" content="KROVOVI (ROOFTOPS) - a charming cat leaps across the twilight rooftops of Sarajevo, Istanbul, and Paris. Hold to charge, release to jump.">
 \t\t<meta name="mobile-web-app-capable" content="yes">
 \t\t<meta name="apple-mobile-web-app-capable" content="yes">
 \t\t<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 \t\t<meta name="apple-mobile-web-app-title" content="KROVOVI">
 \t\t<meta name="format-detection" content="telephone=no">
 \t\t<meta property="og:title" content="KROVOVI — ROOFTOPS">
-\t\t<meta property="og:description" content="A tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.">
+\t\t<meta property="og:description" content="A charming cat leaps across the twilight rooftops of Sarajevo, Istanbul, and Paris. Hold to charge, release to jump.">
 \t\t<meta property="og:type" content="website">
 \t\t<meta property="og:image" content="icon-512.png">
 \t\t<meta name="twitter:card" content="summary">
@@ -79,13 +79,13 @@ HEAD_META = """\t\t<meta charset="utf-8">
 
 STYLE = """\t\t<style>
 :root {
-\t--midnight: #18243b;
-\t--deep: #0f1829;
-\t--twilight: #344563;
-\t--terracotta: #b86c52;
-\t--amber: #f4c77d;
-\t--cream: #f4e9d7;
-\t--lavender: #777994;
+\t--midnight: #101827;
+\t--deep: #0b111d;
+\t--twilight: #24354b;
+\t--terracotta: #bc7860;
+\t--amber: #f2c27a;
+\t--cream: #f4ebdd;
+\t--lavender: #85998f;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

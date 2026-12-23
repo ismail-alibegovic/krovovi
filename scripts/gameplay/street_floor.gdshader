@@ -162,14 +162,18 @@ void fragment() {
 	col *= 0.86 + 0.18 * smoothstep(0.15, 0.85, damp);
 
 	vec3 mortar = mix(stone_dark.rgb, joint.rgb, joint_strength) * (0.92 + 0.10 * wear);
-	vec3 rgb = mix(mortar, col, body);
-
-	// Depth: darker underfoot, hazier toward the horizon.
 	float sy = SCREEN_UV.y;
-	rgb *= 1.0 - near_shade * smoothstep(0.62, 1.05, sy);
-	float far = 1.0 - smoothstep(horizon_solid, haze_end, sy);
+	// Soften repetitive joint grid smoothly with distance so the far street
+	// reads as atmospheric twilight depth rather than a flat tiled plane.
+	float dist_soft = 1.0 - smoothstep(horizon_solid, 0.74, sy);
+	vec3 rgb = mix(mortar, col, mix(body, 0.72, dist_soft * 0.65));
+
+	// Depth: gentle peripheral framing & deeper valley mist toward the horizon.
+	float edge_x = abs(SCREEN_UV.x - 0.5) * 2.0;
+	rgb *= 1.0 - near_shade * smoothstep(0.60, 1.05, sy) - 0.07 * edge_x * edge_x;
+	float far = 1.0 - smoothstep(horizon_solid, max(haze_end, 0.68), sy);
 	float edge_haze = 1.0 - smoothstep(horizon_top, horizon_solid, sy);
-	rgb = mix(rgb, haze.rgb, clamp(far * far * haze_amount + edge_haze * 0.4, 0.0, 1.0));
+	rgb = mix(rgb, haze.rgb, clamp(far * far * (haze_amount + 0.24) + edge_haze * 0.48, 0.0, 0.96));
 	float alpha = smoothstep(horizon_top, horizon_solid, sy);
 	COLOR = vec4(rgb, alpha);
 }

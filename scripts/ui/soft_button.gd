@@ -4,7 +4,7 @@ extends BaseButton
 ## toggles and the round pause button. Supports mouse, touch and keyboard
 ## (Space/Enter when focused), with a soft press animation and click sound.
 
-enum Kind { PRIMARY, SECONDARY, GHOST, ICON, ON, OFF }
+enum Kind { PRIMARY, SECONDARY, GHOST, ICON, ON, OFF, DANGER, SUBTLE }
 
 var text: String = "":
 	set(v):
@@ -84,76 +84,80 @@ func _on_pressed() -> void:
 func _process(delta: float) -> void:
 	var hover_target := 1.0 if (_hovered or has_focus()) and not _down else 0.0
 	var press_target := 1.0 if _down or button_pressed else 0.0
+	var instant := UiTokens.reduced_motion()
 	var changed := false
 	if absf(_hover - hover_target) > 0.001:
-		_hover = move_toward(_hover, hover_target, delta * 9.0)
+		_hover = hover_target if instant else move_toward(_hover, hover_target, delta * 9.5)
 		changed = true
 	if absf(_press - press_target) > 0.001:
-		_press = move_toward(_press, press_target, delta * 16.0)
+		_press = press_target if instant else move_toward(_press, press_target, delta * 18.0)
 		changed = true
 	if _flash > 0.0:
-		_flash = maxf(0.0, _flash - delta * 5.0)
+		_flash = 0.0 if instant else maxf(0.0, _flash - delta * 5.5)
 		changed = true
 	if changed:
 		queue_redraw()
 
 
 func _draw() -> void:
-	var h := size.y
 	var r := Rect2(Vector2.ZERO, size)
 	if kind == Kind.ICON:
 		_draw_icon_button(r)
 		return
-	var inset := 4.0
+	var inset := 3.0
 	var body := r.grow(-inset)
-	var radius := corner_radius_override if corner_radius_override >= 0 else (20 if tile_mode else int(body.size.y * 0.5))
-	var bevel := 3.5 if kind in [Kind.PRIMARY, Kind.ON] else 2.5
-	var sink := bevel * _press
+	var radius := corner_radius_override if corner_radius_override >= 0 else (UiTokens.RAD_MD if tile_mode else mini(UiTokens.RAD_LG, int(body.size.y * 0.44)))
+	var bevel := 2.5 if kind in [Kind.PRIMARY, Kind.ON] else 1.5
+	var sink := 0.0 if UiTokens.reduced_motion() else bevel * _press
 	body.position.y += sink
 	match kind:
 		Kind.PRIMARY:
-			UiDraw.soft_shadow(self, Rect2(body.position + Vector2(0, 4.0 - sink), body.size), radius, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.56), 14.0, 3)
-			# Warm 2D bevel lip underneath.
-			var lip_col := Pal.mix(Pal.TERRACOTTA, Pal.AMBER, 0.35).darkened(0.18)
+			UiDraw.soft_shadow(self, Rect2(body.position + Vector2(0, 3.0 - sink), body.size), radius, Color(UiTokens.BG_MIDNIGHT.r, UiTokens.BG_MIDNIGHT.g, UiTokens.BG_MIDNIGHT.b, 0.50), 12.0, 3)
+			var lip_col := Pal.mix(UiTokens.ACCENT_TERRACOTTA, UiTokens.ACCENT_SUNSET, 0.30).darkened(0.24)
 			UiDraw.round_rect(self, Rect2(body.position + Vector2(0, bevel - sink), body.size), radius, lip_col)
-			var base := Pal.AMBER.lerp(Pal.CREAM, 0.18 + 0.14 * _hover)
-			UiDraw.round_rect(self, body, radius, base.lerp(Pal.DUSK_ROSE, 0.10), Pal.with_alpha(Pal.CREAM, 0.55 + 0.25 * _hover), 2)
-			# Crisp top lantern sheen.
-			var sheen_h := body.size.y * 0.42
-			UiDraw.round_rect(self, Rect2(body.position.x + 8, body.position.y + 3, body.size.x - 16, sheen_h), mini(radius, int(sheen_h * 0.5)), Pal.with_alpha(Pal.CREAM, 0.30))
+			var base := UiTokens.ACCENT_SUNSET.lerp(UiTokens.INK_IVORY, 0.10 + 0.12 * _hover)
+			UiDraw.round_rect(self, body, radius, base, Pal.with_alpha(UiTokens.INK_IVORY, 0.48 + 0.25 * _hover), 1)
+			draw_line(Vector2(body.position.x + radius, body.position.y + 1.5), Vector2(body.end.x - radius, body.position.y + 1.5), Pal.with_alpha(UiTokens.INK_IVORY, 0.42), 1.5, true)
 			if _press > 0.02:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CHARCOAL, 0.08 * _press))
+				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CHARCOAL, 0.09 * _press))
 		Kind.SECONDARY:
-			var bg := Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.28 + 0.22 * _hover)
-			bg = Pal.with_alpha(bg, 0.90)
-			UiDraw.soft_shadow(self, Rect2(body.position + Vector2(0, 3.0 - sink), body.size), radius, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.45), 10.0, 2)
-			UiDraw.round_rect(self, Rect2(body.position + Vector2(0, bevel - sink), body.size), radius, Pal.with_alpha(Pal.DEEP_NAVY, 0.85))
-			UiDraw.round_rect(self, body, radius, bg, Pal.with_alpha(Pal.AMBER if _hover > 0.2 else Pal.CREAM, 0.24 + 0.36 * _hover), 2)
-			var sheen_h := body.size.y * 0.38
-			UiDraw.round_rect(self, Rect2(body.position.x + 7, body.position.y + 2.5, body.size.x - 14, sheen_h), mini(radius, int(sheen_h * 0.5)), Pal.with_alpha(Pal.CREAM, 0.07))
+			var bg := UiTokens.SURFACE_TWILIGHT.lerp(UiTokens.SURFACE_ELEVATED, 0.25 + 0.45 * _hover)
+			bg = Pal.with_alpha(bg, 0.92)
+			UiDraw.soft_shadow(self, Rect2(body.position + Vector2(0, 2.5 - sink), body.size), radius, Color(UiTokens.BG_MIDNIGHT.r, UiTokens.BG_MIDNIGHT.g, UiTokens.BG_MIDNIGHT.b, 0.40), 8.0, 2)
+			var border_col := Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.50) if _hover > 0.2 else UiTokens.BORDER_MEDIUM
+			UiDraw.round_rect(self, body, radius, bg, border_col, 1)
+			draw_line(Vector2(body.position.x + radius, body.position.y + 1.5), Vector2(body.end.x - radius, body.position.y + 1.5), Pal.with_alpha(UiTokens.INK_IVORY, 0.14), 1.2, true)
+		Kind.SUBTLE:
+			var bg := Pal.with_alpha(UiTokens.SURFACE_TWILIGHT.lerp(UiTokens.SURFACE_ELEVATED, _hover * 0.5), 0.72)
+			UiDraw.round_rect(self, body, radius, bg, UiTokens.BORDER_SUBTLE, 1)
+		Kind.DANGER:
+			var bg := Pal.with_alpha(Pal.mix(UiTokens.SURFACE_TWILIGHT, UiTokens.STATE_DANGER, 0.18 + 0.14 * _hover), 0.90)
+			UiDraw.round_rect(self, body, radius, bg, Pal.with_alpha(UiTokens.STATE_DANGER, 0.46 + 0.26 * _hover), 1)
 		Kind.GHOST:
 			if _hover > 0.01:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CREAM, 0.10 * _hover))
+				UiDraw.round_rect(self, body, radius, Pal.with_alpha(UiTokens.INK_IVORY, 0.09 * _hover))
 		Kind.ON:
-			UiDraw.round_rect(self, Rect2(body.position + Vector2(0, bevel - sink), body.size), radius, Pal.TERRACOTTA.darkened(0.2))
-			UiDraw.round_rect(self, body, radius, Pal.AMBER.lerp(Pal.CREAM, 0.16 * _hover), Pal.with_alpha(Pal.CREAM, 0.52), 2)
+			var base := UiTokens.ACCENT_SUNSET.lerp(UiTokens.INK_IVORY, 0.12 * _hover)
+			UiDraw.round_rect(self, body, radius, base, Pal.with_alpha(UiTokens.INK_IVORY, 0.42), 1)
 		Kind.OFF:
-			UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.TWILIGHT, 0.78), Pal.with_alpha(Pal.LAVENDER, 0.45 + 0.28 * _hover), 2)
+			UiDraw.round_rect(self, body, radius, Pal.with_alpha(UiTokens.SURFACE_ELEVATED, 0.78), Pal.with_alpha(UiTokens.INK_MUTED, 0.35 + 0.25 * _hover), 1)
 			if _hover > 0.01:
-				UiDraw.round_rect(self, body, radius, Pal.with_alpha(Pal.CREAM, 0.08 * _hover))
+				UiDraw.round_rect(self, body, radius, Pal.with_alpha(UiTokens.INK_IVORY, 0.08 * _hover))
 
-	var col := Pal.CREAM
+	var col := UiTokens.INK_IVORY
 	match kind:
 		Kind.PRIMARY, Kind.ON:
-			col = Pal.mix(Pal.DEEP_NAVY, Pal.CHARCOAL, 0.4)
-		Kind.SECONDARY:
-			col = Pal.CREAM
+			col = UiTokens.BG_MIDNIGHT
+		Kind.SECONDARY, Kind.SUBTLE:
+			col = UiTokens.INK_IVORY
+		Kind.DANGER:
+			col = UiTokens.STATE_DANGER.lerp(UiTokens.INK_IVORY, 0.32)
 		Kind.GHOST:
-			col = Pal.with_alpha(Pal.CREAM, 0.84 + 0.16 * _hover)
+			col = Pal.with_alpha(UiTokens.INK_IVORY, 0.86 + 0.14 * _hover)
 		Kind.OFF:
-			col = Pal.with_alpha(Pal.CREAM, 0.80)
+			col = Pal.with_alpha(UiTokens.INK_IVORY, 0.82)
 	if disabled:
-		col = Pal.with_alpha(col, 0.4)
+		col = Pal.with_alpha(col, 0.42)
 
 	if tile_mode:
 		_draw_tile_content(body, col)
@@ -162,14 +166,14 @@ func _draw() -> void:
 
 	if badge_dot and not disabled:
 		var dot_pos := Vector2(body.end.x - 12.0, body.position.y + 12.0)
-		draw_circle(dot_pos, 8.0, Pal.with_alpha(Pal.AMBER, 0.34))
-		draw_circle(dot_pos, 5.0, Pal.AMBER)
-		draw_circle(dot_pos, 2.2, Pal.CREAM)
+		draw_circle(dot_pos, 7.0, Pal.with_alpha(UiTokens.ACCENT_TERRACOTTA, 0.38))
+		draw_circle(dot_pos, 4.4, UiTokens.ACCENT_SUNSET)
+		draw_circle(dot_pos, 1.8, UiTokens.INK_IVORY)
 
 	# Keyboard focus ring.
 	if has_focus():
-		var ring := body.grow(4.0)
-		draw_style_box(_ring_box(radius + 4, Pal.with_alpha(Pal.AMBER if kind == Kind.SECONDARY or kind == Kind.GHOST or kind == Kind.OFF else Pal.CREAM, 0.9)), ring)
+		var ring := body.grow(3.5)
+		draw_style_box(_ring_box(radius + 3, Pal.with_alpha(UiTokens.ACCENT_SUNSET if kind != Kind.PRIMARY and kind != Kind.ON else UiTokens.INK_IVORY, 0.92)), ring)
 
 
 func _draw_tile_content(body: Rect2, col: Color) -> void:
@@ -234,10 +238,22 @@ func _draw_vector_icon(icon: String, c: Vector2, rad: float, col: Color) -> void
 			draw_colored_polygon(n, col)
 			draw_colored_polygon(s, Pal.with_alpha(col, 0.45))
 		"bag":
-			var box := Rect2(c + Vector2(-rad * 0.78, -rad * 0.22), Vector2(rad * 1.56, rad * 1.15))
-			UiDraw.round_rect(self, box, 4, Color(0, 0, 0, 0), col, 2)
-			draw_arc(c + Vector2(0, -rad * 0.22), rad * 0.46, PI, TAU, 16, col, 2.2, true)
-			draw_circle(c + Vector2(0, rad * 0.34), rad * 0.20, col)
+			# Stylized cat-head silhouette with pointed ears (unmistakable Collection / Wardrobe emblem).
+			var head := PackedVector2Array([
+				c + Vector2(-rad * 0.72, -rad * 0.92),
+				c + Vector2(-rad * 0.24, -rad * 0.42),
+				c + Vector2(rad * 0.24, -rad * 0.42),
+				c + Vector2(rad * 0.72, -rad * 0.92),
+				c + Vector2(rad * 0.84, 0.08 * rad),
+				c + Vector2(rad * 0.52, rad * 0.72),
+				c + Vector2(0.0, rad * 0.86),
+				c + Vector2(-rad * 0.52, rad * 0.72),
+				c + Vector2(-rad * 0.84, 0.08 * rad),
+			])
+			draw_colored_polygon(head, col)
+			var eye_col := UiTokens.BG_MIDNIGHT
+			draw_circle(c + Vector2(-rad * 0.28, rad * 0.08), maxf(1.4, rad * 0.12), eye_col)
+			draw_circle(c + Vector2(rad * 0.28, rad * 0.08), maxf(1.4, rad * 0.12), eye_col)
 		"trophy":
 			var cup := PackedVector2Array([
 				c + Vector2(-rad * 0.68, -rad * 0.72),
@@ -289,42 +305,72 @@ func _draw_vector_icon(icon: String, c: Vector2, rad: float, col: Color) -> void
 			else:
 				draw_line(c + Vector2(rad * 0.34, -rad * 0.34), c + Vector2(rad * 0.86, rad * 0.34), Pal.TERRACOTTA, 2.6, true)
 				draw_line(c + Vector2(rad * 0.86, -rad * 0.34), c + Vector2(rad * 0.34, rad * 0.34), Pal.TERRACOTTA, 2.6, true)
+		"settings":
+			draw_arc(c, rad * 0.38, 0.0, TAU, 20, col, 2.4, true)
+			draw_arc(c, rad * 0.72, 0.0, TAU, 24, Pal.with_alpha(col, 0.45), 1.6, true)
+			for k in 8:
+				var ang := TAU * float(k) / 8.0
+				draw_line(c + Vector2.from_angle(ang) * (rad * 0.62), c + Vector2.from_angle(ang) * (rad * 0.94), col, 2.6, true)
+		"check":
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-rad * 0.68, rad * 0.05),
+				c + Vector2(-rad * 0.16, rad * 0.56),
+				c + Vector2(rad * 0.72, -rad * 0.48),
+			]), col, 2.8, true)
+		"lock":
+			draw_arc(c + Vector2(0, -rad * 0.25), rad * 0.44, PI, TAU, 16, col, 2.2, true)
+			UiDraw.round_rect(self, Rect2(c.x - rad * 0.62, c.y - rad * 0.25, rad * 1.24, rad * 0.95), 3, col)
+		"chevron_up":
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-rad * 0.62, rad * 0.28),
+				c + Vector2(0.0, -rad * 0.34),
+				c + Vector2(rad * 0.62, rad * 0.28),
+			]), col, 2.6, true)
+		"chevron_down":
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-rad * 0.62, -rad * 0.28),
+				c + Vector2(0.0, rad * 0.34),
+				c + Vector2(rad * 0.62, -rad * 0.28),
+			]), col, 2.6, true)
+		"refresh":
+			draw_arc(c, rad * 0.72, -PI * 0.75, PI * 0.85, 22, col, 2.4, true)
+			var tip := c + Vector2.from_angle(-PI * 0.75) * (rad * 0.72)
+			draw_polyline(PackedVector2Array([tip + Vector2(-rad * 0.32, rad * 0.12), tip, tip + Vector2(rad * 0.16, rad * 0.34)]), col, 2.2, true)
 		_:
 			UiDraw.diamond(self, c, rad * 0.5, col)
 
 
 func _draw_icon_button(r: Rect2) -> void:
-	var c := r.get_center() + Vector2(0, 2.0 * _press)
-	var rad := minf(r.size.x, r.size.y) * 0.5 - 4.0
-	UiDraw.soft_shadow(self, Rect2(c - Vector2(rad, rad - 2.0), Vector2(rad, rad) * 2.0), int(rad), Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.45), 8.0, 2)
-	var fill := Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.35 + 0.25 * _hover)
-	draw_circle(c, rad, Pal.with_alpha(fill, 0.88))
-	draw_arc(c, rad - 1.0, 0.0, TAU, 40, Pal.with_alpha(Pal.AMBER if _hover > 0.2 else Pal.CREAM, 0.28 + 0.35 * _hover), 2.0, true)
+	var c := r.get_center() + Vector2(0, 0.0 if UiTokens.reduced_motion() else 1.8 * _press)
+	var rad := minf(r.size.x, r.size.y) * 0.5 - 3.5
+	UiDraw.soft_shadow(self, Rect2(c - Vector2(rad, rad - 2.0), Vector2(rad, rad) * 2.0), int(rad), Color(UiTokens.SURFACE_DEEP.r, UiTokens.SURFACE_DEEP.g, UiTokens.SURFACE_DEEP.b, 0.48), 8.0, 2)
+	var fill := UiTokens.SURFACE_TWILIGHT.lerp(UiTokens.SURFACE_ELEVATED, 0.25 + 0.45 * _hover)
+	draw_circle(c, rad, Pal.with_alpha(fill, 0.90))
+	draw_arc(c, rad - 0.8, 0.0, TAU, 40, Pal.with_alpha(UiTokens.ACCENT_SUNSET if _hover > 0.2 else UiTokens.INK_IVORY, 0.22 + 0.38 * _hover), 1.5, true)
 	if has_focus():
-		draw_arc(c, rad + 3.5, 0.0, TAU, 44, Pal.with_alpha(Pal.AMBER, 0.9), 2.5, true)
-	var col := Pal.CREAM
+		draw_arc(c, rad + 3.5, 0.0, TAU, 44, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.92), 2.5, true)
+	var col := UiTokens.INK_IVORY
 	match icon_name:
 		"pause":
-			var bw := rad * 0.26
-			var bh := rad * 0.86
-			UiDraw.round_rect(self, Rect2(c.x - rad * 0.42, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
-			UiDraw.round_rect(self, Rect2(c.x + rad * 0.42 - bw, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
+			var bw := rad * 0.24
+			var bh := rad * 0.82
+			UiDraw.round_rect(self, Rect2(c.x - rad * 0.38, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
+			UiDraw.round_rect(self, Rect2(c.x + rad * 0.38 - bw, c.y - bh * 0.5, bw, bh), int(bw * 0.42), col)
 		"close":
-			draw_line(c + Vector2(-rad * 0.34, -rad * 0.34), c + Vector2(rad * 0.34, rad * 0.34), col, 3.4, true)
-			draw_line(c + Vector2(rad * 0.34, -rad * 0.34), c + Vector2(-rad * 0.34, rad * 0.34), col, 3.4, true)
+			draw_line(c + Vector2(-rad * 0.32, -rad * 0.32), c + Vector2(rad * 0.32, rad * 0.32), col, 3.0, true)
+			draw_line(c + Vector2(rad * 0.32, -rad * 0.32), c + Vector2(-rad * 0.32, rad * 0.32), col, 3.0, true)
 		"back":
-			var k := rad * 0.3
-			draw_polyline(PackedVector2Array([c + Vector2(k * 0.5, -k * 1.1), c + Vector2(-k * 0.7, 0), c + Vector2(k * 0.5, k * 1.1)]), col, 3.4, true)
+			var k := rad * 0.28
+			draw_polyline(PackedVector2Array([c + Vector2(k * 0.5, -k * 1.1), c + Vector2(-k * 0.7, 0), c + Vector2(k * 0.5, k * 1.1)]), col, 3.0, true)
 		"journal":
-			# A small bound notebook with a ribbon bookmark.
 			var b := Rect2(c - Vector2(rad * 0.36, rad * 0.46), Vector2(rad * 0.72, rad * 0.92))
-			draw_rect(b, col, false, 2.6)
-			draw_line(b.position + Vector2(rad * 0.16, 0), Vector2(b.position.x + rad * 0.16, b.end.y), col, 2.0, true)
-			draw_colored_polygon(PackedVector2Array([Vector2(b.end.x - rad * 0.24, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y + rad * 0.42), Vector2(b.end.x - rad * 0.17, b.position.y + rad * 0.34), Vector2(b.end.x - rad * 0.24, b.position.y + rad * 0.42)]), Pal.AMBER)
-		"music", "music_off", "sfx", "sfx_off":
-			_draw_vector_icon(icon_name, c, rad * 0.50, col)
+			draw_rect(b, col, false, 2.4)
+			draw_line(b.position + Vector2(rad * 0.16, 0), Vector2(b.position.x + rad * 0.16, b.end.y), col, 1.8, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(b.end.x - rad * 0.24, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y), Vector2(b.end.x - rad * 0.1, b.position.y + rad * 0.42), Vector2(b.end.x - rad * 0.17, b.position.y + rad * 0.34), Vector2(b.end.x - rad * 0.24, b.position.y + rad * 0.42)]), UiTokens.ACCENT_SUNSET)
+		"music", "music_off", "sfx", "sfx_off", "settings", "chevron_up", "chevron_down", "refresh":
+			_draw_vector_icon(icon_name, c, rad * 0.48, col)
 		_:
-			UiDraw.diamond(self, c, rad * 0.36, col)
+			UiDraw.diamond(self, c, rad * 0.34, col)
 
 
 func _ring_box(radius: int, col: Color) -> StyleBoxFlat:

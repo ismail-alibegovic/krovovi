@@ -591,5 +591,20 @@
 	"shop.sku.coins_large.name": "Riznica od 1.500 novčića",
 	"shop.sku.coins_large.desc": "1.500 novčića (+50% gratis) — otključaj sve što poželiš.",
 	"ledge.tap_prompt": "TAPNI ZA HVAT!",
-	"ledge.saved": "SPAS ŠAPAMA!"
+	"ledge.saved": "SPAS ŠAPAMA!",
+	"settings.title": "Postavke",
+	"settings.subtitle": "Zvuk, animacije i jezik.",
+	"settings.reduced_motion": "Smanjeni pokreti",
+	"pause.settings": "Postavke",
+	"a11y.settings": "Otvori postavke",
+	"a11y.reduced_motion": "Uključi ili isključi smanjene pokrete",
+	"collection.equipped_badge": "Opremljeno",
+	"collection.preview_hint": "Dodirni mačku · Prevuci za pregled",
+	"collection.unlocked_count": "%d / %d sakupljeno",
+	"journey.expand_details": "Detalji nivoa",
+	"journey.collapse_details": "Sakrij detalje",
+	"journey.routes_heading": "Također u Sarajevu",
+	"menu.continue_journey": "Nastavi putovanje",
+	"menu.chapter_tag": "Poglavlje %s · %s",
+	"result.skip": "Dodirni za nastavak"
 }

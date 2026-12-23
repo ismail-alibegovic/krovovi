@@ -108,8 +108,9 @@ func _release_focus() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	_dim = move_toward(_dim, _dim_target, delta * 5.5)
-	_appear = move_toward(_appear, _appear_target, delta * 5.0)
+	var instant := UiTokens.reduced_motion()
+	_dim = _dim_target if instant else move_toward(_dim, _dim_target, delta * 5.8)
+	_appear = _appear_target if instant else move_toward(_appear, _appear_target, delta * 5.4)
 	if _appear_target <= 0.0 and _appear <= 0.001 and _dim <= 0.001:
 		visible = false
 		return
@@ -118,14 +119,13 @@ func _process(delta: float) -> void:
 		var e := 1.0 - pow(1.0 - _appear, 3.0)
 		card.modulate.a = clampf(_appear * 1.25, 0.0, 1.0)
 		card.pivot_offset = card.size * 0.5
-		card.scale = Vector2.ONE * lerpf(0.9, 1.0, e)
+		card.scale = Vector2.ONE if instant else Vector2.ONE * lerpf(0.94, 1.0, e)
 
 
 func _draw() -> void:
-	var col := Pal.DEEP_NAVY
-	draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.72 * _dim))
-	# Soft vignette at the top and bottom for depth.
-	var edge := Color(0.02, 0.03, 0.06, 0.35 * _dim)
+	var col := UiTokens.SURFACE_DEEP
+	draw_rect(Rect2(Vector2.ZERO, size), Color(col.r, col.g, col.b, 0.68 * _dim))
+	var edge := Color(0.02, 0.03, 0.06, 0.34 * _dim)
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y * 0.22), Vector2(0, size.y * 0.22)]),
 		PackedColorArray([edge, edge, Color(edge.r, edge.g, edge.b, 0.0), Color(edge.r, edge.g, edge.b, 0.0)]))
 	draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.8), Vector2(size.x, size.y * 0.8), Vector2(size.x, size.y), Vector2(0, size.y)]),

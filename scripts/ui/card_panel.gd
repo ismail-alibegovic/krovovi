@@ -3,10 +3,10 @@ extends Control
 ## Rounded night-glass card with a soft shadow, an inner top highlight and a
 ## thin warm accent that the modal overlays and the menu settings use.
 
-var accent: Color = Pal.AMBER
-var fill_top: Color = Pal.mix(Pal.MIDNIGHT, Pal.TWILIGHT, 0.22)
-var fill_bottom: Color = Pal.mix(Pal.MIDNIGHT, Pal.DEEP_NAVY, 0.25)
-var radius: int = 38
+var accent: Color = UiTokens.ACCENT_SUNSET
+var fill_top: Color = UiTokens.SURFACE_ELEVATED
+var fill_bottom: Color = UiTokens.BG_MIDNIGHT
+var radius: int = UiTokens.RAD_CARD
 
 
 func _ready() -> void:
@@ -15,29 +15,21 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	UiDraw.soft_shadow(self, r.grow(-12.0), radius, Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, 0.62), 30.0, 4)
+	UiDraw.soft_shadow(self, r.grow(-10.0), radius, Color(UiTokens.SURFACE_DEEP.r, UiTokens.SURFACE_DEEP.g, UiTokens.SURFACE_DEEP.b, 0.72), 26.0, 4)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Pal.with_alpha(fill_top, 0.96)
-	sb.bg_color = Pal.with_alpha(Pal.mix(fill_top, fill_bottom, 0.5), 0.965)
+	sb.bg_color = Pal.with_alpha(Pal.mix(fill_top, fill_bottom, 0.48), 0.97)
 	sb.set_corner_radius_all(radius)
-	sb.border_color = Pal.with_alpha(Pal.CREAM, 0.16)
-	sb.set_border_width_all(2)
+	sb.border_color = UiTokens.BORDER_MEDIUM
+	sb.set_border_width_all(1)
 	sb.corner_detail = 12
 	sb.anti_aliasing = true
 	draw_style_box(sb, r)
-	# Warm vertical wash at the top of the card.
-	var wash := PackedVector2Array([Vector2(radius, 2), Vector2(size.x - radius, 2), Vector2(size.x - radius * 0.5, 90), Vector2(radius * 0.5, 90)])
-	draw_polygon(wash, PackedColorArray([
-		Pal.with_alpha(Pal.AMBER, 0.09), Pal.with_alpha(Pal.AMBER, 0.09),
-		Pal.with_alpha(Pal.AMBER, 0.0), Pal.with_alpha(Pal.AMBER, 0.0)]))
-	# Inner highlight along the top edge.
-	draw_line(Vector2(radius + 14.0, 3.0), Vector2(size.x - radius - 14.0, 3.0), Pal.with_alpha(Pal.CREAM, 0.22), 2.0, true)
-	# Accent ornament: a short bar with a diamond at each side.
-	var cy := 30.0
-	var half := 24.0
+	# Subtle top specular edge tucked cleanly inside rounded corners.
+	draw_line(Vector2(radius + 14.0, 2.0), Vector2(size.x - radius - 14.0, 2.0), Pal.with_alpha(UiTokens.INK_IVORY, 0.20), 1.5, true)
+	draw_line(Vector2(radius + 26.0, 3.5), Vector2(size.x - radius - 26.0, 3.5), Pal.with_alpha(accent, 0.14), 1.5, true)
+	# Restrained architectural crest mark.
+	var cy := 24.0
 	var cx := size.x * 0.5
-	UiDraw.diamond(self, Vector2(cx, cy), 6.0, accent)
-	draw_line(Vector2(cx - half - 34.0, cy), Vector2(cx - half, cy), Pal.with_alpha(accent, 0.55), 2.0, true)
-	draw_line(Vector2(cx + half, cy), Vector2(cx + half + 34.0, cy), Pal.with_alpha(accent, 0.55), 2.0, true)
-	UiDraw.diamond(self, Vector2(cx - half - 41.0, cy), 3.2, Pal.with_alpha(accent, 0.7))
-	UiDraw.diamond(self, Vector2(cx + half + 41.0, cy), 3.2, Pal.with_alpha(accent, 0.7))
+	UiDraw.diamond(self, Vector2(cx, cy), 4.5, accent)
+	draw_line(Vector2(cx - 48.0, cy), Vector2(cx - 14.0, cy), Pal.with_alpha(accent, 0.42), 1.5, true)
+	draw_line(Vector2(cx + 14.0, cy), Vector2(cx + 48.0, cy), Pal.with_alpha(accent, 0.42), 1.5, true)

@@ -1,23 +1,22 @@
 class_name JourneyScreen
 extends FullScreenPage
-## The Journey: a full-screen illustrated travel map for the selected city.
-## A slim header (back, title, stars, journal), the city chapters, the
-## scrollable map with the winding route, and a bottom sheet with the
-## selected level's story, its three star objectives and Play. Classic and
-## Bonus, the original handcrafted routes, live at the foot of the sheet
-## with their own records.
+## The Journey: a full-screen illustrated travel atlas for Sarajevo, Istanbul,
+## and Paris with an anchored responsive safe-area header, non-clipping chapter
+## tabs, smooth scrolling with position restoration, and a collapsible level
+## detail sheet keeping the atlas usable on every phone width.
 
 signal play_level(level_id: String)
 signal classic_pressed
 signal bonus_pressed
 signal journal_pressed
 
-const PAPER := Color("141d34")
-const SHEET := Color("1b2742")
+const PAPER := Color("141e30")
+const SHEET := Color("1a263b")
 const ROMAN := ["I", "II", "III", "IV", "V"]
 
 var city := "sarajevo"
 var selected_number := 1
+var sheet_collapsed := false
 
 var _back_btn: SoftButton
 var _journal_btn: SoftButton
@@ -29,8 +28,11 @@ var _city_tabs: Array[SoftButton] = []
 var _scroll: ScrollContainer
 var _map: JourneyMap
 var _coming: Label
+
 var _sheet: Control
 var _sheet_box: VBoxContainer
+var _sheet_details: VBoxContainer
+var _collapse_btn: SoftButton
 var _caption: Label
 var _title: Label
 var _story: Label
@@ -41,8 +43,10 @@ var _play_btn: SoftButton
 var _classic_btn: SoftButton
 var _bonus_btn: SoftButton
 var _bonus_note: Label
+
 var _sheet_pop := 1.0
 var _scroll_goal_frames := 0
+var _scroll_memory: Dictionary = {}
 
 
 func _build() -> void:
@@ -60,70 +64,105 @@ func _build() -> void:
 
 	_back_btn = _icon_button("Back", "back", close)
 	_journal_btn = _icon_button("Journal", "journal", func() -> void: journal_pressed.emit())
-	_heading = Typo.label("", Typo.heading(), 40, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_heading = Typo.label("", Typo.heading(), 36, UiTokens.INK_IVORY, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_heading)
-	_subheading = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 3.0), 17, Pal.with_alpha(Pal.AMBER, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
+	_subheading = Typo.label("", Typo.with_spacing(Typo.ui_medium(), 2.2), 15, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.92), HORIZONTAL_ALIGNMENT_LEFT)
+	_subheading.clip_text = true
 	add_child(_subheading)
-	_total_star = JourneyWidgets.StarIcon.new(24.0)
+	_total_star = JourneyWidgets.StarIcon.new(22.0)
 	_total_star.earned = true
 	add_child(_total_star)
-	_total = Typo.label("", Typo.ui_semibold(), 24, Pal.AMBER, HORIZONTAL_ALIGNMENT_LEFT)
+	_total = Typo.label("", Typo.ui_semibold(), 22, UiTokens.ACCENT_SUNSET, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_total)
+
 	for id: String in JourneyCatalog.CITY_ORDER:
 		var tab := SoftButton.new()
 		tab.name = "City_" + id
-		tab.font_size = 21
-		tab.kind = SoftButton.Kind.GHOST
+		tab.custom_minimum_size = Vector2(0, 48)
+		tab.font_size = 19
+		tab.corner_radius_override = 18
+		tab.kind = SoftButton.Kind.SUBTLE
 		tab.pressed.connect(func() -> void: _select_city(id))
 		add_child(tab)
 		_city_tabs.append(tab)
-	_coming = Typo.label("", Typo.display(460.0, 30.0, 80.0, 0.0), 21, Pal.with_alpha(Pal.CREAM, 0.62))
+
+	_coming = Typo.label("", Typo.display(460.0, 30.0, 80.0, 0.0), 20, Pal.with_alpha(UiTokens.INK_IVORY, 0.62))
 	_map.add_child(_coming)
 
+	# --- Responsive collapsible level detail sheet -------------------------
 	_sheet = Control.new()
 	_sheet.name = "LevelSheet"
 	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sheet.draw.connect(_draw_sheet)
+	_sheet.gui_input.connect(_on_sheet_input)
 	add_child(_sheet)
+
 	_sheet_box = VBoxContainer.new()
-	_sheet_box.add_theme_constant_override("separation", 6)
+	_sheet_box.add_theme_constant_override("separation", 5)
 	_sheet.add_child(_sheet_box)
-	_caption = Typo.label("", Typo.with_spacing(Typo.ui_semibold(), 2.5), 17, Pal.AMBER, HORIZONTAL_ALIGNMENT_LEFT)
-	_sheet_box.add_child(_caption)
-	_title = Typo.label("", Typo.heading_soft(), 40, Pal.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	_sheet_box.add_child(top_row)
+	var title_stack := VBoxContainer.new()
+	title_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_stack.add_theme_constant_override("separation", 1)
+	top_row.add_child(title_stack)
+
+	_caption = Typo.label("", Typo.with_spacing(Typo.ui_semibold(), 2.2), 15, UiTokens.ACCENT_SUNSET, HORIZONTAL_ALIGNMENT_LEFT)
+	title_stack.add_child(_caption)
+	_title = Typo.label("", Typo.heading_soft(), 32, UiTokens.INK_IVORY, HORIZONTAL_ALIGNMENT_LEFT)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sheet_box.add_child(_title)
-	_story = Typo.label("", Typo.ui_regular(), 21, Pal.with_alpha(Pal.CREAM, 0.82), HORIZONTAL_ALIGNMENT_LEFT)
+	title_stack.add_child(_title)
+
+	_collapse_btn = SoftButton.new()
+	_collapse_btn.name = "CollapseSheet"
+	_collapse_btn.kind = SoftButton.Kind.ICON
+	_collapse_btn.icon_name = "chevron_down"
+	_collapse_btn.custom_minimum_size = Vector2(46, 46)
+	_collapse_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_collapse_btn.pressed.connect(_toggle_sheet)
+	top_row.add_child(_collapse_btn)
+
+	_sheet_details = VBoxContainer.new()
+	_sheet_details.add_theme_constant_override("separation", 5)
+	_sheet_box.add_child(_sheet_details)
+
+	_story = Typo.label("", Typo.ui_regular(), 19, Pal.with_alpha(UiTokens.INK_IVORY, 0.84), HORIZONTAL_ALIGNMENT_LEFT)
 	_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sheet_box.add_child(_story)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	_sheet_box.add_child(gap)
+	_sheet_details.add_child(_story)
+
 	for i in 3:
 		var row := JourneyWidgets.ObjectiveRow.new()
-		_sheet_box.add_child(row)
+		_sheet_details.add_child(row)
 		_rows.append(row)
-	_best = Typo.label("", Typo.ui_medium(), 19, Pal.with_alpha(Pal.CREAM, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
-	_sheet_box.add_child(_best)
-	_locked_note = Typo.label("", Typo.ui_medium(), 20, Pal.AMBER, HORIZONTAL_ALIGNMENT_LEFT)
+
+	_best = Typo.label("", Typo.ui_medium(), 17, Pal.with_alpha(UiTokens.INK_SECONDARY, 0.82), HORIZONTAL_ALIGNMENT_LEFT)
+	_sheet_details.add_child(_best)
+
+	_locked_note = Typo.label("", Typo.ui_medium(), 18, UiTokens.ACCENT_SUNSET, HORIZONTAL_ALIGNMENT_LEFT)
 	_locked_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sheet_box.add_child(_locked_note)
+
 	_play_btn = SoftButton.new()
 	_play_btn.name = "Play"
-	_play_btn.font_size = 30
+	_play_btn.font_size = 27
+	_play_btn.corner_radius_override = 22
 	_play_btn.sound = "ui_confirm"
-	_play_btn.custom_minimum_size = Vector2(0, 84)
+	_play_btn.custom_minimum_size = Vector2(0, 80)
 	_play_btn.pressed.connect(func() -> void: _handle("play"))
 	_sheet_box.add_child(_play_btn)
+
 	var classic_row := HBoxContainer.new()
-	classic_row.add_theme_constant_override("separation", 10)
-	_sheet_box.add_child(classic_row)
+	classic_row.add_theme_constant_override("separation", 8)
+	_sheet_details.add_child(classic_row)
 	_classic_btn = _row_button("Classic", "classic")
 	classic_row.add_child(_classic_btn)
 	_bonus_btn = _row_button("BonusRoute", "bonus")
 	classic_row.add_child(_bonus_btn)
-	_bonus_note = Typo.label("", Typo.ui_regular(), 17, Pal.with_alpha(Pal.CREAM, 0.6))
-	_sheet_box.add_child(_bonus_note)
+
+	_bonus_note = Typo.label("", Typo.ui_regular(), 15, Pal.with_alpha(UiTokens.INK_MUTED, 0.90))
+	_sheet_details.add_child(_bonus_note)
 	_sheet_box.minimum_size_changed.connect(_layout)
 
 
@@ -132,7 +171,7 @@ func _icon_button(node_name: String, icon: String, cb: Callable) -> SoftButton:
 	b.name = node_name
 	b.kind = SoftButton.Kind.ICON
 	b.icon_name = icon
-	b.custom_minimum_size = Vector2(68, 68)
+	b.custom_minimum_size = Vector2(64, 64)
 	b.pressed.connect(cb)
 	add_child(b)
 	return b
@@ -141,88 +180,119 @@ func _icon_button(node_name: String, icon: String, cb: Callable) -> SoftButton:
 func _row_button(node_name: String, action_name: String) -> SoftButton:
 	var b := SoftButton.new()
 	b.name = node_name
-	b.kind = SoftButton.Kind.GHOST
-	b.font_size = 21
-	b.custom_minimum_size = Vector2(0, 58)
+	b.kind = SoftButton.Kind.SUBTLE
+	b.font_size = 19
+	b.corner_radius_override = 16
+	b.custom_minimum_size = Vector2(0, 50)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(func() -> void: _handle(action_name))
 	return b
+
+
+func _toggle_sheet() -> void:
+	sheet_collapsed = not sheet_collapsed
+	_sheet_details.visible = not sheet_collapsed
+	_collapse_btn.icon_name = "chevron_up" if sheet_collapsed else "chevron_down"
+	_collapse_btn.tooltip_text = Loc.t("journey.expand_details" if sheet_collapsed else "journey.collapse_details")
+	_layout()
+
+
+func _on_sheet_input(event: InputEvent) -> void:
+	var tap := false
+	var pos := Vector2.ZERO
+	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		tap = true
+		pos = (event as InputEventMouseButton).position
+	elif event is InputEventScreenTouch and event.pressed:
+		tap = true
+		pos = (event as InputEventScreenTouch).position
+	if tap and pos.y <= 34.0:
+		_toggle_sheet()
+		accept_event()
 
 
 func _layout() -> void:
 	if _scroll == null or size.x < 10.0:
 		return
 	var w := size.x
-	var margin := clampf(w * 0.05, 22.0, 64.0)
+	var margin := clampf(w * 0.045, 18.0, 56.0)
 	var content_w := minf(w - margin * 2.0, 640.0)
 	var left := (w - content_w) * 0.5
-	var top := safe_top - 6.0
-	_back_btn.position = Vector2(left - 6.0, top)
-	_back_btn.size = Vector2(68, 68)
-	_journal_btn.position = Vector2(left + content_w - 62.0, top)
-	_journal_btn.size = Vector2(68, 68)
-	_heading.position = Vector2(left + 74.0, top - 2.0)
-	_heading.size = Vector2(content_w - 300.0, 46)
-	_subheading.position = Vector2(left + 76.0, top + 42.0)
-	_subheading.size = Vector2(content_w - 160.0, 24)
+	var top := maxf(20.0, safe_top - 8.0)
+
+	_back_btn.position = Vector2(left - 4.0, top)
+	_back_btn.size = Vector2(64, 64)
+	_journal_btn.position = Vector2(left + content_w - 60.0, top)
+	_journal_btn.size = Vector2(64, 64)
+
 	var total_w := _total.get_minimum_size().x
-	_total.position = Vector2(left + content_w - 76.0 - total_w, top + 8.0)
-	_total.size = Vector2(total_w, 50)
-	_total_star.position = Vector2(_total.position.x - 32.0, top + 21.0)
-	_total_star.size = Vector2(24, 24)
-	var tabs_y := top + 82.0
-	var tab_w := content_w / float(_city_tabs.size())
+	_total.position = Vector2(_journal_btn.position.x - 14.0 - total_w, top + 12.0)
+	_total.size = Vector2(total_w, 40)
+	_total_star.position = Vector2(_total.position.x - 28.0, top + 21.0)
+	_total_star.size = Vector2(22, 22)
+
+	var head_x := _back_btn.position.x + 70.0
+	var head_w := maxf(120.0, _total_star.position.x - head_x - 8.0)
+	_heading.position = Vector2(head_x, top - 2.0)
+	_heading.size = Vector2(head_w, 42)
+	_subheading.position = Vector2(head_x + 2.0, top + 40.0)
+	_subheading.size = Vector2(maxf(head_w, content_w - 160.0), 22)
+
+	# Responsive city chapter tabs (never clip or run offscreen).
+	var tabs_y := top + 74.0
+	var tab_gap := 8.0
+	var tab_w := (content_w - tab_gap * float(_city_tabs.size() - 1)) / float(_city_tabs.size())
+	var tab_fs := 16 if tab_w < 130.0 else 19
 	for i in _city_tabs.size():
-		_city_tabs[i].position = Vector2(left + tab_w * float(i), tabs_y)
-		_city_tabs[i].size = Vector2(tab_w, 56)
-	# Bottom sheet sized to its content.
-	var pad := 28.0
-	_sheet_box.position = Vector2(left, pad + 8.0)
+		_city_tabs[i].font_size = tab_fs
+		_city_tabs[i].position = Vector2(left + (tab_w + tab_gap) * float(i), tabs_y)
+		_city_tabs[i].size = Vector2(tab_w, 48)
+
+	# Bottom sheet sized tightly to its content.
+	var pad := 22.0
+	_sheet_box.position = Vector2(left, pad + 10.0)
 	_sheet_box.size = Vector2(content_w, 0)
-	var sheet_h := _sheet_box.get_combined_minimum_size().y + pad + 8.0 + maxf(safe_bottom, 18.0)
-	_sheet.position = Vector2(0, size.y - sheet_h + (1.0 - _sheet_pop) * 30.0)
-	_sheet.size = Vector2(w, sheet_h + 40.0)
-	_sheet_box.size = Vector2(content_w, _sheet_box.get_combined_minimum_size().y)
-	var map_top := tabs_y + 62.0
+	var box_h := _sheet_box.get_combined_minimum_size().y
+	var sheet_h := box_h + pad + 10.0 + maxf(safe_bottom - 6.0, 14.0)
+	var pop_shift := 0.0 if UiTokens.reduced_motion() else (1.0 - _sheet_pop) * 24.0
+	_sheet.position = Vector2(0, size.y - sheet_h + pop_shift)
+	_sheet.size = Vector2(w, sheet_h + 36.0)
+	_sheet_box.size = Vector2(content_w, box_h)
+
+	var map_top := tabs_y + 56.0
 	_scroll.position = Vector2(0, map_top)
-	_scroll.size = Vector2(w, maxf(120.0, size.y - sheet_h - map_top + 26.0))
+	_scroll.size = Vector2(w, maxf(140.0, size.y - sheet_h - map_top + 24.0))
 	_map.custom_minimum_size = Vector2(w, maxf(_map.content_height(), _scroll.size.y))
 	_coming.size = Vector2(w, 30)
 	var last := _map.node_position(maxi(_map.nodes.size() - 1, 0))
 	_coming.position = Vector2(0, last.y - JourneyMap.SPACING * 0.95)
 	queue_redraw()
+	_sheet.queue_redraw()
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
-	# A faint grid of map meridians, like a printed city plan.
-	var grid := Pal.with_alpha(Pal.LAVENDER, 0.05)
-	var step := 90.0
-	var x := fposmod(size.x * 0.5, step)
-	while x < size.x:
-		draw_line(Vector2(x, 0), Vector2(x, size.y), grid, 1.0)
-		x += step
-	var y := 0.0
-	while y < size.y:
-		draw_line(Vector2(0, y), Vector2(size.x, y), grid, 1.0)
-		y += step
+	var th := UiTokens.city_theme(city)
+	draw_rect(Rect2(Vector2.ZERO, size), th.paper_top)
+	# Subtle bottom border separating anchored header from scrolling atlas.
+	if _scroll != null:
+		draw_line(Vector2(0, _scroll.position.y - 1.0), Vector2(size.x, _scroll.position.y - 1.0), Pal.with_alpha(th.accent, 0.22), 1.5)
 
 
 func _draw_sheet() -> void:
+	var th := UiTokens.city_theme(city)
 	var r := Rect2(Vector2.ZERO, _sheet.size)
-	UiDraw.soft_shadow(_sheet, Rect2(0, 6, r.size.x, 60), 34, Pal.with_alpha(Pal.DEEP_NAVY, 0.7), 22.0, 3)
+	UiDraw.soft_shadow(_sheet, Rect2(0, 6, r.size.x, 60), UiTokens.RAD_SHEET, Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.72), 20.0, 3)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = SHEET
-	sb.corner_radius_top_left = 34
-	sb.corner_radius_top_right = 34
+	sb.bg_color = Pal.with_alpha(th.sheet, 0.98)
+	sb.corner_radius_top_left = UiTokens.RAD_SHEET
+	sb.corner_radius_top_right = UiTokens.RAD_SHEET
 	sb.corner_detail = 12
-	sb.border_color = Pal.with_alpha(Pal.CREAM, 0.14)
-	sb.border_width_top = 2
+	sb.border_color = Pal.with_alpha(th.accent, 0.26)
+	sb.border_width_top = 1
 	sb.anti_aliasing = true
 	_sheet.draw_style_box(sb, r)
-	# Grab handle.
-	var c := Vector2(r.size.x * 0.5, 14.0)
-	UiDraw.round_rect(_sheet, Rect2(c.x - 26.0, c.y - 3.0, 52.0, 6.0), 3, Pal.with_alpha(Pal.CREAM, 0.22))
+	var c := Vector2(r.size.x * 0.5, 13.0)
+	UiDraw.round_rect(_sheet, Rect2(c.x - 24.0, c.y - 2.5, 48.0, 5.0), 3, Pal.with_alpha(UiTokens.INK_IVORY, 0.26))
 
 
 func _animate(delta: float) -> void:
@@ -230,17 +300,17 @@ func _animate(delta: float) -> void:
 		_scroll_goal_frames -= 1
 		_apply_scroll_goal()
 	if _sheet_pop < 1.0:
-		_sheet_pop = minf(1.0, _sheet_pop + delta * 6.0)
-		_sheet.modulate.a = 0.4 + 0.6 * _sheet_pop
+		_sheet_pop = 1.0 if UiTokens.reduced_motion() else minf(1.0, _sheet_pop + delta * 6.5)
+		_sheet.modulate.a = 0.5 + 0.5 * _sheet_pop
 		_layout()
 
 
-## Opens the chapter on the player's current level ("you are here").
 func show_screen() -> void:
 	get_viewport().gui_release_focus()
+	sheet_collapsed = false
+	_sheet_details.visible = true
 	var journey := Collection.journey()
 	var ch := JourneyCatalog.chapter(city)
-	# A finished chapter passes the baton to the next open city.
 	if ch != null and JourneyBook.chapter_cleared(journey, ch):
 		var next_id := JourneyCatalog.next_city(city)
 		while next_id != "":
@@ -257,9 +327,6 @@ func show_screen() -> void:
 	_scroll_to_selected()
 
 
-## Centres the selected stop in the visible part of the map. The scroll
-## container only accepts the offset once it has taken the map's height, so
-## the goal is re-applied for a few frames after opening.
 func _scroll_to_selected() -> void:
 	_scroll_goal_frames = 12
 
@@ -279,10 +346,17 @@ func selected_level() -> JourneyLevel:
 func _select_city(id: String) -> void:
 	if not JourneyCatalog.has_chapter(id):
 		return
+	_scroll_memory[city] = _scroll.scroll_vertical
 	city = id
-	selected_number = 1
+	var ch := JourneyCatalog.chapter(city)
+	var current := JourneyBook.current_level(Collection.journey(), ch)
+	selected_number = current.number if current != null else 1
 	refresh_texts()
-	_scroll_to_selected()
+	if _scroll_memory.has(city):
+		_scroll.scroll_vertical = int(_scroll_memory[city])
+		_scroll_goal_frames = 0
+	else:
+		_scroll_to_selected()
 
 
 func _on_level_selected(number: int) -> void:
@@ -290,10 +364,10 @@ func _on_level_selected(number: int) -> void:
 		_sheet_pop = 0.0
 	selected_number = number
 	refresh_texts()
-	# Keep the chosen stop clear of the sheet and the header.
+	# Only adjust scroll if the tapped node is actually outside the visible band.
 	var p := _map.node_position(clampi(number - 1, 0, maxi(_map.nodes.size() - 1, 0)))
 	var view_top := float(_scroll.scroll_vertical)
-	if p.y - 80.0 < view_top or p.y + 110.0 > view_top + _scroll.size.y:
+	if p.y - 72.0 < view_top or p.y + 96.0 > view_top + _scroll.size.y:
 		_scroll_to_selected()
 
 
@@ -322,15 +396,22 @@ func refresh_texts() -> void:
 	_total.text = "%d / %d" % [JourneyBook.chapter_stars(journey, ch), ch.max_stars() if ch != null else 0]
 	_back_btn.tooltip_text = Loc.t("journey.back")
 	_journal_btn.tooltip_text = Loc.t("journey.journal")
+	_collapse_btn.icon_name = "chevron_up" if sheet_collapsed else "chevron_down"
+	_collapse_btn.tooltip_text = Loc.t("journey.expand_details" if sheet_collapsed else "journey.collapse_details")
+
 	for i in JourneyCatalog.CITY_ORDER.size():
 		var id: String = JourneyCatalog.CITY_ORDER[i]
 		var tab := _city_tabs[i]
 		var playable := JourneyCatalog.has_chapter(id)
+		var tch := JourneyCatalog.chapter(id)
+		var ch_open := tch != null and JourneyBook.is_chapter_open(journey, tch, all_pass)
 		tab.text = Loc.t("journey.chapter." + id)
+		tab.lead_icon = "" if ch_open else "lock"
 		tab.tooltip_text = "" if playable else "%s · %s" % [Loc.t("journey.chapter." + id), Loc.t("journey.city_soon")]
 		tab.disabled = not playable
-		tab.kind = SoftButton.Kind.ON if id == city else SoftButton.Kind.GHOST
+		tab.kind = SoftButton.Kind.ON if id == city else SoftButton.Kind.SUBTLE
 		tab.queue_redraw()
+
 	var current := JourneyBook.current_level(journey, ch)
 	var nodes: Array[Dictionary] = []
 	if ch != null:
@@ -348,7 +429,7 @@ func refresh_texts() -> void:
 			})
 	var remaining := JourneyChapter.SLOTS - (ch.level_count() if ch != null else 0)
 	_map.cat_texture = JourneyArt.cat_pose(Collection.selected("cat"), "idle")
-	_map.set_nodes(nodes, selected_number, remaining)
+	_map.set_nodes(nodes, selected_number, remaining, city)
 	_coming.text = Loc.t("journey.coming", [remaining]) if remaining > 0 else ""
 	_coming.visible = remaining > 0
 
@@ -356,6 +437,7 @@ func refresh_texts() -> void:
 	if level != null:
 		var level_id := String(level.id)
 		var unlocked := JourneyBook.is_unlocked(journey, level, all_pass)
+		var cleared := JourneyBook.is_cleared(journey, level_id)
 		var mask := JourneyBook.star_mask(journey, level_id)
 		_caption.text = Loc.t("journey.milestone_caption" if level.milestone else "journey.level_caption", [level.number]).to_upper()
 		_title.text = level.title()
@@ -374,15 +456,20 @@ func refresh_texts() -> void:
 		else:
 			_locked_note.text = Loc.t("journey.locked", [maxi(level.number - 1, 1)])
 		_locked_note.visible = not unlocked
-		_play_btn.text = Loc.t("journey.play_level", [level.number])
+		if unlocked:
+			_play_btn.text = Loc.t("journey.replay") if cleared else Loc.t("journey.play_level", [level.number])
+		else:
+			_play_btn.text = Loc.t("collection.locked")
+		_play_btn.lead_icon = ("refresh" if cleared else "play") if unlocked else "lock"
 		_play_btn.disabled = not unlocked
-		_play_btn.kind = SoftButton.Kind.PRIMARY if unlocked else SoftButton.Kind.SECONDARY
+		_play_btn.kind = SoftButton.Kind.PRIMARY if unlocked else SoftButton.Kind.SUBTLE
 		_play_btn.tooltip_text = level.title()
 
 	_classic_btn.text = Loc.t("journey.classic_route")
 	_classic_btn.tooltip_text = Loc.t("a11y.play")
 	var bonus_open := Save.bonus_unlocked()
 	_bonus_btn.disabled = not bonus_open
+	_bonus_btn.lead_icon = "" if bonus_open else "lock"
 	_bonus_btn.text = Loc.t("menu.bonus")
 	_bonus_btn.tooltip_text = Loc.t("menu.bonus" if bonus_open else "menu.bonus_requirement")
 	_bonus_note.text = Loc.t("menu.bonus_record", [Save.best_score("bonus")]) if bonus_open else Loc.t("menu.bonus_requirement")

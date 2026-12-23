@@ -90,8 +90,8 @@ const CITY_GROUNDS := {
 # -0.25..0.85, well above street level).
 const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
-## Roof draw-order band. The cat (1000), its shadow (2900) and the landing FX
-## (1100) sit above every roof, so roofs must stay below them.
+## Roof draw-order band. The shadow (990), cat (1000), and landing FX (1100)
+## sit above every roof, with the shadow strictly beneath the cat.
 const ROOF_Z_BASE := 120
 const ROOF_Z_SPAN := 760
 ## Horizon band of the street decor (screen fractions, 0 = top). Main keeps it
@@ -816,6 +816,8 @@ func _face_next_jump(instant: bool = false) -> void:
 			cat.snap_facing(want)
 		else:
 			cat.facing = want
+		if shadow != null:
+			shadow.facing = want
 
 
 func _launch_jump() -> void:
@@ -834,7 +836,10 @@ func _launch_jump() -> void:
 	# Face the direction of travel on screen.
 	var screen_dir := Iso.project(dir, 0.0)
 	if absf(screen_dir.x) > 2.0:
-		cat.snap_facing(1.0 if screen_dir.x > 0.0 else -1.0)
+		var dir_sign := 1.0 if screen_dir.x > 0.0 else -1.0
+		cat.snap_facing(dir_sign)
+		if shadow != null:
+			shadow.facing = dir_sign
 
 	_flight_from_elevation = _current_elevation()
 	_flight_to_elevation = next.elevation if next != null else _flight_from_elevation

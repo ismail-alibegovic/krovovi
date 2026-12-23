@@ -213,22 +213,25 @@ func set_hint(text: String) -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
-	_score_pop = maxf(0.0, _score_pop - delta * 4.2)
+	var reduced := UiTokens.reduced_motion()
+	if not reduced:
+		_t += delta
+	_score_pop = 0.0 if reduced else maxf(0.0, _score_pop - delta * 4.2)
 	if _score_pop > 0.0:
-		var s := 1.0 + 0.18 * sin(_score_pop * PI) * _score_pop
+		var s := 1.0 + 0.16 * sin(_score_pop * PI) * _score_pop
 		_score_value.scale = Vector2(s, s)
-		_score_value.modulate = Color(1, 1, 1, 1).lerp(Pal.AMBER, _score_pop * 0.55)
+		_score_value.modulate = Color(1, 1, 1, 1).lerp(UiTokens.ACCENT_SUNSET, _score_pop * 0.5)
 	else:
 		_score_value.scale = Vector2.ONE
 		_score_value.modulate = Color(1, 1, 1, 1)
 	if _tutorial_on:
-		_tutorial_label.modulate.a = move_toward(_tutorial_label.modulate.a, 0.84 + 0.16 * sin(_t * 3.0), delta * 5.0)
-		_tutorial_label.position.y = (size.y - safe_bottom - 176) + sin(_t * 2.2) * 3.0
+		var pulse := 0.92 if reduced else (0.84 + 0.16 * sin(_t * 3.0))
+		_tutorial_label.modulate.a = move_toward(_tutorial_label.modulate.a, pulse, delta * 5.0)
+		_tutorial_label.position.y = (size.y - safe_bottom - 176) + (0.0 if reduced else sin(_t * 2.2) * 2.5)
 	else:
 		_tutorial_label.modulate.a = move_toward(_tutorial_label.modulate.a, 0.0, delta * 6.0)
 	if _hint_text != "":
-		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.86, delta * 4.0)
+		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.88, delta * 4.0)
 	else:
 		_hint_label.modulate.a = move_toward(_hint_label.modulate.a, 0.0, delta * 5.0)
 	var need_redraw := false
@@ -245,6 +248,13 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# Subtle top atmospheric scrim for crisp HUD contrast over bright dawn/noon and dark night skies.
+	var scrim_h := safe_top + 116.0
+	var top_col := Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.44)
+	var zero_col := Pal.with_alpha(UiTokens.SURFACE_DEEP, 0.0)
+	draw_polygon(
+		PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, scrim_h), Vector2(0, scrim_h)]),
+		PackedColorArray([top_col, top_col, zero_col, zero_col]))
 	if _banner_t > 0.0 and _banner_text != "":
 		_draw_banner()
 	if _toast_t > 0.0 and _toast_title != "":

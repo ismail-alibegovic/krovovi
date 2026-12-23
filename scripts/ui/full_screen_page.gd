@@ -84,11 +84,12 @@ func _release_focus() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	_appear = move_toward(_appear, _appear_target, delta * 4.2)
+	var instant := UiTokens.reduced_motion()
+	_appear = _appear_target if instant else move_toward(_appear, _appear_target, delta * 4.8)
 	if _appear_target <= 0.0 and _appear <= 0.001:
 		visible = false
 		return
-	modulate.a = clampf(_appear * 1.4, 0.0, 1.0)
+	modulate.a = clampf(_appear * 1.35, 0.0, 1.0)
 	_animate(delta)
 
 

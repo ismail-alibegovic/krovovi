@@ -591,5 +591,20 @@
 	"shop.sku.coins_large.name": "Treasury of 1,500 Coins",
 	"shop.sku.coins_large.desc": "1,500 coins (+50% extra) — unlock everything you desire.",
 	"ledge.tap_prompt": "TAP TO GRAB!",
-	"ledge.saved": "PAW SAVE!"
+	"ledge.saved": "PAW SAVE!",
+	"settings.title": "Settings",
+	"settings.subtitle": "Audio, motion and language.",
+	"settings.reduced_motion": "Reduced motion",
+	"pause.settings": "Settings",
+	"a11y.settings": "Open settings",
+	"a11y.reduced_motion": "Toggle reduced motion",
+	"collection.equipped_badge": "Equipped",
+	"collection.preview_hint": "Tap the cat to pet · Swipe to browse",
+	"collection.unlocked_count": "%d / %d collected",
+	"journey.expand_details": "Level details",
+	"journey.collapse_details": "Hide details",
+	"journey.routes_heading": "Also in Sarajevo",
+	"menu.continue_journey": "Continue Journey",
+	"menu.chapter_tag": "Chapter %s · %s",
+	"result.skip": "Tap to continue"
 }

@@ -112,9 +112,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	_t += delta
-	_pan = _pan.lerp(_pan_target, clampf(delta * 2.6, 0.0, 1.0))
-	queue_redraw()
+	var reduced := UiTokens.reduced_motion()
+	if not reduced:
+		_t += delta
+	var prev_pan := _pan
+	_pan = _pan_target if reduced else _pan.lerp(_pan_target, clampf(delta * 2.6, 0.0, 1.0))
+	if not reduced or prev_pan.distance_to(_pan) > 0.0005:
+		queue_redraw()
 
 
 ## Camera pan in [-1, 1]; shifts parallax layers by a few percent of the screen.
@@ -408,59 +412,60 @@ func _draw_stars(w: float, horizon: float) -> void:
 			draw_circle(Vector2(st.x * w, st.y * horizon), st.z * 2.6, Pal.with_alpha(col, alpha * 0.22))
 
 
+func _draw_radial_glow(center: Vector2, radius: float, inner_col: Color, outer_col: Color, clip_y: float = 1e9, segs: int = 44) -> void:
+	UiTokens.draw_radial_fan(self, center, radius, inner_col, outer_col, clip_y, segs)
+
+
+func _draw_sun_disc(center: Vector2, r: float, rim_col: Color, core_col: Color, clip_y: float) -> void:
+	if center.y - r > clip_y:
+		return
+	UiTokens.draw_radial_fan(self, center, r, core_col, rim_col, clip_y, 48)
+
+
 func _draw_sun_and_glow(w: float, h: float, horizon: float) -> void:
 	if _atm != null:
 		_draw_celestial(w, h, horizon)
 		return
-	var sun := Vector2(w * 0.67, horizon - h * 0.045)
-	# Wide warm wash near the horizon.
-	for i in 7:
-		var k := float(i) / 6.0
-		draw_circle(Vector2(sun.x, horizon), lerpf(w * 0.95, w * 0.2, k), Pal.with_alpha(Pal.AMBER, 0.022))
-	# Tight halo rings around the sun.
-	for i in 9:
-		var k := float(i) / 8.0
-		draw_circle(sun, lerpf(h * 0.34, h * 0.1, k), Pal.with_alpha(Pal.mix(Pal.AMBER, Pal.DUSK_ROSE, 0.35 * (1.0 - k)), 0.035 + 0.02 * k))
-	var r := h * 0.083
-	# Sun disc: soft bands from rose rim to cream core.
-	var bands := 7
-	for i in bands:
-		var k := float(i) / float(bands - 1)
-		var col := (Pal.AMBER as Color).lerp(Pal.CREAM, k * 0.72)
-		draw_circle(sun, r * lerpf(1.0, 0.62, k), Pal.with_alpha(col, 1.0))
-	# A couple of translucent dusk bands crossing the disc.
-	draw_rect(Rect2(sun.x - r * 1.6, sun.y + r * 0.16, r * 3.2, r * 0.1), Pal.with_alpha(Pal.DUSK_ROSE, 0.35))
-	draw_rect(Rect2(sun.x - r * 1.3, sun.y + r * 0.42, r * 2.6, r * 0.07), Pal.with_alpha(Pal.DUSK_ROSE, 0.28))
+	var sun := Vector2(w * 0.67, horizon - h * 0.042)
+	var clip_y := horizon + 4.0
+	# Smooth horizon atmospheric wash (zero concentric banding).
+	_draw_radial_glow(Vector2(sun.x, horizon), w * 0.88, Pal.with_alpha(Pal.AMBER, 0.16), Pal.with_alpha(Pal.DUSK_ROSE, 0.0), clip_y + h * 0.08)
+	_draw_radial_glow(sun, h * 0.34, Pal.with_alpha(Pal.AMBER, 0.24), Pal.with_alpha(Pal.DUSK_ROSE, 0.0), clip_y + 18.0)
+	_draw_radial_glow(sun, h * 0.16, Pal.with_alpha(Pal.CREAM, 0.28), Pal.with_alpha(Pal.AMBER, 0.0), clip_y + 6.0)
+	var r := h * 0.080
+	_draw_sun_disc(sun, r, Pal.AMBER.lerp(Pal.DUSK_ROSE, 0.15), Pal.CREAM.lerp(Pal.AMBER, 0.18), clip_y)
+	# Subtle dusk cloud wisps crossing the lower disc.
+	var y1 := sun.y + r * 0.20
+	if y1 < clip_y:
+		draw_rect(Rect2(sun.x - r * 1.4, y1, r * 2.8, minf(r * 0.08, clip_y - y1)), Pal.with_alpha(Pal.DUSK_ROSE, 0.26))
+	var y2 := sun.y + r * 0.44
+	if y2 < clip_y:
+		draw_rect(Rect2(sun.x - r * 1.1, y2, r * 2.2, minf(r * 0.06, clip_y - y2)), Pal.with_alpha(Pal.DUSK_ROSE, 0.20))
 
 
 ## Journey sun or moon: position, size and colour come from the level.
 func _draw_celestial(w: float, h: float, horizon: float) -> void:
 	var a := _atm
 	var c := Vector2(w * a.celestial_x - _pan.x * w * 0.01, horizon - h * a.celestial_height)
-	var r := h * 0.083 * a.celestial_scale
+	var r := h * 0.080 * a.celestial_scale
 	var col := a.celestial_color
+	var clip_y := horizon + 4.0
 	if a.celestial == JourneyAtmosphere.Celestial.MOON:
 		r *= 0.42
-		for i in 6:
-			var k := float(i) / 5.0
-			draw_circle(c, lerpf(r * 7.0, r * 1.5, k), Pal.with_alpha(col, 0.018 + 0.02 * k))
+		_draw_radial_glow(c, r * 6.5, Pal.with_alpha(col, 0.14), Pal.with_alpha(col, 0.0), clip_y)
+		_draw_radial_glow(c, r * 2.4, Pal.with_alpha(col, 0.22), Pal.with_alpha(col, 0.0), clip_y)
 		draw_colored_polygon(_crescent(c, r, c + Vector2(r * 0.42, -r * 0.2), r * 0.86), col)
 		return
-	# Wide warm wash along the horizon, stronger the lower the sun sits.
 	var low := clampf(1.0 - a.celestial_height / 0.2, 0.0, 1.0)
-	for i in 7:
-		var k := float(i) / 6.0
-		draw_circle(Vector2(c.x, horizon), lerpf(w * 0.95, w * 0.2, k), Pal.with_alpha(col, 0.018 + 0.014 * low))
-	for i in 9:
-		var k := float(i) / 8.0
-		draw_circle(c, lerpf(h * 0.34, h * 0.1, k) * a.celestial_scale, Pal.with_alpha(Pal.mix(col, a.sky_horizon, 0.35 * (1.0 - k)), 0.03 + 0.02 * k))
+	_draw_radial_glow(Vector2(c.x, horizon), w * 0.85, Pal.with_alpha(col, 0.13 + 0.08 * low), Pal.with_alpha(a.sky_horizon, 0.0), clip_y + h * 0.06)
+	_draw_radial_glow(c, h * 0.34 * a.celestial_scale, Pal.with_alpha(col, 0.22), Pal.with_alpha(a.sky_horizon, 0.0), clip_y + 14.0)
+	_draw_radial_glow(c, h * 0.15 * a.celestial_scale, Pal.with_alpha(Pal.CREAM, 0.24), Pal.with_alpha(col, 0.0), clip_y + 4.0)
 	if c.y - r > horizon:
-		return # below the horizon: only the afterglow remains
-	var bands := 7
-	for i in bands:
-		var k := float(i) / float(bands - 1)
-		draw_circle(c, r * lerpf(1.0, 0.62, k), col.lerp(Pal.CREAM, k * 0.72))
-	draw_rect(Rect2(c.x - r * 1.6, c.y + r * 0.16, r * 3.2, r * 0.1), Pal.with_alpha(a.sky_horizon, 0.3))
+		return
+	_draw_sun_disc(c, r, col, col.lerp(Pal.CREAM, 0.72), clip_y)
+	var wy := c.y + r * 0.18
+	if wy < clip_y:
+		draw_rect(Rect2(c.x - r * 1.4, wy, r * 2.8, minf(r * 0.08, clip_y - wy)), Pal.with_alpha(a.sky_horizon, 0.24))
 
 
 ## Outline of a crescent: the part of the disc (c, r) outside the disc

@@ -1,14 +1,14 @@
 {
   "name": "KROVOVI — ROOFTOPS",
   "short_name": "KROVOVI",
-  "description": "A tiny black cat leaps across the rooftops of a Sarajevo-inspired old town at dusk. Hold to charge, release to jump.",
+  "description": "A charming cat leaps across the twilight rooftops of Sarajevo, Istanbul, and Paris. Hold to charge, release to jump.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#18243b",
-  "theme_color": "#18243b",
+  "background_color": "#101827",
+  "theme_color": "#101827",
   "lang": "bs",
   "categories": ["games"],
   "icons": [

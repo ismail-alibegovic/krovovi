@@ -33,20 +33,20 @@ var menu_label_key := "gameover.menu"
 
 
 func _init() -> void:
-	_accent = Pal.TERRACOTTA.lerp(Pal.AMBER, 0.25)
+	_accent = UiTokens.ACCENT_TERRACOTTA.lerp(UiTokens.ACCENT_SUNSET, 0.28)
 	_max_width = 540.0
 	_y_offset = 0.0
 
 
 func _build_content() -> void:
-	add_spacer(12)
-	_title = add_title("Down you go", 58, Pal.CREAM)
-	_subtitle = add_subtitle("The rooftops are still waiting.", 23)
+	add_spacer(10)
+	_title = add_title("Down you go", 52, UiTokens.INK_IVORY)
+	_subtitle = add_subtitle("The rooftops are still waiting.", 22)
 	add_spacer(4)
 	_record_chip = RecordChip.new()
 	content.add_child(_record_chip)
 	add_spacer(2)
-	var box := add_inset(Color(0.05, 0.07, 0.13, 0.4))
+	var box := add_inset(Color(0.055, 0.082, 0.145, 0.62))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
 	box.add_child(row)
@@ -54,40 +54,41 @@ func _build_content() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 0)
 	row.add_child(left)
-	_score_caption = Typo.label("SCORE", Typo.with_spacing(Typo.ui_medium(), 2.5), 19, Pal.with_alpha(Pal.AMBER, 0.92))
+	_score_caption = Typo.label("SCORE", Typo.with_spacing(Typo.ui_medium(), 2.5), 18, UiTokens.ACCENT_SUNSET)
 	left.add_child(_score_caption)
-	_score_value = Typo.label("0", Typo.ui_semibold(), 82, Pal.CREAM)
+	_score_value = Typo.label("0", Typo.ui_semibold(), 78, UiTokens.INK_IVORY)
 	left.add_child(_score_value)
 	var vline := ColorRect.new()
-	vline.color = Pal.with_alpha(Pal.CREAM, 0.12)
+	vline.color = Pal.with_alpha(UiTokens.INK_IVORY, 0.14)
 	vline.custom_minimum_size = Vector2(1.5, 0)
 	row.add_child(vline)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 0)
 	row.add_child(right)
-	_best_caption = Typo.label("BEST", Typo.with_spacing(Typo.ui_medium(), 2.5), 19, Pal.with_alpha(Pal.CREAM, 0.62))
+	_best_caption = Typo.label("BEST", Typo.with_spacing(Typo.ui_medium(), 2.5), 18, UiTokens.INK_MUTED)
 	right.add_child(_best_caption)
-	_best_value = Typo.label("0", Typo.ui_semibold(), 54, Pal.AMBER)
+	_best_value = Typo.label("0", Typo.ui_semibold(), 52, UiTokens.ACCENT_SUNSET)
 	right.add_child(_best_value)
 	add_spacer(6)
-	_progress = Typo.label("", Typo.ui_medium(), 22, Pal.with_alpha(Pal.CREAM, 0.87))
+	_progress = Typo.label("", Typo.ui_medium(), 21, UiTokens.INK_SECONDARY)
 	content.add_child(_progress)
-	_coin_line = add_caption("")
+	_coin_line = add_caption("", 20, UiTokens.ACCENT_SUNSET)
 	add_spacer(6)
-	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 84.0, 31, "ui_confirm")
-	_double_btn = add_button("", SoftButton.Kind.SECONDARY, "double_coins", 62.0, 24)
+	_again_btn = add_button("Play again", SoftButton.Kind.PRIMARY, "play_again", 82.0, 29, "ui_confirm")
+	_again_btn.lead_icon = "refresh"
+	_double_btn = add_button("", SoftButton.Kind.SECONDARY, "double_coins", 60.0, 23)
 	_double_btn.hide()
-	_share_btn = add_button("Share", SoftButton.Kind.SECONDARY, "share", 62.0, 25)
+	_share_btn = add_button("Share", SoftButton.Kind.SUBTLE, "share", 58.0, 23)
 	_share_btn.hide()
-	_lab_btn = add_button(Loc.t("ads.lab.entry"), SoftButton.Kind.SECONDARY, "ad_lab", 54.0, 22)
+	_lab_btn = add_button(Loc.t("ads.lab.entry"), SoftButton.Kind.GHOST, "ad_lab", 52.0, 21)
 	_lab_btn.hide()
-	_revive_btn = add_button("", SoftButton.Kind.SECONDARY, "revive", 62.0, 24)
+	_revive_btn = add_button("", SoftButton.Kind.SECONDARY, "revive", 60.0, 23)
 	_revive_btn.hide()
 	_ad_status = add_caption("")
 	_ad_status.hide()
-	_menu_btn = add_button("Main menu", SoftButton.Kind.SECONDARY, "menu", 76.0, 28)
-	add_spacer(6)
+	_menu_btn = add_button("Main menu", SoftButton.Kind.SUBTLE, "menu", 68.0, 25)
+	add_spacer(4)
 
 
 func show_result(score: int, best: int, new_record: bool, jumps: int = 0, total: int = 12, perfects: int = 0, failure_reason: String = "", coins_earned: int = 0, shareable: bool = false, assisted_run: bool = false) -> void:

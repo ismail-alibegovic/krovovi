@@ -22,6 +22,7 @@ var game: Game
 var hud: Hud
 var menu: MainMenu
 var pause_menu: PauseMenu
+var settings_screen: SettingsScreen
 var game_over: GameOverScreen
 var completion: CompletionScreen
 var collection_screen: CollectionScreen
@@ -77,8 +78,8 @@ func _ready() -> void:
 	journey_ambience.z_index = 1500
 	add_child(journey_ambience)
 
-	# The gameplay world uses z-indices (roofs ~100, cat 1000, FX 1100), so every
-	# UI layer sits above them in the same canvas.
+	# The gameplay world uses z-indices (roofs ~120..880, shadow 990, cat 1000, FX 1100),
+	# so every UI layer sits cleanly above them in the same canvas.
 	const UI_Z := 2000
 	const OVERLAY_Z := 2100
 	const FADE_Z := 3000
@@ -99,12 +100,12 @@ func _ready() -> void:
 	menu.endless_pressed.connect(_start_endless)
 	collection_screen = CollectionScreen.new()
 	collection_screen.name = "CollectionScreen"
-	collection_screen.z_index = OVERLAY_Z
+	collection_screen.z_index = PAGE_Z
 	add_child(collection_screen)
 	menu.collection_pressed.connect(collection_screen.show_collection)
 	shop_screen = ShopScreen.new()
 	shop_screen.name = "ShopScreen"
-	shop_screen.z_index = OVERLAY_Z + 1
+	shop_screen.z_index = PAGE_Z + 3
 	add_child(shop_screen)
 	menu.shop_pressed.connect(shop_screen.show_shop)
 	collection_screen.shop_requested.connect(shop_screen.show_shop)
@@ -128,11 +129,9 @@ func _ready() -> void:
 	online_screen.ranked_start.connect(_start_ranked)
 	challenge_screen.play.connect(_start_challenge)
 	# Journey: chapter screen (with Classic and Bonus), travel journal and
-	# postcards sit above the menu like the other cards.
+	# postcards sit above the menu like the other full-screen destinations.
 	journey_screen = JourneyScreen.new()
 	journey_screen.name = "JourneyScreen"
-	# Full-screen pages are opaque, so they sit above every world layer
-	# (the cat shadow draws at 2900) and below only the fade.
 	journey_screen.z_index = PAGE_Z
 	add_child(journey_screen)
 	journey_screen.play_level.connect(_start_journey)
@@ -156,6 +155,12 @@ func _ready() -> void:
 	pause_menu.z_index = OVERLAY_Z
 	add_child(pause_menu)
 	pause_menu.action.connect(_on_pause_action)
+
+	settings_screen = SettingsScreen.new()
+	settings_screen.name = "SettingsScreen"
+	settings_screen.z_index = OVERLAY_Z + 3
+	add_child(settings_screen)
+	menu.settings_pressed.connect(settings_screen.show_settings)
 
 	game_over = GAME_OVER_SCENE.instantiate() as GameOverScreen
 	game_over.name = "GameOver"
@@ -236,7 +241,7 @@ func _layout() -> void:
 	hud.refresh_layout()
 	menu.safe_top = hud.safe_top
 	menu.safe_bottom = hud.safe_bottom
-	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
+	for page: FullScreenPage in [journey_screen, journal_screen, postcard_screen, collection_screen].filter(func(p: Variant) -> bool: return p is FullScreenPage):
 		page.safe_top = hud.safe_top
 		page.safe_bottom = hud.safe_bottom
 		page._layout()
@@ -361,6 +366,8 @@ func _start_run(instant: bool = false) -> void:
 	game_over.close_immediately()
 	completion.close_immediately()
 	pause_menu.close_immediately()
+	if settings_screen != null:
+		settings_screen.close_immediately()
 	_close_journey_cards()
 	menu.visible = false
 	hud.visible = true
@@ -402,6 +409,8 @@ func _show_menu(open_journey: bool = false) -> void:
 	_sync_journey_atmosphere()
 	hud.visible = false
 	pause_menu.close_immediately()
+	if settings_screen != null:
+		settings_screen.close_immediately()
 	game_over.close_immediately()
 	completion.close_immediately()
 	_close_journey_cards()
@@ -481,8 +490,9 @@ func city_horizon_visible() -> bool:
 func _fade_to(alpha: float, duration: float) -> void:
 	fade.visible = true
 	fade.color = Color(Pal.DEEP_NAVY.r, Pal.DEEP_NAVY.g, Pal.DEEP_NAVY.b, fade.color.a)
+	var dur := minf(duration, 0.08) if UiTokens.reduced_motion() else duration
 	var tw := create_tween()
-	tw.tween_property(fade, "color:a", alpha, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(fade, "color:a", alpha, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	if alpha <= 0.001:
 		fade.visible = false
@@ -498,6 +508,8 @@ func _open_pause() -> void:
 func _resume() -> void:
 	if not pause_menu.is_open():
 		return
+	if settings_screen != null and settings_screen.is_open():
+		settings_screen.close_immediately()
 	pause_menu.close()
 	game.set_paused(false)
 
@@ -506,12 +518,19 @@ func _on_pause_action(action_name: String) -> void:
 	match action_name:
 		"resume":
 			_resume()
+		"settings":
+			if settings_screen != null:
+				settings_screen.show_settings()
 		"restart":
+			if settings_screen != null:
+				settings_screen.close_immediately()
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()
 			_start_run()
 		"menu":
+			if settings_screen != null:
+				settings_screen.close_immediately()
 			pause_menu.close_immediately()
 			game.set_paused(false)
 			game.abandon_run()

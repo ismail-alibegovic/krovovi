@@ -104,17 +104,19 @@ func refresh_texts() -> void:
 
 
 func _animate(delta: float) -> void:
-	_t += delta
+	var reduced := UiTokens.reduced_motion()
+	if not reduced:
+		_t += delta
 	if _reveal < 1.0:
 		var was := _reveal
-		_reveal = minf(1.0, _reveal + delta / 1.3)
-		# The envelope opens a moment after the page appears.
+		_reveal = 1.0 if reduced else minf(1.0, _reveal + delta / 1.1)
 		if was < 0.3 and _reveal >= 0.3:
 			_view.sealed = false
 			Audio.play_sfx("new_best", 0.0, -8.0)
 			Audio.haptic("perfect")
 		_layout()
-	queue_redraw()
+	if not reduced or _reveal < 1.0:
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -132,14 +134,13 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("10172b"))
-	# A pool of warm lamplight under the card.
+	draw_rect(Rect2(Vector2.ZERO, size), UiTokens.BG_MIDNIGHT)
 	if _view != null:
 		var c := _view.position + _view.size * 0.5
-		for i in 6:
-			draw_circle(c, lerpf(size.x * 0.75, size.x * 0.3, float(i) / 5.0), Pal.with_alpha(Pal.AMBER, 0.018))
-		for i in 6:
-			var x := size.x * fposmod(float(i) * 0.31 + 0.12, 1.0)
-			var y := c.y + (float(i % 3) - 1.0) * _view.size.y * 0.85 + sin(_t * 1.3 + float(i)) * 6.0
-			var tw := 0.45 + 0.55 * absf(sin(_t * 1.7 + float(i) * 1.3))
-			UiDraw.sparkle(self, Vector2(x, y), 6.0 * tw, Pal.with_alpha(Pal.AMBER, 0.55 * tw * appear()))
+		UiTokens.draw_radial_fan(self, c, size.x * 0.72, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.14), Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.0), 1e9, 36)
+		if not UiTokens.reduced_motion():
+			for i in 6:
+				var x := size.x * fposmod(float(i) * 0.31 + 0.12, 1.0)
+				var y := c.y + (float(i % 3) - 1.0) * _view.size.y * 0.85 + sin(_t * 1.3 + float(i)) * 6.0
+				var tw := 0.45 + 0.55 * absf(sin(_t * 1.7 + float(i) * 1.3))
+				UiDraw.sparkle(self, Vector2(x, y), 6.0 * tw, Pal.with_alpha(UiTokens.ACCENT_SUNSET, 0.55 * tw * appear()))

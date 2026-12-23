@@ -191,7 +191,7 @@ func run() -> void:
 	var roof_top := 0
 	for roof: Rooftop in main.game.rooftops:
 		roof_top = maxi(roof_top, roof.z_index)
-	_check(roof_top < main.game.cat.z_index and roof_top < main.game.shadow.z_index, "Journey roofs stay behind the cat and its shadow (roof %d, cat %d, shadow %d)" % [roof_top, main.game.cat.z_index, main.game.shadow.z_index])
+	_check(roof_top < main.game.shadow.z_index and main.game.shadow.z_index < main.game.cat.z_index and main.game.shadow.z_index < main.pause_menu.z_index, "Shadow draws above roofs and strictly below cat and UI (roof %d, shadow %d, cat %d, pause %d)" % [roof_top, main.game.shadow.z_index, main.game.cat.z_index, main.pause_menu.z_index])
 	main.game.score.score = 12
 	main.game.index = 10
 	main.game._finish_run("complete", true)
@@ -251,9 +251,32 @@ func run() -> void:
 	_check(Collection.balance() == balance_before + 15, "Claiming Day 1 daily gift adds 15 coins")
 	main.daily_reward_screen.close_immediately()
 	main.menu.collection_pressed.emit()
+	await get_tree().process_frame
 	main.collection_screen._select_group("trail")
 	_check(main.collection_screen.group == "trail" and main.collection_screen.current_item == "none", "Collection opens the new Trails tab")
+	var col_tabs := main.collection_screen._tabs
+	var col_tabs_ok := col_tabs.size() == 4
+	for i in range(col_tabs.size() - 1):
+		if col_tabs[i].position.x + col_tabs[i].size.x > col_tabs[i + 1].position.x + 0.5:
+			col_tabs_ok = false
+	_check(col_tabs_ok and col_tabs[col_tabs.size() - 1].position.x + col_tabs[col_tabs.size() - 1].size.x <= main.size.x, "Collection category tabs fit without overlap or overflow")
 	main.collection_screen.close_immediately()
+	main._open_journey()
+	await get_tree().process_frame
+	var j_tabs := main.journey_screen._city_tabs
+	var j_tabs_ok := j_tabs.size() == 3
+	for i in range(j_tabs.size() - 1):
+		if j_tabs[i].position.x + j_tabs[i].size.x > j_tabs[i + 1].position.x + 0.5:
+			j_tabs_ok = false
+	_check(j_tabs_ok and j_tabs[j_tabs.size() - 1].position.x + j_tabs[j_tabs.size() - 1].size.x <= main.size.x, "Journey city tabs fit without overlap or overflow")
+	main.journey_screen.close_immediately()
+	# Dedicated Settings screen & Reduced Motion persistence.
+	main.menu.settings_pressed.emit()
+	_check(main.settings_screen.is_open(), "Settings modal opens from MainMenu gear")
+	Save.set_value("reduced_motion", true, true)
+	_check(UiTokens.reduced_motion() and UiTokens.motion_scale() == 0.0, "Reduced motion preference updates UiTokens immediately")
+	Save.set_value("reduced_motion", false, true)
+	main.settings_screen.close_immediately()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.save_path))
 	print("UI_SMOKE: %d checks, %d failed" % [checks, failures])
 	TestExit.quit(self, 1 if failures else 0)

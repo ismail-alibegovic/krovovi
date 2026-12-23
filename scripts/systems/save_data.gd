@@ -30,6 +30,7 @@ const DEFAULTS := {
 	"music_on": true,
 	"sfx_on": true,
 	"haptics_on": true,
+	"reduced_motion": false,
 }
 
 ## Overridable so automated tests never touch the player's real save file.

@@ -233,12 +233,26 @@ func refresh_texts() -> void:
 	_queue_layout()
 
 
+func _gui_input(event: InputEvent) -> void:
+	if not is_open() or mode == "fall" or _star_clock >= 2.5:
+		return
+	var tap := false
+	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		tap = true
+	elif event is InputEventScreenTouch and event.pressed:
+		tap = true
+	if tap:
+		_star_clock = 10.0
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if not is_open():
 		return
-	_t += delta
-	_star_clock += delta
+	var reduced := UiTokens.reduced_motion()
+	if not reduced:
+		_t += delta
+	_star_clock = 10.0 if reduced else (_star_clock + delta)
 	if mode == "fall":
 		for i in 3:
 			_stars[i].pop = 1.0

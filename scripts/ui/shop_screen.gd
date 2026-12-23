@@ -267,9 +267,14 @@ func refresh_texts() -> void:
 		var price := Monetization.billing.display_price(sku)
 		btn.text = Loc.t("shop.owned") if owned else Loc.t("shop.buy_btn", [price])
 		if owned:
-			btn.kind = SoftButton.Kind.SECONDARY
+			btn.kind = SoftButton.Kind.SUBTLE
+			btn.lead_icon = "check"
 		elif bool(def.get("featured", false)):
 			btn.kind = SoftButton.Kind.PRIMARY
+			btn.lead_icon = ""
+		else:
+			btn.kind = SoftButton.Kind.SECONDARY
+			btn.lead_icon = ""
 
 	_restore_btn.text = Loc.t("shop.restore")
 	_restore_btn.disabled = _busy

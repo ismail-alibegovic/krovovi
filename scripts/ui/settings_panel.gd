@@ -48,8 +48,8 @@ func _build_rows() -> void:
 		row.add_child(lbl)
 		var btn := SoftButton.new()
 		btn.kind = SoftButton.Kind.OFF
-		btn.font_size = 22
-		btn.custom_minimum_size = Vector2(128, 48)
+		btn.font_size = 20
+		btn.custom_minimum_size = Vector2(146, 46)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		btn.pressed.connect(_on_toggle.bind(key))
 		row.add_child(btn)
@@ -65,6 +65,8 @@ func _label_key(key: String) -> String:
 			return "menu.effects"
 		"haptics_on":
 			return "pause.haptics"
+		"reduced_motion":
+			return "settings.reduced_motion"
 		"language":
 			return "menu.language"
 	return key
@@ -78,7 +80,7 @@ func refresh() -> void:
 		lbl.text = Loc.t(_label_key(key))
 		if key == "language":
 			btn.text = Loc.t("lang." + Loc.language)
-			btn.kind = SoftButton.Kind.OFF
+			btn.kind = SoftButton.Kind.SECONDARY
 			btn.tooltip_text = Loc.t("a11y.language")
 		else:
 			var on := bool(Save.get_value(key))
@@ -91,6 +93,8 @@ func refresh() -> void:
 					btn.tooltip_text = Loc.t("a11y.effects")
 				"haptics_on":
 					btn.tooltip_text = Loc.t("a11y.haptics")
+				"reduced_motion":
+					btn.tooltip_text = Loc.t("a11y.reduced_motion")
 
 
 func _on_toggle(key: String) -> void:

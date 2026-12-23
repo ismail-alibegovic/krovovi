@@ -139,16 +139,15 @@ func refresh_texts() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	if is_open():
+	if is_open() and not UiTokens.reduced_motion():
 		_t += delta
 		queue_redraw()
 
 
 func _draw() -> void:
 	super._draw()
-	if not is_open() or card == null:
+	if not is_open() or card == null or UiTokens.reduced_motion():
 		return
-	# Celebratory sparkles drifting around the card.
 	var r := card.get_global_rect()
 	var cx := r.position.x + r.size.x * 0.5
 	for i in 9:
@@ -159,7 +158,7 @@ func _draw() -> void:
 		if px < 14.0 or px > size.x - 14.0:
 			continue
 		var tw := 0.45 + 0.55 * absf(sin(_t * 2.1 + float(i) * 1.4))
-		UiDraw.sparkle(self, Vector2(px, py), (7.0 + 5.0 * (i % 3)) * tw * clampf(_appear, 0.0, 1.0), Pal.with_alpha(Pal.AMBER if i % 2 == 0 else Pal.CREAM, 0.75 * tw * _appear))
+		UiDraw.sparkle(self, Vector2(px, py), (7.0 + 5.0 * (i % 3)) * tw * clampf(_appear, 0.0, 1.0), Pal.with_alpha(UiTokens.ACCENT_SUNSET if i % 2 == 0 else UiTokens.INK_IVORY, 0.75 * tw * _appear))
 
 
 func show_ad_lab(enabled: bool) -> void:

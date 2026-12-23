@@ -151,7 +151,8 @@ func refresh_texts() -> void:
 	var ids := ["challenge", "stats", "achievements"]
 	for i in ids.size():
 		_tabs[i].text = Loc.t("challenge.tab." + ids[i])
-		_tabs[i].kind = SoftButton.Kind.PRIMARY if ids[i] == _which else SoftButton.Kind.SECONDARY
+		_tabs[i].kind = SoftButton.Kind.ON if ids[i] == _which else SoftButton.Kind.SUBTLE
+		_tabs[i].corner_radius_override = 18
 	_challenge.visible = _which == "challenge"
 	_statistics.visible = _which == "stats"
 	_achievement.visible = _which == "achievements"
