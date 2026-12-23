@@ -129,5 +129,9 @@ PASS  test_krovovi_v2.gd :: test_roof_flow_transitions_and_resets
 PASS  test_krovovi_v2.gd :: test_v2_book_isolation_and_keepsake_idempotency
 PASS  test_krovovi_v2.gd :: test_v2_localization_en_bs_parity
 PASS  test_krovovi_v2.gd :: test_v2_objectives_evaluate_all_seven_kinds
+PASS  test_escape_and_puzzles.gd :: test_escape_book_isolation_and_assisted_separation
+PASS  test_escape_and_puzzles.gd :: test_escape_flow_and_rush_curves_and_fairness_margin
+PASS  test_escape_and_puzzles.gd :: test_escape_ten_thousand_procedural_jumps_are_fair
+PASS  test_escape_and_puzzles.gd :: test_five_sarajevo_puzzles_have_distinct_decisions_and_no_softlocks
 
-131 tests, 131 passed, 0 failed, 51511 assertions, 844 ms
+135 tests, 135 passed, 0 failed, 51681 assertions, 8669 ms

@@ -112,68 +112,81 @@ func _run() -> void:
 	_check(V2Book.has_keepsake(Collection.v2(), "warm_tile"), "Lv1 unlocked warm_tile keepsake")
 	_check(Save.best_score("main") == 25 and JourneyBook.total_stars(Collection.journey()) == 0, "Legacy Classic & Journey completely untouched")
 
-	# 3. Level 2 — Above the Mahala: intentionally target all 3 off-center Copper Charms.
+	# 3. Level 2 — The Hidden Charm: take the narrow Charm Route ★ branch + off-center charm!
 	_main._start_v2("v2_sarajevo_02", true)
 	await _step_frames(4)
 	var lv2 := _main.game.v2_level
 	for j in lv2.jump_count():
+		if _main.game.has_v2_branch_choice():
+			_main.game.set_v2_branch(true)
 		var next_step_i := j + 1
 		var target := _main.game._next_roof().landing_center
-		# Aim toward the off-center charm when present on this roof!
 		for c: Dictionary in _main.game._v2_collectibles:
-			if int(c.step_index) == next_step_i and not bool(c.on_alt):
+			if int(c.step_index) == next_step_i and bool(c.on_alt) == _main.game.is_v2_alt_selected():
 				target = c.ground as Vector2
 				break
 		await _perform_jump_to(target)
 	await _wait_result()
-	_check(_main.game._v2_collectibles_got == 3, "Lv2 collected all 3 off-center Copper Charms")
+	_check(_main.game._v2_collectibles_got == 2, "Lv2 collected both the Hidden Charm and off-center charm")
 	_check(V2Book.stars(Collection.v2(), "v2_sarajevo_02") == 3, "Lv2 earned 3 stars")
 	_check(V2Book.has_keepsake(Collection.v2(), "copper_charm"), "Lv2 unlocked copper_charm keepsake")
 
-	# 4. Level 3 — Golden Hour: chain Perfect landings to ignite Roof Flow!
+	# 4. Level 3 — Above the Mahala: choose High Terrace elevation sequence + ignite Roof Flow!
 	_main._start_v2("v2_sarajevo_03", true)
 	await _step_frames(4)
 	var saw_flow := false
 	for j in _main.game.v2_level.jump_count():
+		if _main.game.has_v2_branch_choice():
+			_main.game.set_v2_branch(true)
 		await _perform_jump_to(_main.game._next_roof().landing_center)
 		if _main.game.v2_flow.is_active() and _main.game.cat.flow_tier >= 3:
 			saw_flow = true
 	await _wait_result()
 	_check(saw_flow, "Lv3 ignited active Roof Flow & cat Flow aura")
+	_check(_main.game._v2_collectibles_got == 1, "Lv3 collected High Terrace charm")
 	_check(V2Book.stars(Collection.v2(), "v2_sarajevo_03") == 3, "Lv3 earned 3 stars")
 	_check(V2Book.has_keepsake(Collection.v2(), "golden_feather"), "Lv3 unlocked golden_feather keepsake")
 
-	# 5. Level 4 — Between the Minarets: test Safe default + Risk★ branch toggle + convergence!
+	# 5. Level 4 — The Missing Pieces: plan BOTH forks + off-center pocket for all 3 charms!
 	_main._start_v2("v2_sarajevo_04", true)
 	await _step_frames(4)
 	var toggled_count := 0
 	for j in _main.game.v2_level.jump_count():
 		if _main.game.has_v2_branch_choice():
-			_check(not _main.game.is_v2_alt_selected(), "Branch defaults to Safe roof before selection")
+			_check(not _main.game.is_v2_alt_selected(), "Branch defaults to Direct roof before selection")
 			_check(_main.hud.v2_bar._branch_bar.visible, "Thumb branch bar visible on branching step")
-			_check(_main.game.set_v2_branch(true), "Switching to Risk★ branch succeeds")
+			_check(_main.game.set_v2_branch(true), "Switching to Charm Route ★ branch succeeds")
 			_check(_main.game.is_v2_alt_selected(), "Alt branch selected")
 			toggled_count += 1
-		await _perform_jump_to(_main.game._next_roof().landing_center)
+		var next_step_i := j + 1
+		var target := _main.game._next_roof().landing_center
+		for c: Dictionary in _main.game._v2_collectibles:
+			if int(c.step_index) == next_step_i and bool(c.on_alt) == _main.game.is_v2_alt_selected():
+				target = c.ground as Vector2
+				break
+		await _perform_jump_to(target)
 	await _wait_result()
 	_check(toggled_count == 2, "Lv4 presented 2 diamond branch forks")
-	_check(_main.game._v2_branches_taken == 2, "Both Risk★ branches recorded")
-	_check(_main.game._v2_collectibles_got == 2, "Both shortcut charms collected")
+	_check(_main.game._v2_branches_taken == 2, "Both Charm Route ★ branches recorded")
+	_check(_main.game._v2_collectibles_got == 3, "All 3 Missing Pieces collected (2 forks + 1 off-center)")
 	_check(V2Book.stars(Collection.v2(), "v2_sarajevo_04") == 3, "Lv4 earned 3 stars")
 
-	# 6. Level 5 — Lanterns over Baščaršija: light all 5 lanterns (incl. Risk lantern) + Sebilj finale!
+	# 6. Level 5 — Light of Baščaršija: choose both Lantern Roof forks -> 5/5 lanterns + Sebilj finale!
 	_main._start_v2("v2_sarajevo_05", true)
 	await _step_frames(4)
+	var lv5_forks := 0
 	for j in _main.game.v2_level.jump_count():
 		if _main.game.has_v2_branch_choice():
 			_main.game.set_v2_branch(true)
+			lv5_forks += 1
 		await _perform_jump_to(_main.game._next_roof().landing_center)
 	await _wait_result()
+	_check(lv5_forks == 2, "Lv5 presented 2 route-dependent lantern forks")
 	_check(_main.game._v2_lanterns_lit == 5, "Lv5 lit all 5 Baščaršija lanterns")
 	_check(_main.game._v2_overlay.sebilj_arrived, "Lv5 triggered Sebilj pavilion arrival")
 	_check(V2Book.stars(Collection.v2(), "v2_sarajevo_05") == 3, "Lv5 earned 3 stars")
 	_check(V2Book.has_keepsake(Collection.v2(), "sebilj_lantern"), "Lv5 unlocked sebilj_lantern keepsake")
-	_check(V2Book.total_stars(Collection.v2()) == 15, "All 15/15 Sarajevo 2.0 stars earned")
+	_check(V2Book.total_stars(Collection.v2()) == 15, "All 15/15 Sarajevo Puzzle stars earned")
 
 	# 7. Language switch (BS) & reduced motion verification.
 	Loc.set_language("bs")
@@ -183,10 +196,10 @@ func _run() -> void:
 	_main.v2_result_screen.close_immediately()
 	_main.v2_chapter_screen.show_chapter()
 	await _step_frames(4)
-	_check(_main.v2_chapter_screen._heading.text == "Sarajevo 2.0", "BS chapter heading renders cleanly")
+	_check(_main.v2_chapter_screen._heading.text == "Sarajevske zagonetke", "BS puzzle chapter heading renders cleanly")
 
 	# Final legacy zero-regression check.
-	_check(Save.best_score("main") == 25, "Classic record still 25 after full 5-level 2.0 playthrough")
+	_check(Save.best_score("main") == 25, "Classic record still 25 after full 5-level puzzle playthrough")
 	_check(JourneyBook.total_cleared(Collection.journey()) == 0, "Legacy Journey still 0 cleared")
 
 	print("V2_INTEGRATION: %d checks, %d failed" % [checks, failures])
