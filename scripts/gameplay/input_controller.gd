@@ -12,12 +12,16 @@ extends Node
 signal pressed
 signal released
 signal cancelled
+## Emitted on keyboard Tab / Left / Right when a KROVOVI 2.0 branching step is active.
+signal branch_toggle_requested
 
 var _kind: String = ""      # "", "touch", "mouse" or "key"
 var _pointer_id: int = -1
 var _last_touch_ms: int = -100000
 var _enabled: bool = true
 var events_handled: int = 0
+## Viewport position of the most recent touch/mouse press (Vector2.INF for keyboard).
+var last_press_pos: Vector2 = Vector2.INF
 
 
 func _ready() -> void:
@@ -54,6 +58,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _kind == "":
 				_kind = "touch"
 				_pointer_id = touch.index
+				last_press_pos = touch.position
 				events_handled += 1
 				_emit_press()
 		elif _kind == "touch" and touch.index == _pointer_id:
@@ -77,6 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _kind == "":
 				_kind = "mouse"
 				_pointer_id = 0
+				last_press_pos = mb.position
 				events_handled += 1
 				_emit_press()
 		elif _kind == "mouse":
@@ -88,11 +94,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if key.echo:
 			return
+		if key.pressed and _kind == "" and key.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT]:
+			branch_toggle_requested.emit()
+			get_viewport().set_input_as_handled()
+			return
 		if key.keycode == KEY_SPACE or key.physical_keycode == KEY_SPACE:
 			if key.pressed:
 				if _kind == "":
 					_kind = "key"
 					_pointer_id = 0
+					last_press_pos = Vector2.INF
 					events_handled += 1
 					_emit_press()
 			elif _kind == "key":

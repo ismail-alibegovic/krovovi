@@ -128,3 +128,35 @@ func record_journey(level: JourneyLevel, run: Dictionary) -> Dictionary:
 		result.postcard = ""
 	changed.emit()
 	return result
+
+
+# ---------------------------------------------------------------------------
+# KROVOVI 2.0 experimental chapter (isolated section; see V2Book)
+# ---------------------------------------------------------------------------
+func v2() -> Dictionary:
+	return ledger.state.get("krovovi2", V2Book.empty())
+
+
+func v2_cat_name() -> String:
+	return V2Book.cat_name(v2())
+
+
+func set_v2_cat_name(new_name: String) -> bool:
+	var next := ledger.state.duplicate(true)
+	var section := V2Book.sanitize(next.get("krovovi2"))
+	section["cat_name"] = V2Book.sanitize_cat_name(new_name)
+	next["krovovi2"] = section
+	var ok := ledger.commit(next)
+	if ok:
+		changed.emit()
+	return ok
+
+
+func record_v2(level: V2Level, run: Dictionary) -> Dictionary:
+	var next := ledger.state.duplicate(true)
+	var result := V2Book.record(next, level, run)
+	result["saved"] = ledger.commit(next)
+	if not result.saved:
+		result.new_keepsake = ""
+	changed.emit()
+	return result

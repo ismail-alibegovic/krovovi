@@ -14,6 +14,7 @@ signal perfect_feedback(streak_count: int, bonus: int)
 signal hints_changed(tutorial_visible: bool, tutorial_text: String, hint_text: String)
 signal run_ended(kind: String, summary: Dictionary)
 signal achievement_unlocked(achievement_id: String)
+signal v2_state_changed(snapshot: Dictionary)
 
 enum State { IDLE, CHARGING, AIRBORNE, LANDING, PERFECT, TEETER, FALLING, CELEBRATING }
 
@@ -29,6 +30,20 @@ var journey_level: JourneyLevel
 var journey_result: Dictionary = {}
 ## Journey goal marker on the last rooftop (decorative, see JourneyDestination).
 var journey_destination: JourneyDestination
+## Experimental KROVOVI 2.0 level (set by Main when route_id == "v2").
+var v2_level: V2Level
+var v2_result: Dictionary = {}
+var v2_flow := RoofFlow.new()
+var _v2_diorama: V2DioramaLayer
+var _v2_overlay: V2WorldOverlay
+var _v2_alt_roofs: Dictionary = {}
+var _v2_on_alt_at_step: Dictionary = {}
+var _v2_selected_alt: bool = false
+var _v2_collectibles: Array[Dictionary] = []
+var _v2_lanterns: Array[Dictionary] = []
+var _v2_collectibles_got: int = 0
+var _v2_lanterns_lit: int = 0
+var _v2_branches_taken: int = 0
 const DEFAULT_ROOF_HAZE := Color(0.36, 0.33, 0.43, 1.0)
 const ENDLESS_BEHIND := 2
 const ENDLESS_AHEAD := 2
@@ -88,7 +103,7 @@ const CITY_GROUNDS := {
 # Every playable route has the continuous street under it (1.0 RC: the bottom
 # of the view is always street, Bonus included; Bonus elevations stay within
 # -0.25..0.85, well above street level).
-const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey"]
+const DECOR_ROUTES := ["main", "bonus", "endless", "daily", "weekly", "friend", "journey", "v2"]
 const SARAJEVO_GRADE := -2.58 # street level used by every city ground
 ## Roof draw-order band. The shadow (990), cat (1000), and landing FX (1100)
 ## sit above every roof, with the shadow strictly beneath the cat.
@@ -185,12 +200,21 @@ func _ready() -> void:
 	cat.name = "Cat"
 	cat.z_index = 1000
 	world.add_child(cat)
+	_v2_diorama = V2DioramaLayer.new()
+	_v2_diorama.name = "V2Diorama"
+	_v2_diorama.visible = false
+	world.add_child(_v2_diorama)
+	_v2_overlay = V2WorldOverlay.new()
+	_v2_overlay.name = "V2Overlay"
+	_v2_overlay.visible = false
+	world.add_child(_v2_overlay)
 	input = InputController.new()
 	input.name = "Input"
 	add_child(input)
 	input.pressed.connect(_on_pressed)
 	input.released.connect(_on_released)
 	input.cancelled.connect(_on_cancelled)
+	input.branch_toggle_requested.connect(toggle_v2_branch)
 	input.set_enabled(false)
 	_configure_camera(get_viewport_rect().size)
 	camera.apply(world)
@@ -213,14 +237,30 @@ func set_view_size(view: Vector2) -> void:
 		camera.apply(world)
 
 
+func _current_roof() -> Rooftop:
+	if route_id == "v2" and bool(_v2_on_alt_at_step.get(index, false)) and _v2_alt_roofs.has(index):
+		return _v2_alt_roofs[index] as Rooftop
+	return _roof(index)
+
+
+func _next_roof_node() -> Rooftop:
+	if route_id == "v2" and _v2_selected_alt and _v2_alt_roofs.has(index + 1):
+		return _v2_alt_roofs[index + 1] as Rooftop
+	return _roof(index + 1)
+
+
 func _camera_roofs() -> Array:
 	var out: Array = []
-	var current := _roof(index)
+	var current := _current_roof()
 	var next := _roof(index + 1)
 	if current != null:
 		out.append(current.geometry)
 	if next != null and state != State.CELEBRATING:
 		out.append(next.geometry)
+		if route_id == "v2" and _v2_alt_roofs.has(index + 1):
+			var alt_r: Rooftop = _v2_alt_roofs[index + 1]
+			if is_instance_valid(alt_r):
+				out.append(alt_r.geometry)
 	return out
 
 
@@ -229,8 +269,10 @@ func _camera_roofs() -> Array:
 # ---------------------------------------------------------------------------
 func start_run(p_route_id: String = "main", seed_override: int = -1, now_override: int = -1, ticket: Dictionary = {}) -> void:
 	route_id = p_route_id if p_route_id in ["endless", "daily", "weekly", "friend"] or (p_route_id == "bonus" and Save.bonus_unlocked()) \
-		or (p_route_id == "journey" and journey_level != null and journey_level.route != null) else "main"
+		or (p_route_id == "journey" and journey_level != null and journey_level.route != null) \
+		or (p_route_id == "v2" and v2_level != null) else "main"
 	journey_result = {}
+	v2_result = {}
 	_run_started_at = now_override if now_override >= 0 else int(Time.get_unix_time_from_system())
 	var weekly := ChallengeRules.weekly(_run_started_at)
 	var daily := ChallengeRules.daily(_run_started_at)
@@ -253,17 +295,29 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	city_id = str(ranked_ticket.get("city","sarajevo")) if not ranked_ticket.is_empty() else (Collection.active_selection("city") if route_id == "endless" else "sarajevo")
 	if route_id == "journey":
 		city_id = journey_level.city
+	elif route_id == "v2":
+		city_id = v2_level.city
 	_run_cat = Collection.selected("cat") if not ranked_ticket.is_empty() else Collection.active_selection("cat")
 	_run_scarf = Collection.selected("scarf") if not ranked_ticket.is_empty() else Collection.active_selection("scarf")
 	_run_trail = Collection.selected("trail") if not ranked_ticket.is_empty() else Collection.active_selection("trail")
 	cat.set_costume(_run_cat, _run_scarf)
-	_collection_run = Collection.reserve_run() if route_id != "friend" else 0
+	cat.flow_tier = 0
+	cat.scale = Vector2.ONE * (1.07 if route_id == "v2" else 1.0)
+	_collection_run = Collection.reserve_run() if route_id not in ["friend", "v2"] else 0
 	_clear_world()
 	_decor_origin_x = 0.0
 	_decor_origin_y = 0.0
 	stream_visible_insertions = 0
 	stream_visible_removals = 0
 	score.reset()
+	v2_flow.reset()
+	_v2_on_alt_at_step.clear()
+	_v2_selected_alt = false
+	_v2_collectibles.clear()
+	_v2_lanterns.clear()
+	_v2_collectibles_got = 0
+	_v2_lanterns_lit = 0
+	_v2_branches_taken = 0
 	index = 0
 	state = State.IDLE
 	_pending_press = false
@@ -277,12 +331,14 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_best_at_start = Save.best_score(route_id) if route_id in ["main", "bonus", "endless"] else 0
 	if route_id == "journey":
 		_best_at_start = int(JourneyBook.entry(Collection.journey(), String(journey_level.id)).best)
+	elif route_id == "v2":
+		_best_at_start = int(V2Book.entry(Collection.v2(), v2_level.id).best)
 	if route_id == "daily" and int(Collection.ledger.state.daily.period) == _challenge_id:
 		_best_at_start = int(Collection.ledger.state.daily.best)
 	_best_announced = false
 	ledge_saves_left = 1 if ranked_ticket.is_empty() else 0
-	_tutorial = not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend"]
-	_first_run = _tutorial
+	_tutorial = (not Save.is_tutorial_done() and route_id not in ["daily", "weekly", "friend", "v2"]) or (route_id == "v2" and v2_level.intro_onboarding)
+	_first_run = _tutorial and route_id != "v2"
 	_hint = ""
 
 	_first_roof = 0
@@ -302,6 +358,34 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 		if not _extend_endless() and rooftops.size() < 2:
 			push_error("Endless cannot start with these jump parameters.")
 			return
+	elif route_id == "v2":
+		route_manager = null
+		var layout := v2_level.build_layout()
+		var primary: Array[RooftopGeometry] = layout.primary
+		var alt: Dictionary = layout.alt
+		_v2_collectibles = layout.collectibles
+		_v2_lanterns = layout.lanterns
+		for g in primary:
+			_roof_depth_max = maxf(_roof_depth_max, g.center.x + g.center.y)
+		for k in alt.keys():
+			var ag: RooftopGeometry = alt[k]
+			_roof_depth_max = maxf(_roof_depth_max, ag.center.x + ag.center.y)
+		for g in primary:
+			_add_roof(g)
+		for k in alt.keys():
+			var ag: RooftopGeometry = alt[k]
+			var step_def: V2Step = v2_level.steps[int(k)]
+			var alt_node := _make_roof(ag, step_def.alt_facade)
+			alt_node.name = "AltRoof%d" % int(k)
+			alt_node.z_index = _roof_z_index(ag)
+			_v2_alt_roofs[int(k)] = alt_node
+		var all_geos: Array[RooftopGeometry] = primary.duplicate()
+		for k in alt.keys():
+			all_geos.append(alt[k] as RooftopGeometry)
+		_v2_diorama.configure(all_geos, v2_level.is_night_bazaar)
+		_v2_diorama.visible = true
+		_v2_overlay.setup_level(_v2_collectibles, _v2_lanterns, v2_level.sebilj_finale, primary.back())
+		_v2_overlay.visible = true
 	else:
 		var route: RouteDef = journey_level.route if route_id == "journey" else load(RouteManager.BONUS_ROUTE_PATH if route_id == "bonus" else ROUTE_PATH) as RouteDef
 		route_manager = RouteManager.new(route)
@@ -330,6 +414,9 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 	_sync_visual_runway(true)
 	_sync_city_ground()
 	_apply_journey_atmosphere()
+	if route_id == "v2":
+		_sync_v2_overlay()
+		_emit_v2_state()
 	input.set_enabled(true)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_emit_score()
@@ -337,6 +424,8 @@ func start_run(p_route_id: String = "main", seed_override: int = -1, now_overrid
 
 
 func journey_atmosphere() -> JourneyAtmosphere:
+	if route_id == "v2" and v2_level != null:
+		return v2_level.atmosphere
 	return journey_level.atmosphere if route_id == "journey" and journey_level != null else null
 
 
@@ -372,11 +461,15 @@ func _roof(absolute_index: int) -> Rooftop:
 	return rooftops[relative] if relative >= 0 and relative < rooftops.size() else null
 
 
-func _make_roof(geometry: RooftopGeometry) -> Rooftop:
+func _make_roof(geometry: RooftopGeometry, facade_override: int = -1) -> Rooftop:
 	var roof := ROOF_SCENE.instantiate() as Rooftop
 	roof.name = "Roof%d" % geometry.step_index
 	# Separate visual samples; do not replace the authoritative roof definition.
-	if route_id == "journey" and city_id == "sarajevo":
+	if facade_override >= 0:
+		roof.sarajevo_facade = facade_override as Rooftop.SarajevoFacade
+	elif route_id == "v2" and v2_level != null and geometry.step_index < v2_level.steps.size():
+		roof.sarajevo_facade = v2_level.steps[geometry.step_index].facade as Rooftop.SarajevoFacade
+	elif route_id == "journey" and city_id == "sarajevo":
 		roof.sarajevo_facade = journey_level.facade_for(geometry.step_index) as Rooftop.SarajevoFacade
 	elif city_id == "sarajevo" and ranked_ticket.is_empty() and route_id in ["main", "endless"]:
 		if geometry.step_index == (3 if route_id == "main" else 0):
@@ -422,7 +515,7 @@ func _add_roof(geometry: RooftopGeometry) -> void:
 func _roof_z_index(geometry: RooftopGeometry) -> int:
 	if course != null:
 		return ROOF_Z_BASE + (geometry.step_index - _first_roof) * 2
-	if route_id != "journey":
+	if route_id not in ["journey", "v2"]:
 		return 100 + int((geometry.center.x + geometry.center.y) * 18.0)
 	var depth := maxf(0.0, geometry.center.x + geometry.center.y)
 	return ROOF_Z_BASE + int(depth / _roof_depth_max * ROOF_Z_SPAN)
@@ -486,6 +579,7 @@ func _sync_roof_haze() -> void:
 	var all: Array = rooftops.duplicate()
 	all.append_array(_preview_roofs.values())
 	all.append_array(_retired_roofs)
+	all.append_array(_v2_alt_roofs.values())
 	for roof: Rooftop in all:
 		if is_instance_valid(roof):
 			roof.set_haze(_roof_haze if on else null)
@@ -509,7 +603,14 @@ func _sync_city_ground() -> void:
 		world.add_child(_city_ground)
 		world.move_child(_city_ground, 0)
 	var ground_roofs: Array[RooftopGeometry] = []
-	if course == null and route_manager != null:
+	if route_id == "v2":
+		for r in rooftops:
+			if is_instance_valid(r) and r.geometry != null:
+				ground_roofs.append(r.geometry)
+		for ar: Rooftop in _v2_alt_roofs.values():
+			if is_instance_valid(ar) and ar.geometry != null:
+				ground_roofs.append(ar.geometry)
+	elif course == null and route_manager != null:
 		ground_roofs = route_manager.roofs.duplicate()
 	else:
 		# A retired roof keeps its walkways, alleys and props while any of its
@@ -636,6 +737,11 @@ func stop_run() -> void:
 	Audio.stop_gameplay_loops()
 	_cam_pending = -1.0
 	fx.clear()
+	if is_instance_valid(_v2_overlay):
+		_v2_overlay.reset()
+		_v2_overlay.visible = false
+	if is_instance_valid(_v2_diorama):
+		_v2_diorama.visible = false
 
 
 ## Leave the current run (e.g. back to the menu). The score still counts as a
@@ -680,11 +786,21 @@ func _clear_world() -> void:
 	for old in _retired_roofs:
 		old.queue_free()
 	_retired_roofs.clear()
+	for old_alt: Rooftop in _v2_alt_roofs.values():
+		if is_instance_valid(old_alt):
+			old_alt.queue_free()
+	_v2_alt_roofs.clear()
 	for r in rooftops:
 		if is_instance_valid(r):
 			r.queue_free()
 	rooftops.clear()
 	fx.clear()
+	if is_instance_valid(_v2_overlay):
+		_v2_overlay.reset()
+		_v2_overlay.visible = false
+	if is_instance_valid(_v2_diorama):
+		_v2_diorama.configure([], false)
+		_v2_diorama.visible = false
 	if is_instance_valid(journey_destination):
 		journey_destination.queue_free()
 	journey_destination = null
@@ -705,6 +821,13 @@ func _on_pressed() -> void:
 		return
 	match state:
 		State.IDLE:
+			# On KROVOVI 2.0 branching steps, tapping directly on the unselected
+			# branch roof toggles target selection cleanly without misfiring a jump.
+			if route_id == "v2" and has_v2_branch_choice() and input.last_press_pos != Vector2.INF:
+				if _hit_unselected_v2_branch(input.last_press_pos):
+					toggle_v2_branch()
+					input.force_release()
+					return
 			_begin_charge()
 		State.AIRBORNE:
 			# Hold through the landing: if the pointer is still down when the
@@ -774,6 +897,8 @@ func _abort_charge() -> void:
 	_hold = 0.0
 	_charge_ratio = 0.0
 	fx.set_charge_ring(false)
+	if is_instance_valid(_v2_overlay):
+		_v2_overlay.charging = false
 	cat.set_charge(0.0)
 	cat.set_state(Cat.State.IDLE)
 	state = State.IDLE
@@ -785,14 +910,15 @@ func _abort_charge() -> void:
 # Jump
 # ---------------------------------------------------------------------------
 func _next_roof() -> RooftopGeometry:
-	var next := _roof(index + 1)
+	var next := _next_roof_node()
 	return next.geometry if next != null else null
 
 
 ## Edge relief the landing rule gives the current jump (the first two jumps
 ## of the Classic route are a little more forgiving at the rim).
 func landing_relief() -> float:
-	var intro := route_id == "main" or (route_id == "journey" and journey_level.intro_relief)
+	var intro := route_id == "main" or (route_id == "journey" and journey_level.intro_relief) \
+		or (route_id == "v2" and v2_level != null and v2_level.intro_onboarding)
 	return EARLY_EDGE_RELIEF if intro and index < 2 else 0.0
 
 
@@ -858,6 +984,8 @@ func _launch_jump() -> void:
 	_pending_press = false
 	state_time = 0.0
 	fx.set_charge_ring(false)
+	if is_instance_valid(_v2_overlay):
+		_v2_overlay.charging = false
 	cat.set_charge(0.0)
 	cat.flight_progress = 0.0
 	cat.set_state(Cat.State.TAKEOFF)
@@ -885,7 +1013,8 @@ func _update_airborne(delta: float) -> void:
 	shadow.position = Iso.project(ground, surface)
 	shadow.amount = clampf(1.0 - z / (_flight_apex * 1.9), 0.22, 1.0)
 	shadow.foot_scale = clampf(1.0 - z * 0.16, 0.5, 1.0)
-	fx.trail_step(cat.position, _run_trail, score.consecutive, delta)
+	var active_streak := maxi(score.consecutive, v2_flow.streak) if route_id == "v2" else score.consecutive
+	fx.trail_step(cat.position, _run_trail, active_streak, delta)
 	if cat.state == Cat.State.TAKEOFF and _flight_t > 0.08:
 		cat.set_state(Cat.State.AIRBORNE)
 	if _flight_t >= _flight_time:
@@ -921,7 +1050,17 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var perfect := result.outcome == LandingEvaluator.Outcome.PERFECT
 	var ground := result.resolved_ground
 	current_ground = ground
+	var landed_on_alt := route_id == "v2" and _v2_selected_alt and _v2_alt_roofs.has(index + 1)
 	index += 1
+	if route_id == "v2":
+		if _v2_alt_roofs.has(index):
+			_v2_on_alt_at_step[index] = landed_on_alt
+			if landed_on_alt:
+				_v2_branches_taken += 1
+			var alt_r: Rooftop = _v2_alt_roofs[index]
+			if is_instance_valid(alt_r):
+				alt_r.set_jump_target(false)
+		_v2_selected_alt = false
 	_roof(index).set_jump_target(false)
 	if course != null and not _advance_endless():
 		_finish_run("course_unavailable", true)
@@ -943,6 +1082,19 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 	var outcome := score.register_landing(perfect)
 	gained = int(outcome["gained"])
 	bonus = int(outcome["bonus"])
+	if route_id == "v2":
+		var f_ev := v2_flow.register_landing(perfect)
+		var surge := int(f_ev.get("surge_bonus", 0))
+		if surge > 0:
+			score.score += surge
+			gained += surge
+		cat.flow_tier = v2_flow.tier
+		if bool(f_ev.get("just_activated", false)) or bool(f_ev.get("just_radiant", false)):
+			Audio.play_v2_flow(v2_flow.tier)
+			fx.fever_burst(feet + Vector2(0, -10), maxi(1, v2_flow.tier - 2))
+			fx.popup(Loc.t("v2.flow.radiant" if v2_flow.is_radiant() else "v2.flow.active"), feet + Vector2(0.0, -96.0), Color("ffe58f"), 28, 0.08)
+		_resolve_v2_roof_interactions(index, landed_on_alt, ground, feet)
+
 	if perfect:
 		streak_count = score.consecutive
 		state = State.PERFECT
@@ -973,17 +1125,30 @@ func _land_success(result: LandingEvaluator.LandingResult) -> void:
 		Audio.play_sfx("new_best", 0.02, -2.0)
 
 	# Tutorial completion and gentle hints for the first jumps.
-	if index == 1 and _tutorial and not Save.is_tutorial_done():
-		Save.mark_tutorial_done()
-		_tutorial = false
-	if _first_run and index == 1:
-		_hint = "hint.perfect"
-	elif _first_run and index == 2:
-		_hint = "hint.streak"
+	if route_id == "v2":
+		if index >= 1 and _tutorial:
+			_tutorial = false
+		if v2_level != null and v2_level.intro_onboarding and index == 1:
+			_hint = "v2.hint.center"
+		elif has_v2_branch_choice():
+			_hint = "v2.hint.branch"
+		else:
+			_hint = ""
 	else:
-		_hint = ""
+		if index == 1 and _tutorial and not Save.is_tutorial_done():
+			Save.mark_tutorial_done()
+			_tutorial = false
+		if _first_run and index == 1:
+			_hint = "hint.perfect"
+		elif _first_run and index == 2:
+			_hint = "hint.streak"
+		else:
+			_hint = ""
 
 	_emit_score()
+	if route_id == "v2":
+		_sync_v2_overlay()
+		_emit_v2_state()
 	# Score/banner signals after the base numbers have been updated.
 	if perfect:
 		perfect_feedback.emit(streak_count, bonus)
@@ -1054,6 +1219,13 @@ func _perform_ledge_save() -> void:
 func _start_fall(ground: Vector2, drift_dir: Vector2, radial: Vector2) -> void:
 	_pending_press = false
 	fx.set_charge_ring(false)
+	if route_id == "v2":
+		v2_flow.register_fall()
+		cat.flow_tier = 0
+		if is_instance_valid(_v2_overlay):
+			_v2_overlay.charging = false
+			_v2_overlay.show_miss_marker(Iso.project(ground, _flight_to_elevation), _failure_reason)
+		_emit_v2_state()
 	state = State.FALLING
 	state_time = 0.0
 	_fall_t = 0.0
@@ -1137,6 +1309,17 @@ func _update_charge(delta: float) -> void:
 		var aim_tilt := clampf(dz * 0.09, -0.11, 0.13) * _charge_ratio
 		cat.rotation = -aim_tilt * cat.facing
 	fx.set_charge_ring(true, Iso.project(current_ground, _current_elevation()), _charge_ratio)
+	if route_id == "v2" and is_instance_valid(_v2_overlay) and next != null:
+		var dist := tuning.distance_for_charge(_hold)
+		var dvec := next.landing_center - current_ground
+		var dir := dvec.normalized() if dvec.length() > 0.0001 else Vector2.RIGHT
+		_v2_overlay.charging = true
+		_v2_overlay.cat_ground = current_ground
+		_v2_overlay.cat_elev = _current_elevation()
+		_v2_overlay.charge_ratio = _charge_ratio
+		_v2_overlay.guide_alpha = _v2_guide_alpha()
+		_v2_overlay.charge_preview_ground = JumpCalculator.landing_point(current_ground, dir, dist)
+		_v2_overlay.charge_preview_elev = next.elevation
 	Audio.update_charge(_charge_ratio)
 	if _charge_ratio >= 0.999 and not _full_announced:
 		_full_announced = true
@@ -1145,7 +1328,9 @@ func _update_charge(delta: float) -> void:
 
 func _update_passed_roof_depth() -> void:
 	var cur_z := _current_elevation()
-	for r: Rooftop in rooftops:
+	var list: Array = rooftops.duplicate()
+	list.append_array(_v2_alt_roofs.values())
+	for r: Rooftop in list:
 		if not is_instance_valid(r) or r.geometry == null:
 			continue
 		if r.geometry.step_index < index:
@@ -1163,6 +1348,9 @@ func _enter_idle() -> void:
 	cat.set_charge(0.0)
 	cat.set_state(Cat.State.IDLE)
 	_face_next_jump()
+	if route_id == "v2":
+		_sync_v2_overlay()
+		_emit_v2_state()
 	_refresh_hints()
 
 
@@ -1176,6 +1364,8 @@ func _start_celebration() -> void:
 	Audio.haptic("perfect")
 	if is_instance_valid(journey_destination):
 		journey_destination.arrive()
+	if route_id == "v2" and is_instance_valid(_v2_overlay):
+		_v2_overlay.trigger_sebilj_arrival()
 	_refresh_hints()
 
 
@@ -1235,6 +1425,8 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	input.set_enabled(false)
 	Audio.stop_gameplay_loops()
 	fx.set_charge_ring(false)
+	if is_instance_valid(_v2_overlay):
+		_v2_overlay.charging = false
 	_cam_pending = -1.0
 	var completed := kind == "complete"
 	var is_legacy_mode := not assisted and route_id in ["main", "bonus", "endless"]
@@ -1253,10 +1445,12 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 	summary["assisted"] = assisted
 	if assisted and route_id == "endless" and score.score > _best_at_start and kind == "fall":
 		Save.set_value("assisted_best_score",score.score)
-	var grants := Collection.finish(_collection_run if (not assisted or (route_id == "journey" and completed)) else 0, {
-		"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
-		"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
-	}, int(Time.get_unix_time_from_system()))
+	var grants := {"total": 0, "base": 0, "daily": 0, "new_achievements": []}
+	if route_id != "v2":
+		grants = Collection.finish(_collection_run if (not assisted or (route_id == "journey" and completed)) else 0, {
+			"mode": route_id, "roofs": index, "perfects": score.perfects, "streak": score.best_streak, "combos": score.combos,
+			"score": score.score, "record": summary["new_record"], "ended": kind, "period": _challenge_id, "week": _start_week, "city": city_id,
+		}, int(Time.get_unix_time_from_system()))
 	if route_id == "journey" and kind in ["complete", "fall"]:
 		journey_result = Collection.record_journey(journey_level, {
 			"completed": completed, "score": score.score, "perfects": score.perfects, "streak": score.best_streak,
@@ -1266,6 +1460,30 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 		if completed:
 			summary["best"] = int(journey_result.best)
 			summary["new_record"] = bool(journey_result.new_record)
+		else:
+			summary["new_record"] = false
+	elif route_id == "v2" and v2_level != null and kind in ["complete", "fall"]:
+		var v2_run := {
+			"completed": completed,
+			"score": score.score,
+			"perfects": score.perfects,
+			"jumps": index,
+			"peak_flow_streak": v2_flow.peak_streak,
+			"peak_flow_tier": v2_flow.peak_tier,
+			"flow_activations": v2_flow.activations,
+			"collectibles": _v2_collectibles_got,
+			"collectibles_total": v2_level.total_collectibles(),
+			"lanterns_lit": _v2_lanterns_lit,
+			"lanterns_total": v2_level.total_lanterns(),
+			"branches_taken": _v2_branches_taken,
+		}
+		v2_result = Collection.record_v2(v2_level, v2_run)
+		summary["v2"] = v2_result
+		summary["v2_run"] = v2_run
+		summary["level_id"] = v2_level.id
+		if completed:
+			summary["best"] = int(v2_result.best)
+			summary["new_record"] = bool(v2_result.new_record)
 		else:
 			summary["new_record"] = false
 	summary["coins_earned"] = int(grants.total)
@@ -1291,7 +1509,7 @@ func _finish_run(kind: String, emit_signal: bool) -> void:
 # Helpers
 # ---------------------------------------------------------------------------
 func _current_elevation() -> float:
-	var current := _roof(index)
+	var current := _current_roof()
 	return current.geometry.elevation if current != null else 0.0
 
 
@@ -1310,7 +1528,7 @@ func _emit_score() -> void:
 func _refresh_hints() -> void:
 	var on_ground := state == State.IDLE or state == State.CHARGING
 	var tutorial_visible := _tutorial and on_ground
-	var tutorial_text := Loc.t("tutorial.hold_release") if tutorial_visible else ""
+	var tutorial_text := Loc.t("v2.tutorial.first_jump" if route_id == "v2" else "tutorial.hold_release") if tutorial_visible else ""
 	var hint_text := Loc.t(_hint) if (_hint != "" and on_ground) else ""
 	hints_changed.emit(tutorial_visible, tutorial_text, hint_text)
 
@@ -1318,3 +1536,135 @@ func _refresh_hints() -> void:
 ## Current charge ratio (0..1); exposed for screenshots and tests.
 func charge_ratio() -> float:
 	return _charge_ratio
+
+
+# ---------------------------------------------------------------------------
+# KROVOVI 2.0 interactive mechanics (branching, charms, lanterns, guide, HUD)
+# ---------------------------------------------------------------------------
+func has_v2_branch_choice() -> bool:
+	return route_id == "v2" and _v2_alt_roofs.has(index + 1) and not _at_route_end()
+
+
+func is_v2_alt_selected() -> bool:
+	return has_v2_branch_choice() and _v2_selected_alt
+
+
+func set_v2_branch(use_alt: bool) -> bool:
+	if not _active or state != State.IDLE or not has_v2_branch_choice():
+		return false
+	if _v2_selected_alt == use_alt:
+		return false
+	_v2_selected_alt = use_alt
+	var pri := _roof(index + 1)
+	var alt_r: Rooftop = _v2_alt_roofs.get(index + 1)
+	if pri != null:
+		pri.set_jump_target(not _v2_selected_alt)
+	if is_instance_valid(alt_r):
+		alt_r.set_jump_target(_v2_selected_alt)
+	_face_next_jump()
+	Audio.play_v2_branch_toggle()
+	Audio.haptic("ui")
+	_sync_v2_overlay()
+	_emit_v2_state()
+	return true
+
+
+func toggle_v2_branch() -> bool:
+	return set_v2_branch(not _v2_selected_alt)
+
+
+func _hit_unselected_v2_branch(screen_pos: Vector2) -> bool:
+	if not has_v2_branch_choice():
+		return false
+	var unselected: Rooftop = _roof(index + 1) if _v2_selected_alt else (_v2_alt_roofs[index + 1] as Rooftop)
+	if not is_instance_valid(unselected):
+		return false
+	var bounds := camera.roof_screen_bounds(unselected.geometry).grow(24.0)
+	return bounds.has_point(screen_pos)
+
+
+func _v2_guide_alpha() -> float:
+	if route_id != "v2" or v2_level == null:
+		return 0.0
+	if bool(Save.get_value("v2_charge_guide")):
+		return 0.85
+	if v2_level.intro_onboarding:
+		const FADE := [1.0, 0.55, 0.25]
+		return FADE[index] if index < FADE.size() else 0.0
+	return 0.0
+
+
+func _resolve_v2_roof_interactions(step_i: int, on_alt: bool, land_ground: Vector2, feet_px: Vector2) -> void:
+	for c: Dictionary in _v2_collectibles:
+		if bool(c.get("collected", false)):
+			continue
+		if int(c.step_index) != step_i or bool(c.on_alt) != on_alt:
+			continue
+		var rad := V2Level.COLLECT_RADIUS
+		if bool(c.get("flow_bonus", false)) and v2_flow.is_active():
+			rad = 1.65
+		if land_ground.distance_to(c.ground as Vector2) <= rad:
+			c["collected"] = true
+			_v2_collectibles_got += 1
+			score.score += 3
+			Audio.play_v2_charm()
+			var cpos := Iso.project(c.ground as Vector2, float(c.elevation))
+			fx.perfect(cpos + Vector2(0, -18))
+			fx.popup(Loc.t("v2.popup.charm"), cpos + Vector2(0, -64), Color("ffd97d"), 28, 0.04)
+
+	for l: Dictionary in _v2_lanterns:
+		if bool(l.get("lit", false)):
+			continue
+		if int(l.step_index) != step_i or bool(l.on_alt) != on_alt:
+			continue
+		l["lit"] = true
+		_v2_lanterns_lit += 1
+		score.score += 2
+		Audio.play_v2_lantern(_v2_lanterns_lit)
+		var lpos := Iso.project(l.ground as Vector2, float(l.elevation))
+		fx.fever_burst(lpos + Vector2(0, -34), 1)
+		fx.popup(Loc.t("v2.popup.lantern", [_v2_lanterns_lit, _v2_lanterns.size()]), feet_px + Vector2(0, -82), Color("ffb85c"), 26, 0.06)
+		if is_instance_valid(_v2_diorama) and not _v2_lanterns.is_empty():
+			_v2_diorama.set_bazaar_warmth(float(_v2_lanterns_lit) / float(_v2_lanterns.size()))
+
+
+func _sync_v2_overlay() -> void:
+	if not is_instance_valid(_v2_overlay) or route_id != "v2":
+		return
+	_v2_overlay.cat_ground = current_ground
+	_v2_overlay.cat_elev = _current_elevation()
+	_v2_overlay.flow_tier = v2_flow.tier
+	_v2_overlay.guide_alpha = _v2_guide_alpha()
+	var pri := _roof(index + 1)
+	var alt_r: Rooftop = _v2_alt_roofs.get(index + 1)
+	var pri_g: RooftopGeometry = pri.geometry if (pri != null and not _at_route_end()) else null
+	var alt_g: RooftopGeometry = alt_r.geometry if (is_instance_valid(alt_r) and not _at_route_end()) else null
+	_v2_overlay.set_targets(pri_g, alt_g, _v2_selected_alt)
+
+
+func v2_snapshot() -> Dictionary:
+	return {
+		"level": v2_level,
+		"jumps": index,
+		"total_jumps": _total_jumps(),
+		"score": score.score,
+		"perfects": score.perfects,
+		"completed": _at_route_end(),
+		"flow_streak": v2_flow.streak,
+		"flow_tier": v2_flow.tier,
+		"flow_ratio": v2_flow.meter_ratio(),
+		"peak_flow_streak": v2_flow.peak_streak,
+		"collectibles": _v2_collectibles_got,
+		"collectibles_total": v2_level.total_collectibles() if v2_level != null else 0,
+		"lanterns_lit": _v2_lanterns_lit,
+		"lanterns_total": v2_level.total_lanterns() if v2_level != null else 0,
+		"branches_taken": _v2_branches_taken,
+		"branch_active": has_v2_branch_choice() and state == State.IDLE,
+		"branch_alt": _v2_selected_alt,
+		"guide_active": _v2_guide_alpha() > 0.01,
+	}
+
+
+func _emit_v2_state() -> void:
+	if route_id == "v2":
+		v2_state_changed.emit(v2_snapshot())

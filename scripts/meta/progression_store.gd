@@ -20,6 +20,8 @@ const DEFAULTS := {
 	"trails": {"owned": ["none"], "selected": "none"},
 	"commerce": {"entitlements": [], "receipts": {}, "txs": {}, "daily_ad_day": -1, "daily_ad_count": 0},
 	"daily_login": {"last_day": -1, "streak": 0, "doubled_day": -1},
+	# Isolated KROVOVI 2.0 experimental chapter progression (see V2Book).
+	"krovovi2": {"cat_name": "Maza", "guide_jumps": 0, "levels": {}, "keepsakes": []},
 }
 var path := DEFAULT_PATH
 var state := DEFAULTS.duplicate(true)
@@ -40,6 +42,7 @@ func read() -> void:
 	state["trails"] = _sanitize_trails(state.get("trails"))
 	state["commerce"] = _sanitize_commerce(state.get("commerce"))
 	state["daily_login"] = _sanitize_daily_login(state.get("daily_login"))
+	state["krovovi2"] = V2Book.sanitize(state.get("krovovi2"))
 
 
 static func _sanitize_trails(raw: Variant) -> Dictionary:

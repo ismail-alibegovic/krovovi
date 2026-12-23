@@ -211,6 +211,28 @@ func play_unlock() -> void:
 	play_sfx("perfect_combo", 0.01, -2.5, 1.08)
 
 
+func play_v2_charm() -> void:
+	play_sfx("ui_confirm", 0.015, -2.0, 1.42)
+
+
+func play_v2_lantern(lit_count: int) -> void:
+	const LANTERN_SCALE := [1.0, 1.122, 1.26, 1.335, 1.498, 1.682]
+	var idx := clampi(lit_count - 1, 0, LANTERN_SCALE.size() - 1)
+	play_sfx("perfect", 0.01, -1.5, LANTERN_SCALE[idx])
+	play_sfx("ui_confirm", 0.01, -6.0, LANTERN_SCALE[idx] * 0.75)
+
+
+func play_v2_flow(tier: int) -> void:
+	if tier >= 4:
+		play_sfx("perfect_combo", 0.01, -1.0, 1.18)
+	elif tier >= 3:
+		play_sfx("perfect_combo", 0.01, -1.5, 1.04)
+
+
+func play_v2_branch_toggle() -> void:
+	play_sfx("ui_click", 0.02, -3.0, 1.22)
+
+
 # ---------------------------------------------------------------------------
 # Charge & air loops
 # ---------------------------------------------------------------------------

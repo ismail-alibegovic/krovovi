@@ -16,7 +16,7 @@ same file. Edit it in the Godot Inspector (all fields have ranges) or in text.
 | `max_charge_time` | **1.4 s** | 0.3 – 3.0 | Hold time for a full charge. Longer holds have no effect. |
 | `min_distance` | **1.0** | 0.0 – 6.0 | Ground distance of the shortest possible tap. |
 | `max_distance` | **10.0** | 2.0 – 16.0 | Ground distance of a full charge. |
-| `charge_exponent` | **1.2** | 0.5 – 3.0 | Shape of the charge curve (1.0 linear, >1 ease-in). |
+| `charge_exponent` | **1.06** | 0.5 – 3.0 | Shape of the charge curve (1.0 linear, >1 gentle ease-in; synchronized with `resources/tuning/jump_tuning.tres`). |
 | `apex_min` | **1.55** | 0.5 – 5.0 | Arc height (z units) for the shortest jumps. |
 | `apex_max` | **2.35** | 0.5 – 6.0 | Arc height for full-distance jumps. |
 | `air_time_min` | **0.42 s** | 0.15 – 1.5 | Time in the air for the shortest jumps. |

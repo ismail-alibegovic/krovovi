@@ -100,16 +100,17 @@ func _draw_sprite() -> void:
 	var shake := Vector2.ZERO
 	match state:
 		State.RESTING, State.IDLE:
-			sq.y = 1.0 + 0.012 * sin(_t * 2.4)
+			sq.y = 1.0 + 0.015 * sin(_t * 2.4)
+			rot = sin(_t * 1.15) * 0.018 if not UiTokens.reduced_motion() else 0.0
 		State.CHARGING, State.FULL:
 			# The crouch stays a readable measure of charge.
-			var deep := 0.2 if not posed else 0.13
-			sq = Vector2(1.0 + 0.05 * c, 1.0 - deep * c)
+			var deep := 0.21 if not posed else 0.145
+			sq = Vector2(1.0 + 0.06 * c, 1.0 - deep * c)
 			var fr := clampf((c - 0.7) / 0.3, 0.0, 1.0)
 			shake = Vector2(sin(_t * 64.0), cos(_t * 57.0) * 0.5) * fr * 1.4
 		State.TAKEOFF:
-			sq = Vector2(0.93, 1.09)
-			rot = -0.10 if not posed else -0.04
+			sq = Vector2(0.92, 1.11)
+			rot = -0.11 if not posed else -0.05
 		State.AIRBORNE:
 			var arch := sin(clampf(flight_progress, 0.0, 1.0) * PI)
 			if not posed:
@@ -118,12 +119,17 @@ func _draw_sprite() -> void:
 			else:
 				sq = Vector2(1.04 + 0.03 * arch, 0.97 - 0.02 * arch)
 		State.LANDING:
-			sq = Vector2(1.0 + 0.10 * impact, 1.0 - 0.12 * impact)
+			sq = Vector2(1.0 + 0.12 * impact, 1.0 - 0.14 * impact)
 		State.TEETER:
 			rot = sin(_t * 15.0) * 0.14
 		State.FALLING:
 			rot = (0.0 if posed else 0.3) + sin(_t * 9.0) * 0.06
 	var lift := _hop_offset() if state == State.CELEBRATE else 0.0
+	if flow_tier >= 3:
+		var pulse := 0.85 + 0.15 * sin(_t * 5.2) if not UiTokens.reduced_motion() else 0.92
+		var aura_col := Color("ffe58f") if flow_tier >= 4 else Pal.AMBER
+		draw_circle(Vector2(0.0, -34.0 - lift), 42.0 * pulse, Pal.with_alpha(aura_col, 0.11))
+		draw_circle(Vector2(0.0, -34.0 - lift), 26.0 * pulse, Pal.with_alpha(aura_col, 0.15))
 	var vf := _render_facing()
 	draw_set_transform(Vector2(shake.x * facing, -lift + shake.y), rot * facing, Vector2(vf * s * sq.x, s * sq.y))
 	var tex := _sprite_texture(f.path)
@@ -191,6 +197,8 @@ var state_time: float = 0.0
 var facing: float = 1.0
 var _visual_facing: float = 1.0
 var _charge: float = 0.0
+## Optional KROVOVI 2.0 Roof Flow tier (0..4) for warm aura shimmer; 0 in legacy modes.
+var flow_tier: int = 0
 
 # Pose parameters (current values, blended toward per-state targets).
 var crouch := 0.06

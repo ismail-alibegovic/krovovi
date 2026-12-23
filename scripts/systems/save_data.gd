@@ -31,6 +31,7 @@ const DEFAULTS := {
 	"sfx_on": true,
 	"haptics_on": true,
 	"reduced_motion": false,
+	"v2_charge_guide": false,
 }
 
 ## Overridable so automated tests never touch the player's real save file.

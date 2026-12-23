@@ -30,13 +30,36 @@ ROOFS = {
     "terracotta_small": (3.0, 3.4, 0.0, 0.0),
     "townhouse": (2.5, 4.6, 0.0, 0.0),
 }
-# resources/tuning/jump_tuning.tres
-MAX_CHARGE = 1.4
-MIN_DIST = 1.0
-MAX_DIST = 10.0
-EXPONENT = 1.2
-PERFECT_R = 0.6
-EDGE_SAFE = 0.18
+# Synchronized directly with resources/tuning/jump_tuning.tres (fallback defaults match shipped resource)
+def _load_live_tuning():
+    vals = {
+        "max_charge_time": 1.4,
+        "min_distance": 1.0,
+        "max_distance": 10.0,
+        "charge_exponent": 1.06,
+        "perfect_radius": 0.6,
+        "edge_safe": 0.18,
+    }
+    tres_path = os.path.join(ROOT, "resources", "tuning", "jump_tuning.tres")
+    if os.path.isfile(tres_path):
+        with open(tres_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if "=" in line:
+                    k, v = [p.strip() for p in line.split("=", 1)]
+                    if k in vals:
+                        try:
+                            vals[k] = float(v)
+                        except ValueError:
+                            pass
+    return vals
+
+_TUNING = _load_live_tuning()
+MAX_CHARGE = _TUNING["max_charge_time"]
+MIN_DIST = _TUNING["min_distance"]
+MAX_DIST = _TUNING["max_distance"]
+EXPONENT = _TUNING["charge_exponent"]
+PERFECT_R = _TUNING["perfect_radius"]
+EDGE_SAFE = _TUNING["edge_safe"]
 
 CITY_ORDER = ["sarajevo", "istanbul", "paris"]
 SLOTS = 20
