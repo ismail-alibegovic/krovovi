@@ -124,4 +124,4 @@ PASS  test_commerce.gd :: test_grand_tour_pass_unlocks_journey_chapters_and_trai
 PASS  test_commerce.gd :: test_journey_and_classic_completions_award_real_coins
 PASS  test_commerce.gd :: test_starter_pack_and_refund_tombstone_persistence
 
-125 tests, 125 passed, 0 failed, 50775 assertions, 3541 ms
+125 tests, 125 passed, 0 failed, 50775 assertions, 793 ms
